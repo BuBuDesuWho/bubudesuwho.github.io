@@ -31,14 +31,13 @@ import {
   loadDailyResult, saveDailyResult,
   ARCHIVE_START, clampDailyDate, shiftDate, formatDailyDate, scopeKey,
 } from './bubudle-daily';
-import { loadDailyManifest, pickDailyLine } from './bubudle-archive';
+import { LineTraits, loadDailyManifest, pickDailyLine } from './bubudle-archive';
 import { computeDailyStats, loadScopeResults } from './bubudle-stats';
 import { openStatsModal } from './bubudle-stats-modal';
 import { lineKey } from './bubudle-rotation';
-import { classifyGuess, parseGuessKey, buildShareText } from './bubudle-share';
+import { classifyGuess, parseGuessKey, buildShareText, dailyShareUrl, modeFromUrl, type BubudleMode } from './bubudle-share';
 
 const APP_MODE: AppMode = import.meta.env.VITE_APP_MODE === 'kpop' ? 'kpop' : 'anime';
-type BubudleMode = 'infinite' | 'daily';
 
 /** A pool line with its song fetched: what a puzzle renders from. */
 interface LyricCandidate extends SongLine {
@@ -898,10 +897,7 @@ function renderCandidate(c: LyricCandidate, answered: boolean, initial = false):
 // ─── Daily mode ──────────────────────────────────────────────────
 
 function readModeFromUrlOrStorage(): BubudleMode {
-  const param = new URLSearchParams(location.search).get('mode');
-  if (param === 'daily' || param === 'infinite') return param;
-  const stored = getStorage('bubudle-mode');
-  return stored === 'daily' ? 'daily' : 'infinite';
+  return modeFromUrl(location.search, getStorage('bubudle-mode'));
 }
 
 function updateUrlMode(mode: BubudleMode): void {
@@ -1012,6 +1008,12 @@ function syncDifficultyButtons(): void {
 // Every daily is drawn from its whole scope: no clip, song or subunit filter.
 const DAILY_FILTERS: CandidateFilters = { clipDiff: 'all', songDiff: 'all', subunitInclude: [], subunitExclude: [] };
 
+// The pool file marks each song's spotlight lines by position (ship-songs.js).
+const DAILY_TRAITS: LineTraits<PoolCandidate> = {
+  songOf: (c) => c.song.id,
+  isSpot: (c) => c.song.spot?.includes(c.ordinal) ?? false,
+};
+
 async function loadDailyForScope(): Promise<void> {
   // Lock filters
   bubudleDiff = DAILY_FILTERS.clipDiff;
@@ -1041,7 +1043,7 @@ async function loadDailyForScope(): Promise<void> {
     return;
   }
 
-  const pick = pickDailyLine(pool, candidateKey, dailyScope, dailyDate, isArchive());
+  const pick = pickDailyLine(pool, candidateKey, dailyScope, dailyDate, isArchive(), DAILY_TRAITS);
   if (!pick) {
     showArchiveUnavailable();
     updateDailyBanner();
@@ -1091,7 +1093,7 @@ async function prefetchDailyNeighbors(): Promise<void> {
   if (!stillHere()) return;
   const lines = await Promise.all(targets.map((t) => {
     const pool = filterEligible(poolCandidates(poolSongs, scopeIncludes(t.scope)), DAILY_FILTERS);
-    const pick = pickDailyLine(pool, candidateKey, t.scope, t.date, t.date !== today);
+    const pick = pickDailyLine(pool, candidateKey, t.scope, t.date, t.date !== today, DAILY_TRAITS);
     return pick ? fetchLine(pick) : Promise.resolve(null);
   }));
   if (!stillHere()) return;
@@ -1175,12 +1177,7 @@ function shareLabelFor(scope: DailyScope): string {
 }
 
 function shareUrlFor(scope: DailyScope): string {
-  const base = `${location.host}${location.pathname}`;
-  const params = new URLSearchParams();
-  if (scope.kind === 'group') params.set('daily', scope.group);
-  if (isArchive()) params.set('date', dailyDate);
-  const query = params.toString();
-  return query ? `${base}?${query}` : base;
+  return dailyShareUrl(location.origin, location.pathname, scope, isArchive() ? dailyDate : undefined);
 }
 
 // Archive plays are read-only for stats: the streak means "kept up with the

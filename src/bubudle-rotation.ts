@@ -15,7 +15,7 @@
 // can come back. Excluding what's been used survives the library growing, and
 // growing is what this library does.
 
-import { seedFromString, shiftDate } from './bubudle-daily';
+import { SPOTLIGHT_START, seedFromString, shiftDate } from './bubudle-daily';
 
 /** Identity for a lyric line that survives the pool being rebuilt. */
 export function lineKey(songId: string, range: readonly number[]): string {
@@ -31,12 +31,56 @@ export interface RotationState<T> {
   cycle: number;
 }
 
+/** Days a song is kept off the daily after it's been drawn, from SPOTLIGHT_START. */
+export const SONG_GAP_DAYS = 7;
+
+/**
+ * What the spotlight rule needs to know about a pool line, and the songs already
+ * drawn. `recent` maps date → song id for days before the walk (from the
+ * manifest); the walk adds its own picks to it.
+ */
+export interface Spotlight<T> {
+  songOf: (item: T) => string;
+  isSpot: (item: T) => boolean;
+  recent: Map<string, string>;
+}
+
+/** Whether `date` is a spotlight day for this scope: about one in two, fixed by the date. */
+export function isSpotlightDay(scopeKey: string, date: string): boolean {
+  return seedFromString(`spotlight|${scopeKey}|${date}`) % 2 === 0;
+}
+
+/**
+ * The lines a day may draw from, out of the ones not yet used this cycle. From
+ * SPOTLIGHT_START: none from a song drawn in the last SONG_GAP_DAYS days, and on a
+ * spotlight day only spotlight lines. Each narrowing is skipped when it would leave
+ * nothing, so a day always has a line, and it only ever narrows `remaining`, so
+ * the no-repeat guarantee holds.
+ */
+function choicesFor<T>(remaining: T[], scopeKey: string, date: string, spot?: Spotlight<T>): T[] {
+  if (!spot || date < SPOTLIGHT_START) return remaining;
+  const recent = new Set<string>();
+  for (let i = 1; i <= SONG_GAP_DAYS; i++) {
+    const song = spot.recent.get(shiftDate(date, -i));
+    if (song) recent.add(song);
+  }
+  let choices = remaining;
+  const fresh = choices.filter((item) => !recent.has(spot.songOf(item)));
+  if (fresh.length) choices = fresh;
+  if (isSpotlightDay(scopeKey, date)) {
+    const spots = choices.filter(spot.isSpot);
+    if (spots.length) choices = spots;
+  }
+  return choices;
+}
+
 /**
  * Walk the rotation from `from` to `to` inclusive, returning the pick for `to`.
  *
  * Days are walked rather than jumped because each pick depends on everything
  * drawn before it. In practice the walk is 0–1 days: the manifest records every
- * past day, so only dates it hasn't caught up to yet are simulated.
+ * past day, so only dates it hasn't caught up to yet are simulated. Without
+ * `spot` every day is drawn as before SPOTLIGHT_START.
  */
 export function walkRotation<T>(
   pool: T[],
@@ -46,6 +90,7 @@ export function walkRotation<T>(
   cycle: number,
   from: string,
   to: string,
+  spot?: Spotlight<T>,
 ): RotationState<T> {
   if (pool.length === 0) return { pick: null, used, cycle };
 
@@ -58,8 +103,10 @@ export function walkRotation<T>(
       cycle += 1;
       remaining = pool;
     }
-    pick = remaining[seedFromString(`${scopeKey}|${date}`) % remaining.length];
+    const choices = choicesFor(remaining, scopeKey, date, spot);
+    pick = choices[seedFromString(`${scopeKey}|${date}`) % choices.length];
     used.add(keyOf(pick));
+    spot?.recent.set(date, spot.songOf(pick));
   }
   return { pick, used, cycle };
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { classifyGuess, parseGuessKey, buildShareText, MAX_ATTEMPTS } from './bubudle-share';
+import { classifyGuess, parseGuessKey, buildShareText, MAX_ATTEMPTS, dailyShareUrl, modeFromUrl } from './bubudle-share';
 
 describe('parseGuessKey', () => {
   it('parses a sorted member-id key into numbers', () => {
@@ -85,5 +85,48 @@ describe('buildShareText', () => {
     });
     expect(text.split('\n')[0]).toBe(`Bubudle (K-pop) 2026-07-01 · 1/${MAX_ATTEMPTS}`);
     expect(text).toContain('bubudesuwho.github.io/bubudle.html');
+  });
+});
+
+describe('dailyShareUrl', () => {
+  const origin = 'https://bubudesuwho.vercel.app';
+  const path = '/bubudle.html';
+
+  it('names the daily mode and group scope with a full URL', () => {
+    expect(dailyShareUrl(origin, path, { kind: 'group', group: 'aqours' }))
+      .toBe('https://bubudesuwho.vercel.app/bubudle.html?mode=daily&daily=aqours');
+  });
+
+  it('pins the whole-mode daily as daily=all', () => {
+    expect(dailyShareUrl(origin, path, { kind: 'mode', mode: 'anime' }))
+      .toBe('https://bubudesuwho.vercel.app/bubudle.html?mode=daily&daily=all');
+  });
+
+  it('carries the date for archive plays', () => {
+    expect(dailyShareUrl(origin, path, { kind: 'group', group: 'muse' }, '2026-12-01'))
+      .toBe('https://bubudesuwho.vercel.app/bubudle.html?mode=daily&daily=muse&date=2026-12-01');
+  });
+
+  it('round-trips through modeFromUrl as a daily for a fresh visitor', () => {
+    const url = new URL(dailyShareUrl(origin, path, { kind: 'group', group: 'liella' }));
+    expect(modeFromUrl(url.search, null)).toBe('daily');
+  });
+});
+
+describe('modeFromUrl', () => {
+  it('honours an explicit mode over everything', () => {
+    expect(modeFromUrl('?mode=infinite&daily=aqours', 'daily')).toBe('infinite');
+    expect(modeFromUrl('?mode=daily', null)).toBe('daily');
+  });
+
+  it('treats older ?daily= and ?date= links as the daily', () => {
+    expect(modeFromUrl('?daily=aqours', null)).toBe('daily');
+    expect(modeFromUrl('?daily=aqours&date=2026-11-02', 'infinite')).toBe('daily');
+  });
+
+  it('falls back to the saved mode, defaulting to infinite', () => {
+    expect(modeFromUrl('', 'daily')).toBe('daily');
+    expect(modeFromUrl('', null)).toBe('infinite');
+    expect(modeFromUrl('?mode=bogus', 'junk')).toBe('infinite');
   });
 });

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { walkRotation, lineKey } from './bubudle-rotation';
-import { shiftDate } from './bubudle-daily';
+import { walkRotation, lineKey, isSpotlightDay, SONG_GAP_DAYS, Spotlight } from './bubudle-rotation';
+import { SPOTLIGHT_START, shiftDate } from './bubudle-daily';
+import { isSingleRelease, isSpotlightLine, poolSong } from './bubudle-lines.js';
 
 interface Line { songId: string; range: [number, number]; }
 
@@ -86,6 +87,115 @@ describe('walkRotation', () => {
   it('returns null for an empty pool rather than throwing', () => {
     const r = walkRotation<Line>([], keyOf, 'mode:anime', new Set(), 0, '2026-08-26', '2026-08-26');
     expect(r.pick).toBeNull();
+  });
+});
+
+// Songs with several lines each, a third of the lines marked as spotlight lines.
+interface SongLine extends Line { spot: boolean; }
+const songsOf = (songs: number, perSong: number): SongLine[] =>
+  Array.from({ length: songs * perSong }, (_, i) => ({
+    songId: `song-${Math.floor(i / perSong)}`, range: [i, i + 1] as [number, number], spot: i % 3 === 0,
+  }));
+const spotOf = (): Spotlight<SongLine> => ({ songOf: (l) => l.songId, isSpot: (l) => l.spot, recent: new Map() });
+
+function drawSpot(pool: SongLine[], days: number, start: string, scope = 'mode:anime') {
+  const used = new Set<string>();
+  const spot = spotOf();
+  const picks: { date: string; line: SongLine }[] = [];
+  let cycle = 0;
+  for (let i = 0; i < days; i++) {
+    const date = shiftDate(start, i);
+    const r = walkRotation(pool, keyOf, scope, used, cycle, date, date, spot);
+    cycle = r.cycle;
+    picks.push({ date, line: r.pick! });
+  }
+  return { picks, spot };
+}
+
+describe('walkRotation spotlight rule', () => {
+  it('changes nothing before SPOTLIGHT_START', () => {
+    const pool = songsOf(30, 5);
+    const start = shiftDate(SPOTLIGHT_START, -40);
+    const plain = draw(pool, 40, 'mode:anime', start).picks.map(keyOf);
+    const spot = drawSpot(pool, 40, start).picks.map((p) => keyOf(p.line));
+    expect(spot).toEqual(plain);
+  });
+
+  it('never draws a song again within SONG_GAP_DAYS days', () => {
+    const { picks } = drawSpot(songsOf(40, 6), 120, SPOTLIGHT_START);
+    picks.forEach((p, i) => {
+      for (let j = Math.max(0, i - SONG_GAP_DAYS); j < i; j++) {
+        expect(picks[j].line.songId, p.date).not.toBe(p.line.songId);
+      }
+    });
+  });
+
+  it('draws only spotlight lines on spotlight days while any are left', () => {
+    const { picks } = drawSpot(songsOf(40, 6), 60, SPOTLIGHT_START);
+    const spotDays = picks.filter((p) => isSpotlightDay('mode:anime', p.date));
+    expect(spotDays.length).toBeGreaterThan(15);
+    for (const p of spotDays) expect(p.line.spot, p.date).toBe(true);
+  });
+
+  it('keeps the no-repeat guarantee: every line once per cycle', () => {
+    const pool = songsOf(12, 5);
+    const { picks } = drawSpot(pool, 60, SPOTLIGHT_START);
+    expect(new Set(picks.map((p) => keyOf(p.line)))).toEqual(new Set(pool.map(keyOf)));
+  });
+
+  it('falls back to any unused line when the rule would leave none', () => {
+    // One song, no spotlight lines: the gap and spotlight filters would both empty the choice.
+    const pool = songsOf(1, 4).map((l) => ({ ...l, spot: false }));
+    const { picks } = drawSpot(pool, 4, SPOTLIGHT_START);
+    expect(new Set(picks.map((p) => keyOf(p.line))).size).toBe(4);
+  });
+
+  it('reads the song gap from days before the walk', () => {
+    const pool = songsOf(2, 4);
+    const spot = spotOf();
+    spot.recent.set(shiftDate(SPOTLIGHT_START, -1), 'song-0');
+    const r = walkRotation(pool, keyOf, 'mode:anime', new Set(), 0, SPOTLIGHT_START, SPOTLIGHT_START, spot);
+    expect(r.pick!.songId).toBe('song-1');
+  });
+
+  it('is the same walked in one call or day by day', () => {
+    const pool = songsOf(30, 5);
+    const stepwise = drawSpot(pool, 20, SPOTLIGHT_START).picks.map((p) => keyOf(p.line));
+    const oneShot = walkRotation(pool, keyOf, 'mode:anime', new Set(), 0, SPOTLIGHT_START, shiftDate(SPOTLIGHT_START, 19), spotOf());
+    expect(keyOf(oneShot.pick!)).toBe(stepwise[19]);
+  });
+});
+
+describe('spotlight lines', () => {
+  it('counts a single\'s A and B sides, and singles with no track number', () => {
+    expect(isSingleRelease({ releaseType: 'Single', trackPosition: 1 })).toBe(true);
+    expect(isSingleRelease({ releaseType: 'Single', trackPosition: 2 })).toBe(true);
+    expect(isSingleRelease({ releaseType: 'Single' })).toBe(true);
+    expect(isSingleRelease({ releaseType: 'Single', trackPosition: 3 })).toBe(false);
+    expect(isSingleRelease({ releaseType: 'Album', trackPosition: 1 })).toBe(false);
+    expect(isSingleRelease({})).toBe(false);
+    expect(isSingleRelease(undefined)).toBe(false);
+  });
+
+  it('wants one singer for at least two seconds', () => {
+    expect(isSpotlightLine([2], [10, 12])).toBe(true);
+    expect(isSpotlightLine([2], [10, 11.9])).toBe(false);
+    expect(isSpotlightLine([2, 3], [10, 14])).toBe(false);
+  });
+
+  it('marks them by position in the pool song, only for a single', () => {
+    const song = {
+      id: 's', group: 'aqours' as const,
+      lines: [
+        { lyric: 'a', ans: [1], range: [0, 3] },
+        { lyric: 'b', ans: [1, 2], range: [3, 6] },
+        { lyric: 'c', ans: [2], range: [6, 7] },
+        { lyric: 'd', ans: [3], range: [7, 10] },
+      ],
+    };
+    expect(poolSong(song as never, { releaseType: 'Single', trackPosition: 1 })!.spot).toEqual([0, 3]);
+    expect(poolSong(song as never, { releaseType: 'Album' })!.spot).toBeUndefined();
+    expect(poolSong(song as never)!.spot).toBeUndefined();
   });
 });
 

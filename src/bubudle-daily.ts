@@ -54,6 +54,15 @@ export const ARCHIVE_START = '2026-04-25';
  */
 export const ROTATION_START = '2026-08-26';
 
+/**
+ * First day of the spotlight rule in walkRotation: no song twice in a week, and
+ * about one day in two drawn from one-singer lines of singles. Set past the
+ * week already queued on X, and every day before it is pinned in the manifest,
+ * so nothing anyone has seen or been sent changes. See
+ * plans/daily-spotlight-pick-2026-12-17.md for the rollout order.
+ */
+export const SPOTLIGHT_START = '2026-12-28';
+
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Parse a YYYY-MM-DD as UTC midnight, so day arithmetic never crosses a zone. */

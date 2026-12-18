@@ -11,7 +11,7 @@
 // daily needs it too, not just the archive.
 
 import { contentUrl } from './config';
-import { lineKey, walkRotation } from './bubudle-rotation';
+import { Spotlight, lineKey, walkRotation } from './bubudle-rotation';
 import { DailyScope, ROTATION_START, pickDailyIndex, scopeKey, shiftDate } from './bubudle-daily';
 
 /** Compact on purpose: this file grows by one entry per scope per day. */
@@ -65,6 +65,8 @@ export interface RotationHistory {
   cycle: number;
   /** Latest recorded day, or null if the scope has no history at all. */
   lastDate: string | null;
+  /** Song id each recorded day served, for the spotlight rule's song gap. */
+  recent: Map<string, string>;
 }
 
 /**
@@ -73,18 +75,20 @@ export interface RotationHistory {
  */
 export function rotationHistory(scopeKey: string, date: string): RotationHistory {
   const days = manifest?.[scopeKey];
-  if (!days) return { used: new Set(), cycle: 0, lastDate: null };
+  if (!days) return { used: new Set(), cycle: 0, lastDate: null, recent: new Map() };
 
   const past = Object.entries(days).filter(([d]) => d < date);
   const cycle = past.reduce((max, [, e]) => Math.max(max, e.c ?? 0), 0);
 
   const used = new Set<string>();
+  const recent = new Map<string, string>();
   let lastDate: string | null = null;
   for (const [d, e] of past) {
     if ((e.c ?? 0) === cycle) used.add(lineKey(e.s, e.r));
+    recent.set(d, e.s);
     if (!lastDate || d > lastDate) lastDate = d;
   }
-  return { used, cycle, lastDate };
+  return { used, cycle, lastDate, recent };
 }
 
 /**
@@ -101,6 +105,7 @@ export function pickDailyLine<T>(
   scope: DailyScope,
   date: string,
   archive: boolean,
+  traits?: LineTraits<T>,
 ): T | null {
   const key = scopeKey(scope);
   const pinned = archiveEntry(key, date);
@@ -109,13 +114,16 @@ export function pickDailyLine<T>(
     if (found) return found;
     if (archive) return null;
   }
-  return rotationPick(pool, keyOf, key, date) ?? pool[pickDailyIndex(scope, date, pool.length)] ?? null;
+  return rotationPick(pool, keyOf, key, date, traits) ?? pool[pickDailyIndex(scope, date, pool.length)] ?? null;
 }
 
+/** A pool line's song and whether it's a spotlight line, for walkRotation's spotlight rule. */
+export type LineTraits<T> = Pick<Spotlight<T>, 'songOf' | 'isSpot'>;
+
 // Draws the day from the lines not yet used this cycle.
-function rotationPick<T>(pool: T[], keyOf: (item: T) => string, key: string, date: string): T | null {
+function rotationPick<T>(pool: T[], keyOf: (item: T) => string, key: string, date: string, traits?: LineTraits<T>): T | null {
   if (date < ROTATION_START || !manifestLoaded()) return null;
-  const { used, cycle, lastDate } = rotationHistory(key, date);
+  const { used, cycle, lastDate, recent } = rotationHistory(key, date);
   const from = lastDate ? shiftDate(lastDate, 1) : ROTATION_START;
-  return walkRotation(pool, keyOf, key, used, cycle, from, date).pick;
+  return walkRotation(pool, keyOf, key, used, cycle, from, date, traits && { ...traits, recent }).pick;
 }

@@ -54,17 +54,41 @@ export function songLines(song) {
   return { singers, lines };
 }
 
+// A daily spotlight line: one singer, long enough to be a real phrase rather
+// than a one-word part split, from a song released as a single's A or B side.
+// The daily leans on these on spotlight days (src/bubudle-rotation.ts), and
+// twitter/bubudle_daily.mjs imports the same two tests, so the X post and the
+// site can't disagree about which lines qualify.
+export const SPOTLIGHT_MIN_SECONDS = 2;
+
+/** Index entry → is the song a single's title track or B side? */
+export function isSingleRelease(entry) {
+  return entry?.releaseType === 'Single' && (entry.trackPosition == null || entry.trackPosition <= 2);
+}
+
+/** One singer, at least SPOTLIGHT_MIN_SECONDS long. `ans` is the line's sorted singer ids. */
+export function isSpotlightLine(ans, range) {
+  return ans.length === 1 && range[1] - range[0] >= SPOTLIGHT_MIN_SECONDS;
+}
+
 /**
  * The song as the pool file carries it: just what filtering and the daily pick
  * read. A line is [start, end] or [start, end, diff] when diff isn't 1; its
- * position is its index into songLines(song).lines. Null when nothing is quizzable.
+ * position is its index into songLines(song).lines. `spot` lists the positions
+ * of its spotlight lines, given the song's index entry. Null when nothing is
+ * quizzable.
  */
-export function poolSong(song) {
+export function poolSong(song, entry) {
   const sl = songLines(song);
   if (!sl || sl.lines.length === 0) return null;
   const out = { id: song.id, group: song.group };
   if (song.menu != null) out.menu = song.menu;
   out.singers = sl.singers;
   out.lines = sl.lines.map((l) => (l.diff === 1 ? [l.range[0], l.range[1]] : [l.range[0], l.range[1], l.diff]));
+  if (isSingleRelease(entry)) {
+    const spot = [];
+    sl.lines.forEach((l, i) => { if (isSpotlightLine(l.ans, l.range)) spot.push(i); });
+    if (spot.length) out.spot = spot;
+  }
   return out;
 }

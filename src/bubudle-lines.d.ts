@@ -24,6 +24,8 @@ export interface PoolSong {
   menu?: GroupName;
   singers: number[];
   lines: PoolLine[];
+  /** Positions (into lines) of the daily's spotlight lines; absent when none. */
+  spot?: number[];
 }
 
 interface LinesSource {
@@ -35,4 +37,13 @@ interface LinesSource {
 }
 
 export function songLines(song: LinesSource): SongLines | null;
-export function poolSong(song: LinesSource): PoolSong | null;
+/** The index fields isSingleRelease reads. */
+export interface ReleaseInfo {
+  releaseType?: string;
+  trackPosition?: number;
+}
+
+export const SPOTLIGHT_MIN_SECONDS: number;
+export function isSingleRelease(entry: ReleaseInfo | null | undefined): boolean;
+export function isSpotlightLine(ans: readonly number[], range: readonly number[]): boolean;
+export function poolSong(song: LinesSource, entry?: ReleaseInfo | null): PoolSong | null;

@@ -164,7 +164,8 @@ export async function loadBubudlePool(): Promise<PoolSong[]> {
     }
   }
   const songs = await loadConfig();
-  return songs.map(poolSong).filter((s): s is PoolSong => s !== null);
+  // Release data comes from the index entry: shipped songs drop releaseType.
+  return songs.map((s) => poolSong(s, indexCache.get(s.id)?.menu)).filter((s): s is PoolSong => s !== null);
 }
 
 interface NormalizedJp {
