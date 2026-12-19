@@ -1,0 +1,258 @@
+/* The daily's answer as trading cards (src/bubudle-card.ts). Every size hangs
+   off the card's width (--cw), so the size steps below scale the whole card.
+   Colours come from the member's own, set inline. */
+
+.bbc-hand {
+  /* Size step: a tall screen has room for a bigger card, a short one doesn't. */
+  --k: 1;
+  --cw: calc(var(--w) * var(--k) * 1px);
+  position: relative;
+  height: calc(150px * var(--k));
+  pointer-events: none;
+  user-select: none;
+  font-family: Patua One, Georgia, serif;
+  line-height: 1;
+}
+@media (min-height: 760px) { .bbc-hand.bbc-cards { --k: 1.25; } }
+@media (max-height: 639px), (max-width: 350px) { .bbc-hand { --k: .7; } }
+
+.bbc-slot,
+.bbc-chip,
+.bbc-halo,
+.bbc-ring {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+}
+
+/* Light behind the hand. */
+.bbc-halo,
+.bbc-ring {
+  --d: calc(190px * var(--k));
+  width: var(--d);
+  height: var(--d);
+  margin: calc(var(--d) / -2) 0 0 calc(var(--d) / -2);
+  border-radius: 50%;
+}
+.bbc-halo {
+  --d: calc(250px * var(--k));
+  opacity: .3;
+  background: #8a94a3;
+  /* Eased stops: a straight fade shows its edge on a white dialog. */
+  --fade: radial-gradient(closest-side, #000 25%, rgba(0, 0, 0, .55) 50%, rgba(0, 0, 0, .2) 72%, rgba(0, 0, 0, .05) 88%, transparent);
+  -webkit-mask-image: var(--fade);
+  mask-image: var(--fade);
+}
+.is-win .bbc-halo {
+  opacity: .55;
+  background: var(--glow);
+}
+/* Behind loose faces the colours would only be stripes. */
+.bbc-chips .bbc-halo { display: none; }
+.bbc-ring {
+  box-sizing: border-box;
+  opacity: 0;
+  background: var(--glow);
+  -webkit-mask-image: radial-gradient(closest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
+  mask-image: radial-gradient(closest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
+}
+
+/* One card. The slot holds its place and tilt, the flip turns. */
+.bbc-slot {
+  --h: calc(var(--cw) * 1.4);
+  --edge: max(2px, calc(var(--cw) * .018));
+  width: var(--cw);
+  height: var(--h);
+  margin: calc(var(--h) / -2) 0 0 calc(var(--cw) / -2);
+  transform: translate(calc(var(--x) * var(--k) * 1px), calc(var(--y) * var(--k) * 1px)) rotate(var(--a));
+}
+.bbc-flip {
+  position: absolute;
+  inset: 0;
+  -webkit-transform-style: preserve-3d;
+  transform-style: preserve-3d;
+}
+.bbc-face {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  border: var(--edge) solid #fff;
+  border-radius: calc(var(--cw) * .07);
+  overflow: hidden;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, .32);
+}
+.bbc-front {
+  padding: calc(var(--cw) * .04);
+  background: var(--frame);
+}
+.bbc-window {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: calc(var(--cw) * .04);
+  background: var(--well);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .8);
+}
+.bbc-window::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 30%;
+  width: 220%;
+  padding-top: 220%;
+  transform: translate(-50%, -50%);
+  background: repeating-conic-gradient(rgba(255, 255, 255, .18) 0deg 5deg, rgba(255, 255, 255, 0) 5deg 15deg);
+}
+.bbc-window img {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: none;
+}
+.bbc-cut {
+  top: 5%;
+  height: 138%;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .3));
+}
+.bbc-window .bbc-portrait {
+  box-sizing: border-box;
+  top: 13%;
+  width: 72%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border: calc(var(--cw) * .025) solid #fff;
+  border-radius: 50%;
+  background: #fff;
+}
+.bbc-window .bbc-initial {
+  position: absolute;
+  inset: 14% 0 auto;
+  text-align: center;
+  font-size: calc(var(--cw) * .56);
+  color: var(--ink);
+}
+.bbc-group,
+.bbc-star {
+  position: absolute;
+  top: calc(var(--cw) * .03);
+}
+.bbc-group {
+  left: calc(var(--cw) * .03);
+  padding: .2em .5em .28em;
+  border-radius: 9999px;
+  background: rgba(10, 25, 50, .5);
+  color: #fff;
+  font-size: calc(var(--cw) * .07);
+}
+.bbc-star {
+  right: calc(var(--cw) * .035);
+  color: #ffe27a;
+  font-size: calc(var(--cw) * .12);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .5);
+}
+@media (max-height: 639px), (max-width: 350px) { .bbc-group { display: none; } }
+/* The next card in a hand covers the right corner. */
+.bbc-slot:has(~ .bbc-slot) .bbc-star {
+  right: auto;
+  left: calc(var(--cw) * .035);
+}
+.bbc-plate {
+  position: absolute;
+  inset: auto 0 0;
+  /* Centred in the part the next card leaves showing. */
+  padding: calc(var(--cw) * .045) calc(var(--cw) * var(--covered)) calc(var(--cw) * .055) 0;
+  border-top: 1px solid rgba(255, 255, 255, .85);
+  background: var(--plate);
+  box-shadow: 0 -2px 6px rgba(0, 0, 0, .22);
+  color: var(--ink);
+  text-align: center;
+}
+.bbc-name {
+  font-size: calc(var(--cw) * var(--name));
+  line-height: calc(var(--cw) * .15);
+  white-space: nowrap;
+}
+.bbc-foil {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.bbc-foil::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  mix-blend-mode: soft-light;
+  background: linear-gradient(125deg, rgba(255, 120, 200, .35), rgba(120, 220, 255, .3) 35%, rgba(255, 240, 140, .3) 65%, rgba(180, 140, 255, .35));
+}
+.bbc-shine {
+  position: absolute;
+  inset: -25% auto -25% 0;
+  width: 60%;
+  transform: translateX(-170%) rotate(14deg);
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, .22) 30%, rgba(255, 255, 255, .75) 50%, rgba(255, 255, 255, .22) 70%, rgba(255, 255, 255, 0));
+}
+.bbc-back {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transform: rotateY(180deg);
+  background:
+    repeating-linear-gradient(135deg, rgba(255, 255, 255, .08) 0 5px, rgba(255, 255, 255, 0) 5px 11px),
+    radial-gradient(circle at 50% 40%, #7BBBF7, #076CC4 70%);
+}
+.bbc-medal {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 54%;
+  aspect-ratio: 1;
+  padding-bottom: 3%;
+  border: calc(var(--cw) * .03) solid #9ED0FF;
+  border-radius: 50%;
+  background: #076CC4;
+  color: #fff;
+  font-size: calc(var(--cw) * .36);
+}
+
+/* Four or more singers: faces in rings, as on the board. */
+.bbc-chips { height: calc(134px * var(--k)); }
+.bbc-chips.bbc-one-row { height: calc(82px * var(--k)); }
+.bbc-chip {
+  width: calc(56px * var(--k));
+  margin-left: calc(-28px * var(--k));
+  margin-top: calc((var(--w) + 18) * var(--k) / -2 * 1px);
+  transform: translate(calc(var(--x) * var(--k) * 1px), calc(var(--y) * var(--k) * 1px));
+  text-align: center;
+}
+.bbc-chip-face {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: var(--cw);
+  height: var(--cw);
+  margin: 0 auto;
+  overflow: hidden;
+  border: 3px solid var(--c, #8a94a3);
+  border-radius: 50%;
+  background: var(--c, #8a94a3);
+  color: var(--ink, #fff);
+  font-size: calc(var(--cw) * .45);
+}
+.bbc-chip-face img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: color-mix(in srgb, var(--c) 22%, #fff);
+}
+.bbc-more { font-size: calc(var(--cw) * .36); }
+.bbc-chip-name {
+  /* A long name may lean into the gaps beside its chip. */
+  margin: 4px calc(-4px * var(--k)) 0;
+  font-size: max(9px, calc(11px * var(--k)));
+  line-height: 1.2;
+  white-space: nowrap;
+}

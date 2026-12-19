@@ -1,0 +1,58 @@
+/* Bubudle's lyric sweep and playing indicator (see bubudle-karaoke.ts). */
+
+.bubudle-lyric-card { --kara-lit: #076CC4; }
+html.dark-mode .bubudle-lyric-card { --kara-lit: #7BBBF7; }
+
+/* Inline, so the fill runs along the first line of a wrapped lyric before the
+   second. The padding gives slanted end letters room, and the margin takes it
+   back so the text doesn't move. */
+.kara {
+  padding: 0 0.25em;
+  margin: 0 -0.25em;
+}
+
+@supports ((background-clip: text) or (-webkit-background-clip: text)) and (color: color-mix(in srgb, red 50%, blue)) {
+  .kara-on .kara {
+    --kara-edge: calc(var(--kp, 0) * (100% + 0.5em));
+    background-image: linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--kara-lit) var(--kara-strength, 100%), currentColor) calc(var(--kara-edge) - 0.5em),
+      currentColor var(--kara-edge)
+    );
+    -webkit-background-clip: text;
+    background-clip: text;
+    /* Not color: transparent, which would empty the gradient's currentColor. */
+    -webkit-text-fill-color: transparent;
+  }
+  .kara-on .kara::selection { -webkit-text-fill-color: currentColor; }
+}
+
+.bubudle-play-btn { position: relative; }
+.bubudle-play-btn.is-playing .glyphicon { visibility: hidden; }
+.kara-bars {
+  display: none;
+  position: absolute;
+  inset: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  pointer-events: none;
+}
+.is-playing .kara-bars { display: flex; }
+.kara-bars i {
+  width: 3px;
+  height: 16px;
+  border-radius: 1.5px;
+  background: currentColor;
+  transform: scaleY(0.375);
+  animation: kara-bar 420ms ease-in-out infinite alternate;
+}
+.kara-bars i:nth-child(2) { animation-duration: 560ms; animation-delay: -300ms; }
+.kara-bars i:nth-child(3) { animation-duration: 480ms; animation-delay: -130ms; }
+@keyframes kara-bar { to { transform: scaleY(1); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .kara-bars i { animation: none; transform: scaleY(0.6); }
+  .kara-bars i:nth-child(2) { transform: none; }
+  .kara-bars i:nth-child(3) { transform: scaleY(0.4); }
+}

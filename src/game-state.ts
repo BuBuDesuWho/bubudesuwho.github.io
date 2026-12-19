@@ -56,6 +56,7 @@ export const state: GameState = {
   groupBy: { subunit: false, album: false },
   editMode: false,
   recordProgress: true,
+  oneLineBoard: false,
   jpLyrics: false,
   callSFXch: 0,
   controls: { lastSlotScroll: 0, lastLyricScroll: 0 },

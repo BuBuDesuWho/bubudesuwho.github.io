@@ -126,6 +126,16 @@ export function formatDailyDate(date: string): string {
   return ARCHIVE_LABEL_FMT.format(asUtc(date));
 }
 
+/**
+ * What a daily on screen does once the New York date has moved past it. An
+ * unanswered board rolls into the new day. One with a guess on it is held, so
+ * the player finishes it as the day it was. A day picked from the archive stays.
+ */
+export function rolloverFor(board: { shown: string; today: string; pinned: boolean; guessed: boolean }): 'none' | 'hold' | 'roll' {
+  if (board.pinned || board.shown === board.today) return 'none';
+  return board.guessed ? 'hold' : 'roll';
+}
+
 /** Milliseconds until the next 00:00:00 in America/New_York. */
 export function msUntilNextEstMidnight(now: Date = new Date()): number {
   const parts = EST_PARTS_FMT.formatToParts(now);
@@ -180,6 +190,16 @@ export function loadDailyResult(scope: DailyScope, date: string): DailyResult | 
   } catch { return null; }
 }
 
-export function saveDailyResult(scope: DailyScope, date: string, result: DailyResult): void {
-  setStorage(dailyStorageKey(scope, date), JSON.stringify(result));
+/**
+ * Whether a saved result is for the song on the board. One saved for another
+ * song would show a puzzle the player never answered as solved. A past day that
+ * counts toward stats is kept regardless, since replaying it would overwrite it
+ * with an archive play.
+ */
+export function resultFitsLine(result: DailyResult, songId: string, archive: boolean): boolean {
+  return result.songId === songId || (archive && !result.archive);
+}
+
+export function saveDailyResult(scope: DailyScope, date: string, result: DailyResult): boolean {
+  return setStorage(dailyStorageKey(scope, date), JSON.stringify(result));
 }

@@ -50,6 +50,15 @@ describe('prefs', () => {
     expect(prefs.volume.get()).toBe(0.55);
   });
 
+  it('falls back to the default for a stored number that is not one', () => {
+    store.set('volume', 'loud');
+    store.set('lyrics', '');
+    store.set('playbackRate', 'Infinity');
+    expect(prefs.volume.get()).toBe(0.3);
+    expect(prefs.lyricsMode.get()).toBe(0);
+    expect(prefs.playbackRate.get()).toBe(1);
+  });
+
   it('reads enum prefs as the "on" value only on exact match, else "off"', () => {
     expect(prefs.palette.get()).toBe('default');
     expect(prefs.theme.get()).toBe('light');

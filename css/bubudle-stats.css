@@ -20,7 +20,8 @@
   position: relative;
   width: min(100%, 400px);
   max-height: calc(100vh - 32px);
-  overflow-y: auto;
+  /* The light behind the answer card spreads past the sides. */
+  overflow: hidden auto;
   padding: 22px 22px 18px;
   border-radius: 14px;
   background: var(--bg-interactive);
@@ -54,6 +55,30 @@
 .bbs-headline {
   margin: 0 0 14px;
   color: var(--text-muted);
+}
+
+.bbs-answer { margin-bottom: 14px; }
+.bbs-song {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 44px;
+  margin-top: 8px;
+}
+.bbs-song-cover {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 6px;
+  object-fit: cover;
+}
+.bbs-song-title {
+  min-width: 0;
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
 }
 
 .bbs-stats {
@@ -102,8 +127,8 @@
   font-size: 12px;
   font-weight: 700;
   text-align: right;
-  transition: width 0.4s ease-out;
 }
+.bbs-hist-count { display: inline-block; }
 .bbs-hist-mine { background: #6aaa64; }
 .bbs-hist-x.bbs-hist-mine { background: var(--state-wrong); }
 
@@ -147,5 +172,4 @@
 
 @media (prefers-reduced-motion: reduce) {
   .bbs-backdrop, .bbs-dialog { animation: none; }
-  .bbs-hist-bar { transition: none; }
 }

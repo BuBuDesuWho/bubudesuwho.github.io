@@ -6,6 +6,7 @@ import * as player from './player';
 import { memberName } from './groups';
 import { getGroupColors, getDiffLabel, getSongTitle } from './game';
 import { toTimeStr } from './utils';
+import { setPressed } from './a11y';
 import { saveWhosingsRun, loadWhosingsResults, isBetterWhosingsRun, type WhosingsRun } from './storage';
 import {
   buildLines, revealLines, revealHolds, activeLineAt, laneForKey, GuessSession, lowestDiff, rankFor,
@@ -224,9 +225,9 @@ export function openWhosings(song: Song, diff: number, onClose?: () => void): vo
       for (const d of levels) {
         const b = button(getDiffLabel(d), 'whosings-diff', () => {
           chosenDiff = d;
-          picker.querySelectorAll('button').forEach((x) => x.classList.toggle('active', x === b));
+          picker.querySelectorAll('button').forEach((x) => setPressed(x, x === b));
         });
-        b.classList.toggle('active', d === chosenDiff);
+        setPressed(b, d === chosenDiff);
         picker.append(b);
       }
       panel.append(picker);
@@ -250,9 +251,9 @@ export function openWhosings(song: Song, diff: number, onClose?: () => void): vo
         settings = { ...settings, speed: sp };
         saveSettings(settings);
         notes.travel = SPEED_SECONDS[sp];
-        speeds.querySelectorAll('button').forEach((x) => x.classList.toggle('active', x === b));
+        speeds.querySelectorAll('button').forEach((x) => setPressed(x, x === b));
       });
-      b.classList.toggle('active', sp === settings.speed);
+      setPressed(b, sp === settings.speed);
       speeds.append(b);
     }
     speedRow.append(speeds);

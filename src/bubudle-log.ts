@@ -7,7 +7,10 @@ let logEntries: LogEntry[] = loadLogEntries();
 function loadLogEntries(): LogEntry[] {
   const raw = getStorage('bubudle-flags');
   if (!raw) return [];
-  try { return JSON.parse(raw); } catch { return []; }
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((e) => e && typeof e === 'object') : [];
+  } catch { return []; }
 }
 
 function saveLogEntries(): void {

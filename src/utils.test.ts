@@ -84,4 +84,8 @@ describe('parseURLParams', () => {
   it('treats a valueless key as an empty string', () => {
     expect(parseURLParams('flag')).toEqual({ flag: '' });
   });
+
+  it('keeps a malformed escape as it was typed', () => {
+    expect(parseURLParams('t=%&lyrics=1')).toEqual({ t: '%', lyrics: '1' });
+  });
 });

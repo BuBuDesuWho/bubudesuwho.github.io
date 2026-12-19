@@ -6,6 +6,7 @@ import { hasLocalStorage, getStorage, WhosingsResults } from './storage';
 import { getGroup } from './groups';
 import { getGroupColor } from './labels';
 import { MenuSong, GroupName } from './types';
+import { countUp, reducedMotion } from './motion';
 import {
   ACHIEVEMENTS, CATEGORY_LABELS, STAT, AchievementCategory, AchievementResult, ProgressStats,
   evaluateAchievements, parseStoredDate, localeDateOrder, isoDay, longestStreak,
@@ -68,6 +69,42 @@ function groupCompletion(songs: MenuSong[], playedIds: Set<string>): GroupComple
   }
   return [...byGroup.values()].sort((a, b) =>
     (b.played / b.total) - (a.played / a.total) || b.played - a.played || a.name.localeCompare(b.name));
+}
+
+// ─── Draw-in ────────────────────────────────────────────────────────
+// Dials and bars are built with their final values. `draw-wait` only covers
+// them from CSS, so the numbers in the page are right even if it's never lifted.
+
+const DRAW_VISIBLE = 0.25;
+const DRAW_STAGGER_MS = 40;
+const DRAW_STAGGER_MAX_MS = 600;
+
+/** Plays `start` once on each element as it scrolls into view. Ones that show
+ *  up together go one after another. */
+export function drawInOnView(els: HTMLElement[], start?: (el: HTMLElement) => void): void {
+  if (reducedMotion() || typeof IntersectionObserver === 'undefined') return;
+  const observer = new IntersectionObserver((entries) => {
+    entries.filter((e) => e.isIntersecting).forEach((e, i) => {
+      const el = e.target as HTMLElement;
+      observer.unobserve(el);
+      setTimeout(() => {
+        el.classList.remove('draw-wait');
+        start?.(el);
+      }, Math.min(i * DRAW_STAGGER_MS, DRAW_STAGGER_MAX_MS));
+    });
+  }, { threshold: DRAW_VISIBLE });
+  for (const el of els) {
+    el.classList.add('draw-in', 'draw-wait');
+    observer.observe(el);
+  }
+}
+
+/** A mastery dial: CSS sweeps the arc, the percentage counts along with it. */
+export function drawDials(dials: HTMLElement[]): void {
+  drawInOnView(dials, (dial) => {
+    const pct = dial.querySelector<HTMLElement>('.member-pct');
+    if (pct) countUp(pct, parseInt(pct.textContent ?? '0', 10), 700, '%');
+  });
 }
 
 export function renderProgress(input: ProgressInput): void {
@@ -138,9 +175,10 @@ function renderStreaks(activity: Map<string, number>, today: string, stats: Prog
   const fmt = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
   const cols = buildHeatmap(activity, today, HEATMAP_WEEKS);
   grid.replaceChildren();
-  for (const col of cols) {
+  cols.forEach((col, i) => {
     const colEl = document.createElement('div');
     colEl.className = 'heat-col';
+    colEl.style.setProperty('--col', String(i));
     for (const cell of col) {
       const c = document.createElement('span');
       c.className = `heat-cell heat-${cell.level}`;
@@ -154,9 +192,10 @@ function renderStreaks(activity: Map<string, number>, today: string, stats: Prog
       colEl.appendChild(c);
     }
     grid.appendChild(colEl);
-  }
+  });
   // Newest week is on the right; on narrow screens start scrolled there.
   grid.scrollLeft = grid.scrollWidth;
+  drawInOnView([grid]);
 }
 
 // ─── Achievements ───────────────────────────────────────────────────
@@ -183,6 +222,7 @@ function renderAchievements(results: AchievementResult[]): void {
     for (const r of list) grid.appendChild(buildBadge(r));
     container.append(heading, grid);
   }
+  drawInOnView([...container.querySelectorAll<HTMLElement>('.ach-badge:not(.is-unlocked)')]);
 }
 
 function buildBadge(r: AchievementResult): HTMLElement {
@@ -259,6 +299,7 @@ function renderGroups(groups: GroupCompletion[]): void {
     li.append(name, bar, count);
     list.appendChild(li);
   }
+  drawInOnView([...list.querySelectorAll<HTMLElement>('.group-row')]);
 }
 
 function setText(id: string, text: string): void {

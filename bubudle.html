@@ -91,6 +91,7 @@
 
   <div id="game-area" class="container-fluid"><div class="row">
     <div id="slots-container" class="col-xs-12">
+      <div id="status-line" class="sr-only" role="status"></div>
       <div id="bubudle-daily-banner" class="bubudle-daily-banner" style="display:none">
         <span id="bubudle-daily-label" class="bubudle-daily-label"></span>
         <span class="bubudle-daily-sep">·</span>
@@ -105,6 +106,7 @@
         <button id="bubudle-daily-stats" type="button" class="bubudle-daily-stats-btn" title="Your daily stats">Stats</button>
       </div>
       <div id="bubudle-lyric-card" class="bubudle-lyric-card">
+        <div id="bubudle-attempts" class="bubudle-attempts" role="img" style="display:none"></div>
         <div class="bubudle-card-left">
           <div id="bubudle-lyric" class="bubudle-lyric-text"></div>
           <div id="bubudle-lyric-jp" class="bubudle-lyric-jp"></div>
@@ -113,13 +115,13 @@
           <div class="bubudle-playback">
             <div class="bubudle-seek-wrap">
               <div id="bubudle-lyric-marker" class="bubudle-lyric-marker"></div>
-              <input id="bubudle-seek-slider" type="range" min="0" max="1000" value="0" step="1">
+              <input id="bubudle-seek-slider" type="range" aria-label="Clip position" min="0" max="1000" value="0" step="1">
             </div>
             <span id="bubudle-time" class="bubudle-time">0:00</span>
           </div>
           <div class="bubudle-volume">
             <span class="glyphicon glyphicon-volume-down" aria-hidden="true"></span>
-            <input id="bubudle-volume-slider" type="range" min="0" max="100" value="30">
+            <input id="bubudle-volume-slider" type="range" aria-label="Volume" min="0" max="100" value="30">
           </div>
         </div>
         <div class="bubudle-card-right">

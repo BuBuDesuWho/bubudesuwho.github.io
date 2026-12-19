@@ -60,7 +60,7 @@ export function scoreLines(lines: GradedLine[]): SongResult {
 export function bestFromHistory(songHist: HistRecord[], total: number): number | null {
   let best: number | null = null;
   for (const rec of songHist) {
-    if (rec.slots.length !== total) continue;
+    if (rec.line !== undefined || rec.slots.length !== total) continue;
     const c = gradePlay(rec.slots).correct;
     if (best === null || c > best) best = c;
   }

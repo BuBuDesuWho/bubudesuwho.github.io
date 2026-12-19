@@ -60,7 +60,7 @@
 }
 .bf-nick {
   font-size: 11px;
-  opacity: .7;
+  opacity: .97;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -74,7 +74,7 @@
 .slot-body .btn.bf-tile.active:focus {
   background: var(--member-accent, var(--slot-btn-active-bg));
   border-color: var(--member-accent-border, var(--accent-dark));
-  color: #fff;
+  color: var(--member-ink, #fff);
 }
 .slot-body .btn.bf-tile.active {
   transform: scale(1.03);
@@ -87,6 +87,8 @@
   box-shadow: 0 0 0 2px var(--mc, transparent);
 }
 .bf-tile.active .bf-nick { opacity: .9; }
+@keyframes bf-bounce { 45% { transform: scale(1.15); } }
+.bf-tile.active .bf-face { animation: bf-bounce .22s cubic-bezier(.2, .9, .3, 1.3); }
 
 .bf-tile.disabled img { filter: grayscale(1); }
 .bf-tile.disabled .bf-face,
@@ -161,4 +163,5 @@ html.dark-mode .bf-tile.disabled .bf-mini { border-color: #3a4352; }
   .slot-body .btn.bf-tile,
   .bf-face, .bf-mini, .bf-face img, .bf-mini img { transition: none; }
   .slot-body .btn.bf-tile.active { transform: none; }
+  .bf-tile.active .bf-face { animation: none; }
 }

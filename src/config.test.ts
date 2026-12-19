@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { preprocessSong, songUrl, contentUrl } from './config';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { loadSongById, preprocessSong, songUrl, contentUrl } from './config';
 import type { SongConfig } from './types';
 
 function baseCfg(overrides: Partial<SongConfig> = {}): SongConfig {
@@ -124,5 +124,26 @@ describe('songUrl', () => {
 
   it('falls back to the build version without a hash (dev index)', () => {
     expect(songUrl('aqours/aozora.json', undefined)).toBe(contentUrl('songs/aqours/aozora.json'));
+  });
+});
+
+describe('loadSongById', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('resolves to undefined when the connection drops, and can be retried', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    let online = false;
+    vi.stubGlobal('fetch', async (url: string) => {
+      if (url.includes('groups.')) return new Response('', { status: 404 });
+      if (url.includes('index.')) return Response.json([{ id: 'test', name: 'Test Song', group: 'aqours', file: 'aqours/test.json' }]);
+      if (!online) throw new TypeError('Failed to fetch');
+      return Response.json(baseCfg());
+    });
+    await expect(loadSongById('test')).resolves.toBeUndefined();
+    online = true;
+    expect((await loadSongById('test'))?.id).toBe('test');
   });
 });

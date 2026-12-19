@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { classifyGuess, parseGuessKey, buildShareText, MAX_ATTEMPTS, dailyShareUrl, modeFromUrl } from './bubudle-share';
+import { classifyGuess, describeMarks, parseGuessKey, buildShareText, MAX_ATTEMPTS, dailyShareUrl, modeFromUrl } from './bubudle-share';
+
+describe('describeMarks', () => {
+  it('says what each chip colour means', () => {
+    expect(describeMarks(['Chika', 'You', 'Dia'], classifyGuess([1, 2, 3], [1], [1, 2])))
+      .toBe('Chika sings this line, You sings in the song but not here, Dia is not in the song');
+  });
+});
 
 describe('parseGuessKey', () => {
   it('parses a sorted member-id key into numbers', () => {

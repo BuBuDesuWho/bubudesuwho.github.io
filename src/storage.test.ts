@@ -1,5 +1,5 @@
 import { describe, expect, it, beforeEach } from 'vitest';
-import { saveMasteryCache, loadMasteryCache, masteryPct, type MasteryCacheEntry } from './storage';
+import { saveMasteryCache, loadMasteryCache, loadWhosingsResults, masteryPct, type MasteryCacheEntry } from './storage';
 
 // vitest runs in node with no localStorage — install a minimal in-memory stub.
 function installLocalStorage(): void {
@@ -36,6 +36,22 @@ describe('mastery cache', () => {
       .localStorage.setItem('mastery-cache', '{not json');
     expect(() => loadMasteryCache()).not.toThrow();
     expect(loadMasteryCache()).toEqual([]);
+  });
+});
+
+describe('damaged saved data', () => {
+  beforeEach(installLocalStorage);
+  const put = (key: string, value: string) =>
+    (globalThis as { localStorage: { setItem(k: string, v: string): void } }).localStorage.setItem(key, value);
+
+  it.each(['null', '{}', '7', '[null]'])('reads a mastery cache of %s as empty', (raw) => {
+    put('mastery-cache', raw);
+    expect(loadMasteryCache()).toEqual([]);
+  });
+
+  it.each(['null', '[]', '7', '{"a":null,"b":{}}'])('reads rhythm results of %s as empty', (raw) => {
+    put('whosings-results', raw);
+    expect(loadWhosingsResults()).toEqual({});
   });
 });
 

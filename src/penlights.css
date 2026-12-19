@@ -1,0 +1,45 @@
+/* A win's penlights (src/penlights.ts): a strip over the bottom edge, above
+   the stats dialog, that never takes a tap. */
+
+.penlights {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 10001;
+  height: 96px;
+  overflow: hidden;
+  pointer-events: none;
+}
+.penlight {
+  position: absolute;
+  width: 10px;
+  height: 80px;
+  margin-left: -5px;
+}
+.penlight-stick {
+  width: 100%;
+  height: 100%;
+  transform-origin: 50% 100%;
+}
+.penlight-stick::before,
+.penlight-stick::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.penlight-stick::before {
+  top: 0;
+  width: 8px;
+  height: 47px;
+  border-radius: 4px 4px 2px 2px;
+  /* Lit from inside: white down the middle, her colour at the sides. */
+  background: linear-gradient(90deg, var(--pl), color-mix(in srgb, var(--pl) 35%, #fff) 50%, var(--pl));
+  box-shadow: 0 0 4px var(--pl), 0 0 12px var(--pl);
+}
+.penlight-stick::after {
+  bottom: 0;
+  width: 6px;
+  height: 34px;
+  border-radius: 1px 1px 2px 2px;
+  background: linear-gradient(90deg, #555b66, #9aa1ad 45%, #555b66);
+}

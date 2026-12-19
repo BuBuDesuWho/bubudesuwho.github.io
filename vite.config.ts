@@ -1,22 +1,9 @@
 import { defineConfig, Plugin } from 'vite';
 import { resolve } from 'path';
-import { cpSync, existsSync, readFileSync } from 'fs';
+import { cpSync, existsSync } from 'fs';
 import { execFileSync } from 'child_process';
 import { pwaPlugin } from './pwa/vite-plugin';
-
-function htmlPartialsPlugin(): Plugin {
-  return {
-    name: 'html-partials',
-    transformIndexHtml: {
-      order: 'pre',
-      handler(html) {
-        return html.replace(/<!--\s*@include\s+(\S+)\s*-->/g, (_match, partialPath) => {
-          return readFileSync(resolve(__dirname, partialPath), 'utf-8');
-        });
-      },
-    },
-  };
-}
+import { htmlPartialsPlugin } from './partials/vite-plugin';
 
 function copyAssetsPlugin(): Plugin {
   return {

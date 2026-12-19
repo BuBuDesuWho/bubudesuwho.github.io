@@ -1,6 +1,6 @@
 import { GroupName, MEMBER_MAPPING, MEMBER_COLORS } from './types';
 import { initThemeToggle } from './ui-about';
-import { toggleMenu, setupMobileMenuButton } from './ui-menu';
+import { toggleMenu, setupMenuButton, setupMobileMenuButton } from './ui-menu';
 import { ensureGroups } from './config';
 import { groupLabel } from './groups';
 import { MEMBER_COLUMNS, SHORTCUT_GROUPS, ShortcutGroup } from './bubudle-config';
@@ -364,7 +364,7 @@ export async function initSubmissionPage() {
   initThemeToggle();
 
   toggleMenu(window.innerWidth >= 1200);
-  document.getElementById('menu-button')?.addEventListener('click', () => toggleMenu());
+  setupMenuButton();
   setupMobileMenuButton();
 
   await ensureGroups();

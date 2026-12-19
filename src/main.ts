@@ -2,6 +2,7 @@ import { inject } from '@vercel/analytics';
 import { injectSpeedInsights } from '@vercel/speed-insights';
 import { initAboutPage, initChangelogPage } from './ui-about';
 import { initBuddy } from './buddy';
+import { showLoadError } from './notice';
 import './sw-register';
 
 // Vercel Analytics + Speed Insights — only on the Vercel production host.
@@ -39,15 +40,23 @@ if (import.meta.env.VITE_APP_MODE === 'kpop') {
   });
 }
 
+// Without the song list neither game page gets as far as drawing a board.
+function startFailed(err: unknown): void {
+  console.error(err);
+  if (!document.querySelector('#slots .slot')) {
+    showLoadError("Couldn't load the songs. Check your connection and reload the page.");
+  }
+}
+
 // detect which page we're on and initialize accordingly
 const path = location.pathname;
 
 // `./ui` pulls in player → howler (~36 KB). About / Changelog / Stats don't
 // need it, so play.html is the only page that statically loads it.
 if (path.endsWith('play.html')) {
-  import('./ui').then(m => m.initPlayPage());
+  import('./ui').then(m => m.initPlayPage()).catch(startFailed);
 } else if (path.endsWith('bubudle.html')) {
-  import('./bubudle').then(m => m.initBubudlePage());
+  import('./bubudle').then(m => m.initBubudlePage()).catch(startFailed);
 } else if (path.endsWith('submission.html')) {
   import('./submission').then(m => m.initSubmissionPage());
 } else if (path.endsWith('changelog.html')) {

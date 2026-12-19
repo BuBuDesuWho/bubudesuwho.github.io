@@ -36,6 +36,17 @@ export function classifyGuess(
   });
 }
 
+const MARK_TEXT: Record<GuessMark, string> = {
+  hit: 'sings this line',
+  near: 'sings in the song but not here',
+  miss: 'is not in the song',
+};
+
+/** The guess chips' colours in words, for screen readers. */
+export function describeMarks(names: string[], marks: GuessMark[]): string {
+  return names.map((name, i) => `${name} ${MARK_TEXT[marks[i]]}`).join(', ');
+}
+
 export interface ShareInfo {
   /** Scope label, e.g. "Aqours" or "K-pop". */
   label: string;

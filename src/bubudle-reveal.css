@@ -1,0 +1,129 @@
+/* The answered board (bubudle-reveal.ts) and the attempt dots. Nothing here
+   changes a tile's box: the card face is fill, inset shadow and transform. */
+
+.bubudle-page #game-area { overflow-x: clip; }
+
+.slot.bf-revealed .slot-body .btn { transition: opacity .18s linear, transform .12s ease; }
+.slot.bf-revealed .slot-body .btn:not(.bf-answer):not(.bf-answer-group) { opacity: .5; }
+.slot.bf-revealed .slot-body .btn:not(.bf-answer):not(.bf-answer-group) img { filter: grayscale(.7); }
+
+.slot .slot-body .btn.bf-miss,
+.slot .slot-body .btn.bf-miss:hover {
+  background: #787c7e;
+  border-color: #64686a;
+  color: #fff;
+}
+.slot.bf-revealed .slot-body .btn.bf-miss:not(.bf-answer):not(.bf-answer-group) { opacity: .8; }
+.slot-body .btn.bf-miss .bf-face { border-color: #b9bcbe; }
+
+.slot .slot-body .btn.bf-answer,
+.slot .slot-body .btn.bf-answer:hover,
+.slot .slot-body .btn.bf-answer:focus {
+  position: relative;
+  z-index: 3;
+  background: linear-gradient(150deg, var(--br-hi), var(--br-c) 45%, var(--br-lo));
+  border-color: var(--br-lo);
+  color: var(--br-ink) !important;   /* over .revealed's green text */
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .92), 0 4px 12px rgba(0, 0, 0, .22);
+  transform: scale(1.04);
+  opacity: 1;
+}
+.slot-body .btn.bf-answer .bf-name { font-weight: 700; color: inherit; }
+.slot-body .btn.bf-answer .bf-nick { color: inherit; opacity: .9; }
+.slot-body .btn.bf-answer .bf-face { border-color: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .3); }
+.slot-body .btn.bf-answer::after {
+  content: '★';
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  font-size: 9px;
+  line-height: 1;
+}
+
+.slot .slot-body .btn.bf-answer-group { box-shadow: 0 0 0 3px #63D365; z-index: 2; }
+
+.br-ring,
+.br-spark {
+  position: absolute;
+  pointer-events: none;
+}
+.br-ring {
+  width: 40px;
+  height: 40px;
+  border: 3px solid;
+  border-radius: 50%;
+}
+.br-spark { width: 8px; height: 3px; border-radius: 2px; }
+.br-foil {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.br-foil-band {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .75), transparent);
+}
+
+/* Four tries, one dot each, over the card's top padding so they cost no height. */
+.bubudle-lyric-card { position: relative; }
+.bubudle-attempts {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  display: flex;
+  gap: 5px;
+  pointer-events: none;
+}
+.bubudle-attempts i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1.5px solid color-mix(in srgb, var(--text-muted) 60%, transparent);
+}
+.bubudle-attempts i.hit { background: #6aaa64; border-color: #6aaa64; }
+.bubudle-attempts i.near { background: #c9b458; border-color: #c9b458; }
+.bubudle-attempts i.miss { background: #787c7e; border-color: #787c7e; }
+
+/* The song's cover beside its name. Inline on a phone, where the row can't grow. */
+.bubudle-hint-cover {
+  width: 44px;
+  height: 44px;
+  margin-right: 8px;
+  border-radius: 6px;
+  object-fit: cover;
+  vertical-align: middle;
+}
+#bubudle-hint-song.revealed:has(.bubudle-hint-cover) { display: flex; align-items: center; }
+#bubudle-hint-song .hint-label { flex: none; margin-right: .35em; }
+@media (max-width: 767px) {
+  #bubudle-hint-song.revealed:has(.bubudle-hint-cover) { justify-content: center; }
+  .bubudle-hint-cover { width: 20px; height: 20px; margin: -2px 5px -2px 0; border-radius: 4px; }
+}
+
+/* #player-bar is only there to carry theme colours on this page; its display
+   rule beats the hidden attribute, and it would cover Share on a phone. */
+.bubudle-page #player-bar { display: none; }
+.bubudle-page .main { padding-bottom: 0; }
+.bubudle-page:has(#player-bar) #menu-button-bottom { bottom: 16px; }
+
+.bubudle-daily-countdown-wrap { white-space: nowrap; }
+.bubudle-daily-step,
+.bubudle-daily-stats-btn { position: relative; }
+.bubudle-daily-step::after,
+.bubudle-daily-stats-btn::after { content: ''; position: absolute; inset: -8px; }
+/* The banner is two rows on a phone: the label and day, then the countdown. */
+@media (max-width: 767px) {
+  .bubudle-daily-sep { display: none; }
+  .bubudle-daily-label { margin-right: 10px; }
+  .bubudle-daily-countdown-wrap { margin-right: 6px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slot.bf-revealed .slot-body .btn { transition: opacity .15s linear; }
+}

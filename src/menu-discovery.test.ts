@@ -124,3 +124,10 @@ describe('pickRandom', () => {
     expect(pickRandom([], () => 0)).toBeUndefined();
   });
 });
+
+describe('a line answered in Bubudle', () => {
+  it("isn't a play of the song", () => {
+    const rec: HistRecord = { date: '2026-12-18', songName: 'Snow halation', songId: 'snow-halation', slots: [[[1], [1]]], line: 4 };
+    expect(buildProgress([rec], SONGS).size).toBe(0);
+  });
+});

@@ -36,6 +36,17 @@ export function isLineRight(chosen: number[], ans: number[]): boolean {
   return slotState(chosen, ans) === SlotState.Correct;
 }
 
+/** Every line right. One line answered in Bubudle isn't the whole song. */
+export function isPerfectPlay(rec: Pick<HistRecord, 'slots' | 'line'>): boolean {
+  const { total, correct } = gradePlay(rec.slots);
+  return rec.line === undefined && total > 0 && correct === total;
+}
+
+/** Where a record's nth line sits in its song, or -1 when that isn't known. */
+export function linePosition(rec: Pick<HistRecord, 'line'>, n: number): number {
+  return rec.line ?? n;
+}
+
 export interface PlayGrade {
   /** Lines in the play, answered or not. */
   total: number;

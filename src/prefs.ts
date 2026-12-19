@@ -22,7 +22,10 @@ function boolPref(key: string, def: boolean): Pref<boolean> {
 
 function numPref(key: string, def: number, parse: (s: string) => number): Pref<number> {
   return {
-    get: () => { const v = getStorage(key); return v == null ? def : parse(v); },
+    get: () => {
+      const v = parse(getStorage(key) ?? '');
+      return Number.isFinite(v) ? v : def;
+    },
     set: (v) => { setStorage(key, String(v)); },
   };
 }

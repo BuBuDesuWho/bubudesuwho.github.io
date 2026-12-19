@@ -35,6 +35,10 @@ class FakeHowl {
 
 vi.mock('howler', () => ({ Howl: FakeHowl }));
 
+vi.stubGlobal('Audio', class { load() {} });
+vi.stubGlobal('requestAnimationFrame', () => 1);
+vi.stubGlobal('cancelAnimationFrame', () => {});
+
 const player = await import('./player');
 
 const target = (name: string, at = 60) => ({ ogg: `${name}.ogg`, m4a: `${name}.m4a`, at });
@@ -86,6 +90,40 @@ describe('prepare', () => {
     expect(live()).toHaveLength(0);
     player.loadSong('a.ogg', 'a.m4a');
     expect(FakeHowl.made).toHaveLength(2); // a fresh track, not the failed one
+  });
+});
+
+describe('a track that cannot load', () => {
+  const onError = vi.fn();
+  const current = () => FakeHowl.made[FakeHowl.made.length - 1];
+  const fallback = { ogg: 'backup.ogg', m4a: 'backup.m4a' };
+
+  beforeEach(() => {
+    onError.mockClear();
+    player.initPlayer({ onTick() {}, onError });
+  });
+
+  it('tries the fallback quietly, and reports once that fails too', () => {
+    player.loadSong('a.ogg', 'a.m4a', fallback);
+    current().emit('loaderror');
+    expect(current().ogg).toBe('backup.ogg');
+    expect(onError).not.toHaveBeenCalled();
+    current().emit('loaderror');
+    expect(onError).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports at once when there is no fallback', () => {
+    player.loadSong('a.ogg', 'a.m4a');
+    current().emit('loaderror');
+    expect(onError).toHaveBeenCalledTimes(1);
+  });
+
+  it('starts over from the first source when play is pressed again', () => {
+    player.loadSong('a.ogg', 'a.m4a', fallback);
+    current().emit('loaderror');
+    current().emit('loaderror');
+    player.play(12);
+    expect(live().map((h) => h.ogg)).toEqual(['a.ogg']);
   });
 });
 

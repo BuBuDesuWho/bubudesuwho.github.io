@@ -1,6 +1,7 @@
 import { Song, Slot, LyricToken, GroupName, MenuSong } from './types';
 import { toTimeStr, parseURLParams } from './utils';
 import { getGroup } from './groups';
+import { mapToLabel } from './labels';
 import {
   state, toggleChoice, toggleReveal, toggleDiff, toggleAutoscroll,
   toggleThemed, cycleLyricsMode, setLyricsMode, toggleCalls, toggleCallSFX,
@@ -17,8 +18,10 @@ import { slotFor } from './slot-graph';
 import { loadIndex, loadSongById } from './config';
 import * as player from './player';
 import { setStorage } from './storage';
+import { actAsButton, setPressed } from './a11y';
+import { announce, showLoadError, showNotice, AUDIO_FAILED } from './notice';
 import { prefs } from './prefs';
-import { buildMenu, highlightSongInMenu, attachInstantTip } from './ui-menu';
+import { buildMenu, highlightSongInMenu, releaseSearchFocus, attachInstantTip } from './ui-menu';
 import { initThemeToggle } from './ui-about';
 import { initKofi } from './kofi';
 import { buildLines, lowestDiff } from './whosings';
@@ -42,6 +45,10 @@ export async function initPlayPage(): Promise<void> {
       extras.onTick(currentTime, didSeek);
     },
     onEnd: () => extras.onSongEnd(),
+    onError() {
+      syncPlayPauseButtons();
+      showNotice(AUDIO_FAILED);
+    },
   });
 
   initGameState();
@@ -51,11 +58,7 @@ export async function initPlayPage(): Promise<void> {
   buildMenu(menuSongs);
   bindPlayControls();
   bindKeyboard();
-  // The shared sidebar autofocuses search, which is right for the song list
-  // but swallows every play-page shortcut until the player clicks. `/` refocuses it.
-  const search = document.getElementById('menu-search');
-  if (document.activeElement === search) search?.blur();
-  search?.removeAttribute('autofocus');
+  releaseSearchFocus();
   bindEditToggle();
   extras.initPlayExtras({
     syncPlayPause: syncPlayPauseButtons,
@@ -111,7 +114,8 @@ async function selectMenuSong(menuSong: MenuSong, all: MenuSong[]): Promise<void
   highlightSongInMenu(menuSong.id);
   const song = await loadSongById(menuSong.id);
   // Bail if the user picked a different song while this one was loading.
-  if (pendingSongId !== menuSong.id || !song) return;
+  if (pendingSongId !== menuSong.id) return;
+  if (!song) { showSongFailed(menuSong); return; }
   selectSong(song);
 
   // Prefetch immediate neighbors so next/prev navigation is instant on warm cache.
@@ -120,6 +124,18 @@ async function selectMenuSong(menuSong: MenuSong, all: MenuSong[]): Promise<void
     if (idx + 1 < all.length) void loadSongById(all[idx + 1].id);
     if (idx > 0) void loadSongById(all[idx - 1].id);
   }
+}
+
+function showSongFailed(menuSong: MenuSong): void {
+  if (!state.song) {
+    showLoadError("Couldn't load this song. Check your connection and reload the page.");
+    return;
+  }
+  // The last song is still on screen, so the menu and address go back to it.
+  // That also lets a second click on the failed song count as a change.
+  highlightSongInMenu(state.song.id);
+  history.replaceState(null, '', `#${state.song.id}`);
+  showNotice(`Couldn't load ${getSongTitle(menuSong)}. Check your connection and try again.`);
 }
 
 export function initPaletteToggle(): void {
@@ -140,7 +156,7 @@ function updatePaletteToggleLabel(): void {
   if (!btn) return;
   const isOfficial = document.documentElement.classList.contains('palette-official');
   btn.title = isOfficial ? 'Switch to default color palette' : 'Switch to official color palette';
-  btn.classList.toggle('active', isOfficial);
+  setPressed(btn, isOfficial);
 }
 
 function selectSong(song: Song): void {
@@ -221,7 +237,7 @@ function selectSong(song: Song): void {
   const jpBtn = document.getElementById('lyrics-jp-toggle');
   if (jpBtn) {
     jpBtn.style.display = hasJpLyrics() ? '' : 'none';
-    jpBtn.classList.toggle('active', state.jpLyrics);
+    setPressed(jpBtn, state.jpLyrics);
     const ns = getGroup(song.group)?.nativeScript;
     if (ns === 'ko') {
       jpBtn.textContent = '한';
@@ -426,7 +442,10 @@ export function createSlotElement(slot: Slot, group: GroupName): HTMLElement {
   clone.querySelector('.slot-header')!.appendChild(hintBadge);
 
   // jump button
-  clone.querySelector('.jump-button')!.addEventListener('click', () => {
+  const lineAt = toTimeStr(slot.range[0], 1, 0.7);
+  const jumpBtn = clone.querySelector<HTMLElement>('.jump-button')!;
+  actAsButton(jumpBtn, `Play line at ${lineAt}`);
+  jumpBtn.addEventListener('click', () => {
     player.play(slot.range[0]);
     const playBtn = document.querySelector<HTMLElement>('.jp-play');
     const pauseBtn = document.querySelector<HTMLElement>('.jp-pause');
@@ -548,21 +567,38 @@ export function createSlotElement(slot: Slot, group: GroupName): HTMLElement {
   }
 
   // check-slot button
-  clone.querySelector('.check-slot-button')!.addEventListener('click', () => checkSlot(slot));
+  const checkBtn = clone.querySelector<HTMLElement>('.check-slot-button')!;
+  actAsButton(checkBtn, `Check line at ${lineAt}`);
+  checkBtn.addEventListener('click', () => checkSlot(slot));
 
   // reveal buttons
-  clone.querySelector('.reveal-button')!.addEventListener('click', () => toggleReveal(slot, true));
+  const revealBtn = clone.querySelector<HTMLElement>('.reveal-button')!;
   const revealOffBtn = clone.querySelector<HTMLElement>('.reveal-off-button')!;
+  actAsButton(revealBtn, `Reveal line at ${lineAt}`);
+  actAsButton(revealOffBtn, `Hide answer to line at ${lineAt}`);
   revealOffBtn.style.display = 'none';
-  revealOffBtn.addEventListener('click', () => toggleReveal(slot, false));
+  // Each hides itself and shows the other, so keyboard focus has to follow.
+  revealBtn.addEventListener('click', () => {
+    const focused = document.activeElement === revealBtn;
+    toggleReveal(slot, true);
+    if (focused) revealOffBtn.focus();
+    announce(`Answer: ${mapToLabel(state.group, slot.ans)}`);
+  });
+  revealOffBtn.addEventListener('click', () => {
+    const focused = document.activeElement === revealOffBtn;
+    toggleReveal(slot, false);
+    if (focused) revealBtn.focus();
+  });
 
   // buttons — disable solo buttons for missing singers; filter multi-member
   // (year/subunit) buttons to only present members.
   clone.querySelectorAll<HTMLElement>('.slot-body button[data-value]').forEach((btn) => {
     const members = btn.dataset.value!.split(',').map(Number);
     const present = members.filter((m) => state.singers.includes(m));
+    setPressed(btn, false);
     if (present.length === 0) {
       btn.classList.add('disabled');
+      btn.setAttribute('aria-disabled', 'true');
     } else if (members.length === 1) {
       btn.addEventListener('click', () => toggleChoice(btn, slot));
     } else {
@@ -642,36 +678,44 @@ function generateLyrics(lyrics: LyricToken[]): void {
 
 // ─── Control Bindings ───────────────────────────────────────────────
 function bindPlayControls(): void {
+  // Links without an address, which the keyboard can't reach on their own.
+  for (const id of ['lyrics-jp-toggle', 'lyrics-dl-ass', 'lyrics-enable-calls', 'lyrics-enable-calls-sfx']) {
+    actAsButton(document.getElementById(id));
+  }
+  setPressed(document.getElementById('autoscroll'), state.autoscroll);
+  setPressed(document.getElementById('themed'), state.themed);
+  setPressed(document.getElementById('lyrics-enable-calls'), state.calls);
+  setPressed(document.getElementById('lyrics-enable-calls-sfx'), state.callSFX);
   document.getElementById('check')?.addEventListener('click', checkChoices);
   document.getElementById('reset')?.addEventListener('click', resetChoices);
 
   document.getElementById('autoscroll')?.addEventListener('click', () => {
     toggleAutoscroll();
-    document.getElementById('autoscroll')?.classList.toggle('active', state.autoscroll);
+    setPressed(document.getElementById('autoscroll'), state.autoscroll);
     prefs.autoscroll.set(state.autoscroll);
   });
 
   document.getElementById('themed')?.addEventListener('click', () => {
     toggleThemed();
-    document.getElementById('themed')?.classList.toggle('active', state.themed);
+    setPressed(document.getElementById('themed'), state.themed);
     prefs.themed.set(state.themed);
     if (state.themed && state.song) switchTheme(state.song.id);
     else switchTheme(null);
   });
 
   const hintsBtn = document.getElementById('global-hints');
-  hintsBtn?.classList.toggle('active', state.hints);
+  setPressed(hintsBtn, state.hints);
   hintsBtn?.addEventListener('click', () => {
     toggleHints();
-    hintsBtn.classList.toggle('active', state.hints);
+    setPressed(hintsBtn, state.hints);
     prefs.hints.set(state.hints);
   });
 
   const inlineBtn = document.getElementById('global-inline');
-  inlineBtn?.classList.toggle('active', state.inline);
+  setPressed(inlineBtn, state.inline);
   inlineBtn?.addEventListener('click', () => {
     toggleInline();
-    inlineBtn.classList.toggle('active', state.inline);
+    setPressed(inlineBtn, state.inline);
     prefs.inline.set(state.inline);
   });
 
@@ -707,21 +751,23 @@ function bindPlayControls(): void {
       pop.style.top = `${revealBtn.offsetTop + revealBtn.offsetHeight + 4}px`;
       pop.style.left = `${revealBtn.offsetLeft + revealBtn.offsetWidth / 2 - popRect.width / 2}px`;
 
-      document.getElementById('reveal-yes')!.addEventListener('click', () => {
+      document.getElementById('reveal-yes')!.addEventListener('click', (e) => {
         pop.remove();
         toggleGlobalReveal(true);
         revealBtn.style.display = 'none';
         revealOffBtn.style.display = '';
+        if (e.detail === 0) revealOffBtn.focus();   // pressed from the keyboard
       });
       document.getElementById('reveal-no')!.addEventListener('click', () => {
         pop.remove();
       });
     });
 
-    revealOffBtn.addEventListener('click', () => {
+    revealOffBtn.addEventListener('click', (e) => {
       toggleGlobalReveal(false);
       revealBtn.style.display = '';
       revealOffBtn.style.display = 'none';
+      if (e.detail === 0) revealBtn.focus();
     });
   }
 
@@ -755,20 +801,20 @@ function bindPlayControls(): void {
 
   document.getElementById('lyrics-enable-calls')?.addEventListener('click', () => {
     toggleCalls();
-    document.getElementById('lyrics-enable-calls')?.classList.toggle('active', state.calls);
+    setPressed(document.getElementById('lyrics-enable-calls'), state.calls);
     prefs.calls.set(state.calls);
     applyCallMode();
   });
 
   document.getElementById('lyrics-enable-calls-sfx')?.addEventListener('click', () => {
     toggleCallSFX();
-    document.getElementById('lyrics-enable-calls-sfx')?.classList.toggle('active', state.callSFX);
+    setPressed(document.getElementById('lyrics-enable-calls-sfx'), state.callSFX);
     prefs.callSFX.set(state.callSFX);
   });
 
   document.getElementById('lyrics-jp-toggle')?.addEventListener('click', () => {
     toggleJpLyrics();
-    document.getElementById('lyrics-jp-toggle')?.classList.toggle('active', state.jpLyrics);
+    setPressed(document.getElementById('lyrics-jp-toggle'), state.jpLyrics);
     prefs.jpLyrics.set(state.jpLyrics);
   });
 
@@ -975,6 +1021,7 @@ function updateVolumeDisplay(vol: number): void {
     slider.value = String(pct);
     slider.style.setProperty('--vol-pct', `${pct}%`);
   }
+  document.querySelector('.jp-mute')?.setAttribute('aria-pressed', String(vol === 0));
   const icon = document.querySelector('.jp-mute .glyphicon');
   if (icon) {
     icon.classList.toggle('glyphicon-volume-down', vol > 0);
@@ -995,7 +1042,7 @@ function applyLyricsMode(mode: number): void {
 
   slotsContainer.classList.remove('with-lyrics', 'with-full-lyrics');
   lyricsContainer.classList.remove('full');
-  lyricsBtn?.classList.remove('active');
+  setPressed(lyricsBtn, false);
   document.body.classList.remove('lyrics-side-open');
 
   if (mode === 0) {
@@ -1006,7 +1053,7 @@ function applyLyricsMode(mode: number): void {
     applyCallMode(false);
   } else if (mode === 1) {
     slotsContainer.classList.add('with-lyrics');
-    lyricsBtn?.classList.add('active');
+    setPressed(lyricsBtn, true);
     document.body.classList.add('lyrics-side-open');
     if (gameSettings) gameSettings.style.display = '';
     if (lyricsMenu) lyricsMenu.style.display = 'none';
@@ -1016,7 +1063,7 @@ function applyLyricsMode(mode: number): void {
   } else if (mode === 2) {
     slotsContainer.classList.add('with-full-lyrics');
     lyricsContainer.classList.add('full');
-    lyricsBtn?.classList.add('active');
+    setPressed(lyricsBtn, true);
     if (gameSettings) gameSettings.style.display = 'none';
     if (lyricsMenu) lyricsMenu.style.display = '';
     if (checkBtn) checkBtn.style.display = 'none';
@@ -1171,7 +1218,7 @@ function bindEditToggle(): void {
 
 function activateEditMode(): void {
   setEditMode(true);
-  document.getElementById('edit-toggle')?.classList.add('active');
+  setPressed(document.getElementById('edit-toggle'), true);
   document.body.classList.add('edit-mode');
 
   // add export button
@@ -1246,7 +1293,7 @@ function activateEditMode(): void {
 
 function deactivateEditMode(): void {
   setEditMode(false);
-  document.getElementById('edit-toggle')?.classList.remove('active');
+  setPressed(document.getElementById('edit-toggle'), false);
   document.body.classList.remove('edit-mode');
   document.getElementById('edit-export')?.remove();
 

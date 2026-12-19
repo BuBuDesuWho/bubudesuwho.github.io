@@ -1,5 +1,5 @@
 import { describe, expect, it, beforeEach } from 'vitest';
-import { playResolver, isLineRight, gradePlay, histDate, formatHistDate } from './hist';
+import { playResolver, isLineRight, isPerfectPlay, linePosition, gradePlay, histDate, formatHistDate } from './hist';
 import {
   loadHistory, saveHistory, loadChoicesForSong, saveChoicesForSong,
   exportProfileDoc, importProfileDoc, setStorage, type HistRecord,
@@ -200,5 +200,21 @@ describe('history storage', () => {
   it('import still rejects a malformed incoming record', () => {
     const doc = { kind: 'bubudesuwho-profile', data: { hist: JSON.stringify([['d', 'A', [], 7]]) } };
     expect(() => importProfileDoc(doc)).toThrow('Bad hist entry shape.');
+  });
+});
+
+describe('one line answered in Bubudle', () => {
+  const rec: HistRecord = { date: '2026-12-18', songName: 'Yozora', songId: 'yozora', slots: [[[1], [1]]], line: 3 };
+  beforeEach(installLocalStorage);
+
+  it('keeps its position, in a record older builds still accept', () => {
+    expect(saveHistory(rec)).toBe(true);
+    expect(loadHistory()).toEqual([rec]);
+    expect(linePosition(loadHistory()[0], 0)).toBe(3);
+    expect(JSON.parse(store.get('hist')!)[0]).toHaveLength(4);
+  });
+  it('is never a perfect play of the song', () => {
+    expect(isPerfectPlay(rec)).toBe(false);
+    expect(isPerfectPlay({ slots: rec.slots })).toBe(true);
   });
 });

@@ -77,7 +77,7 @@ html.dark-mode[class*="theme-"] .menu-chip.active {
 }
 .menu-chip-count {
   font-weight: 400;
-  opacity: 0.75;
+  opacity: 0.96;
 }
 html.dark-mode .menu-chip {
   color: var(--text-muted);
@@ -135,7 +135,7 @@ html.dark-mode .menu-random-btn:hover {
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.5px;
-  color: #999;
+  color: #6a6a6a;
   margin-right: 2px;
 }
 html.dark-mode .menu-recent-label {

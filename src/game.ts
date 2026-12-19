@@ -14,6 +14,10 @@ import { slotFor } from './slot-graph';
 import { revealClasses, applyClasses, Reveal } from './reveal';
 import { lyricPresentation, applyLyricPresentation } from './lyric-view';
 import { histDate } from './hist';
+import { setPressed } from './a11y';
+import { announce } from './notice';
+import { inkOn } from './motion';
+import { toTimeStr } from './utils';
 
 // Re-exported so existing imports (`import { state } from './game'`) keep
 // working while non-player consumers can switch to the leaner `./game-state`.
@@ -338,11 +342,14 @@ export function checkSlot(slot: Slot): void {
   revealLyrics();
   updateMeter();
   saveHist();
+  const result = { [SlotState.Correct]: 'right', [SlotState.Wrong]: 'wrong', [SlotState.Idle]: 'nothing picked' }[slot.state];
+  announce(`Line at ${toTimeStr(slot.range[0], 1, 0.7)}: ${result}`);
 }
 
 export function checkChoices(): void {
   if (!state.slots.some((s) => s.choices.length > 0)) {
     resetChoices();
+    announce('Nothing picked yet');
     return;
   }
 
@@ -357,6 +364,7 @@ export function checkChoices(): void {
   revealLyrics();
   updateMeter();
   saveHist();
+  announce(`${getNumCorrectSlots()} of ${getNumSlotsDiff(state.diff)} lines right`);
 }
 
 export function resetChoices(): void {
@@ -368,7 +376,7 @@ export function resetChoices(): void {
     slot.state = SlotState.Idle;
     // clear button active states
     slot.element?.querySelectorAll('button.active').forEach((btn) =>
-      btn.classList.remove('active'),
+      setPressed(btn, false),
     );
   }
   resetFullComboTracking();
@@ -403,13 +411,14 @@ export function toggleChoice(button: HTMLElement, slot: Slot): void {
     if (btn.classList.contains('disabled')) return;
     const btnMembers = btn.dataset.value!.split(',').map(Number);
     const allActive = btnMembers.every((m) => active[m]);
-    btn.classList.toggle('active', allActive);
+    setPressed(btn, allActive);
     if (allActive) {
       const colors = btnMembers.map((m) => groupColors[m]).filter(Boolean);
       btn.style.setProperty('--member-accent', colors.length === 1
         ? colors[0]
         : `linear-gradient(135deg, ${colors.join(', ')})`);
       btn.style.setProperty('--member-accent-border', colors[0] ?? '');
+      btn.style.setProperty('--member-ink', colors.length === 1 ? inkOn(colors[0]) : '#fff');
     } else {
       btn.style.removeProperty('--member-accent');
       btn.style.removeProperty('--member-accent-border');
@@ -734,9 +743,11 @@ function storeChoices(): void {
   // Merge into the song's existing selections rather than replacing them.
   // The play page holds every slot in state.slots, so this rewrites the whole
   // map; bubudle holds only the current line, so merging lets each answered
-  // line accumulate into the song instead of clobbering the rest.
+  // line accumulate into the song instead of clobbering the rest. Looking at a
+  // line there, or guessing it wrong, leaves the song's own pick alone.
   const mapped = loadChoicesForSong(state.song.id);
   for (const slot of state.slots) {
+    if (state.oneLineBoard && slotState(slot.choices, slot.ans) !== SlotState.Correct) continue;
     mapped[hashSlot(slot)] = slot.choices;
   }
   // A failed write (quota) leaves the marker alone so the next tick retries.
@@ -747,11 +758,20 @@ function hashSlot(slot: Slot): string {
   return `${slot.range[0]}/${slot.range[1]}`;
 }
 
+/** A line's position in a play of its song at the easiest setting that shows it. */
+export function songLineIndex(song: Pick<Song, 'slotsBase'>, slot: Pick<Slot, 'range' | 'diff'>): number {
+  const level = Math.max(1, slot.diff);
+  return song.slotsBase
+    .filter(({ mapping }) => (mapping.diff ?? 1) <= level)
+    .findIndex(({ mapping }) => mapping.range[0] === slot.range[0] && mapping.range[1] === slot.range[1]);
+}
+
 function saveHist(): void {
   if (!state.song || !state.recordProgress) return;
   const record: [number[], number[]][] = [];
   for (const slot of state.slots) {
-    if (slot.diff > state.diff) continue;
+    // Bubudle quizzes hard lines whatever the play page is set to.
+    if (!state.oneLineBoard && slot.diff > state.diff) continue;
     record.push([slot.choices, slot.ans]);
   }
   if (!saveHistory({
@@ -759,6 +779,7 @@ function saveHist(): void {
     songName: state.song.name,
     songId: state.song.id,
     slots: record,
+    ...(state.oneLineBoard && state.slots[0] ? { line: songLineIndex(state.song, state.slots[0]) } : {}),
   })) console.warn('Play history not saved: browser storage is full or unavailable.');
 }
 

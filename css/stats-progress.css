@@ -144,3 +144,23 @@
   .heat-cell { width: 10px; height: 10px; }
   .group-row { grid-template-columns: 90px 1fr auto; gap: 8px; }
 }
+
+/* ── Draw-in on first view ─────────────────────────────────── */
+/* Only ever covers the final values, and only on a screen: a printout shows
+   the real bars whether or not they were scrolled past. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  .draw-in .arc-fill { transition: stroke-dasharray 0.7s cubic-bezier(.2, .7, .3, 1); }
+  .draw-wait .arc-fill { stroke-dasharray: 0 290; }
+  .draw-wait .member-pct { opacity: 0; }
+
+  .draw-in .ach-bar > span,
+  .draw-in .group-row-bar > span {
+    transform-origin: left;
+    transition: transform 0.5s cubic-bezier(.2, .7, .3, 1);
+  }
+  .draw-wait .ach-bar > span,
+  .draw-wait .group-row-bar > span { transform: scaleX(0); }
+
+  .draw-in .heat-col { transition: opacity 0.2s linear calc(var(--col, 0) * 12ms); }
+  .draw-wait .heat-col { opacity: 0; }
+}

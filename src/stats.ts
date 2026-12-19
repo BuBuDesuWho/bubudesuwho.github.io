@@ -7,8 +7,8 @@ import { getGroupColor } from './labels';
 import { MenuSong, GroupName } from './types';
 import { getFavorite, setFavorite, clearFavorite } from './favorite';
 import { resetBuddy } from './buddy';
-import { renderProgress } from './stats-progress';
-import { playResolver, PlayResolver, gradePlay, isLineRight, formatHistDate } from './hist';
+import { drawDials, renderProgress } from './stats-progress';
+import { playResolver, PlayResolver, gradePlay, isLineRight, isPerfectPlay, linePosition, formatHistDate } from './hist';
 
 // Catalog-wide stats baked at deploy time by scripts/build-index.js.
 //   byMember: per-(group, member) slot-ans appearances → Total Mastery dials.
@@ -196,7 +196,7 @@ function buildPlay(resolve: PlayResolver<MenuSong>) {
       totalSlots,
       // Star only when every slot in the song was correct — partial-but-right
       // doesn't earn it, since unanswered lines are still "not done."
-      allCorrect: totalSlots > 0 && correctAttempted === totalSlots,
+      allCorrect: isPerfectPlay(entry),
     };
   };
 }
@@ -235,10 +235,11 @@ function aggregateMembers(plays: PlayAggregate[], catalogTotals: CatalogTotals):
           s.attempted += 1;
           // chosen ids are in the song's group id-space; canonicalization
           // preserves the id where applicable, so direct membership still works.
-          if (chosenSet.has(id) && songId) {
+          const at = linePosition(p.entry, slotIdx);
+          if (chosenSet.has(id) && songId && at >= 0) {
             let bag = correctSlotKeys.get(key);
             if (!bag) { bag = new Set(); correctSlotKeys.set(key, bag); }
-            bag.add(`${songId}:${slotIdx}`);
+            bag.add(`${songId}:${at}`);
           }
         }
       }
@@ -316,7 +317,8 @@ function correctSlotKeys(plays: PlayAggregate[]): Set<string> {
     if (p.song.group && isExcludedFrom(p.song.group, 'stats')) continue;
     const songId = p.song.id;
     p.entry.slots.forEach(([chosen, ans], slotIdx) => {
-      if (isLineRight(chosen, ans)) correctSlots.add(`${songId}:${slotIdx}`);
+      const at = linePosition(p.entry, slotIdx);
+      if (at >= 0 && isLineRight(chosen, ans)) correctSlots.add(`${songId}:${at}`);
     });
   }
   return correctSlots;
@@ -366,6 +368,7 @@ function renderMasteryInto(containerId: string, sectionId: string, stats: Member
   for (const s of stats) {
     container.appendChild(buildDial(s, mode));
   }
+  drawDials([...container.querySelectorAll<HTMLElement>('.member-dial')]);
 }
 
 function buildDial(s: MemberStat, mode: MasteryMode): HTMLElement {

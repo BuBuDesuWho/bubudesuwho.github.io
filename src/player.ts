@@ -4,6 +4,8 @@ export interface PlayerCallbacks {
   onTick: (currentTime: number, duration: number, didSeek: boolean) => void;
   /** Playback reached the end of the track on its own (not stop/pause). */
   onEnd?: () => void;
+  /** The current track couldn't be loaded from any source. */
+  onError?: () => void;
 }
 
 let howl: Howl | null = null;
@@ -37,6 +39,9 @@ let _pendingSeek: number | null = null;
 // fails to load. Tried at most once per song so a genuine 404 can't loop.
 let _fallback: { ogg: string; m4a: string } | null = null;
 let _triedFallback = false;
+// The track to start over from once every source has failed.
+let _primary: { ogg: string; m4a: string } | null = null;
+let _failed = false;
 
 // Bubudle only ever plays a few seconds of each track, so it asks for
 // metadata-only preload instead of buffering the whole file up front.
@@ -71,7 +76,11 @@ function adopt(h: Howl): Howl {
     _pendingSeek = null;
   });
   h.on('loaderror', () => {
-    if (_triedFallback || !_fallback) return;
+    if (_triedFallback || !_fallback) {
+      _failed = true;
+      callbacks?.onError?.();
+      return;
+    }
     _triedFallback = true;
     const fb = _fallback;
     const wasPlaying = h.playing();
@@ -92,6 +101,8 @@ export function loadSong(ogg: string, m4a: string, fallback?: { ogg: string; m4a
   _pendingSeek = null;
   _fallback = fallback ?? null;
   _triedFallback = false;
+  _primary = { ogg, m4a };
+  _failed = false;
   const ready = prepared.get(ogg);
   prepared.delete(ogg);
   if (ready && ready.state() !== 'unloaded') {
@@ -192,6 +203,13 @@ function warm(t: PrepareTarget): Howl {
 
 export function play(seekTo?: number): void {
   if (!howl) return;
+  // A failed element never loads by itself, so pressing play again retries.
+  if (_failed && _primary) {
+    _failed = false;
+    _triedFallback = false;
+    howl.unload();
+    howl = makeHowl(_primary.ogg, _primary.m4a);
+  }
   if (seekTo !== undefined) {
     _seekPending = true;
     const wasPlaying = howl.playing();

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ARCHIVE_START, clampDailyDate, dailyNeighbors, shiftDate, formatDailyDate, type DailyScope } from './bubudle-daily';
+import { ARCHIVE_START, clampDailyDate, dailyNeighbors, shiftDate, formatDailyDate, resultFitsLine, rolloverFor, type DailyResult, type DailyScope } from './bubudle-daily';
 
 const TODAY = '2026-08-25';
 
@@ -95,5 +95,48 @@ describe('dailyNeighbors', () => {
   it('never reaches before the archive starts', () => {
     const out = dailyNeighbors({ scope: muse, date: ARCHIVE_START }, [muse], TODAY).map(label);
     expect(out).toEqual(['muse@2026-04-26']);
+  });
+});
+
+describe('rolloverFor', () => {
+  const board = { shown: '2026-08-24', today: TODAY, pinned: false, guessed: false };
+
+  it('does nothing before midnight', () => {
+    expect(rolloverFor({ ...board, shown: TODAY })).toBe('none');
+    expect(rolloverFor({ ...board, shown: TODAY, guessed: true })).toBe('none');
+  });
+
+  it('rolls an unanswered board into the new day', () => {
+    expect(rolloverFor(board)).toBe('roll');
+  });
+
+  it('rolls however long the tab was asleep', () => {
+    expect(rolloverFor({ ...board, shown: '2026-08-01' })).toBe('roll');
+  });
+
+  it("holds a board the player has guessed on, so they finish it as yesterday's", () => {
+    expect(rolloverFor({ ...board, guessed: true })).toBe('hold');
+  });
+
+  it('leaves a pinned archive day alone, guessed or not', () => {
+    expect(rolloverFor({ ...board, pinned: true })).toBe('none');
+    expect(rolloverFor({ ...board, pinned: true, guessed: true })).toBe('none');
+  });
+});
+
+describe('resultFitsLine', () => {
+  const result: DailyResult = { guesses: ['1'], correct: true, songId: 'aozora', range: [1, 2], wrongCount: 0 };
+
+  it('accepts a result for the song on the board', () => {
+    expect(resultFitsLine(result, 'aozora', false)).toBe(true);
+  });
+
+  it("rejects today's result when it belongs to another song", () => {
+    expect(resultFitsLine(result, 'kimikoko', false)).toBe(false);
+  });
+
+  it('rejects a mismatched archive play, but keeps a past day that counts toward stats', () => {
+    expect(resultFitsLine({ ...result, archive: true }, 'kimikoko', true)).toBe(false);
+    expect(resultFitsLine(result, 'kimikoko', true)).toBe(true);
   });
 });

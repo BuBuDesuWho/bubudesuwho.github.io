@@ -149,6 +149,7 @@ export function buildProgress(hist: HistRecord[], songs: MenuSong[]): Map<string
   const resolve = playResolver(songs);
   const out = new Map<string, SongProgress>();
   for (const rec of hist) {
+    if (rec.line !== undefined) continue;   // one Bubudle line, not a play of the song
     const id = resolve(rec)?.id;
     if (!id) continue;
     const { total, correct } = gradePlay(rec.slots);

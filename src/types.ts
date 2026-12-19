@@ -232,6 +232,8 @@ export interface GameState {
    *  by the bubudle "count toward song progress" toggle. Defaults to true so
    *  the play page always records. */
   recordProgress: boolean;
+  /** `slots` holds one line of the song (Bubudle), not the whole song. */
+  oneLineBoard: boolean;
   jpLyrics: boolean;
   controls: {
     lastSlotScroll: number;

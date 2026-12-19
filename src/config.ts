@@ -103,36 +103,42 @@ export function loadIndex(): Promise<MenuSong[]> {
   return ensureIndex();
 }
 
-/** Fetch and preprocess a single song by id. Used by the play page to avoid
- *  pulling the full catalog on entry. Memoized; concurrent calls share. */
+/** Fetch and preprocess a single song by id, or undefined if it can't be had.
+ *  Used by the play page to avoid pulling the full catalog on entry. Memoized;
+ *  concurrent calls share. */
 export function loadSongById(id: string): Promise<Song | undefined> {
   const cached = songCache.get(id);
   if (cached) return Promise.resolve(cached);
   const existing = inFlight.get(id);
   if (existing) return existing;
 
-  const p = (async () => {
-    await ensureIndex();
-    const entry = indexCache.get(id);
-    if (!entry) {
-      console.warn(`loadSongById: no index entry for "${id}"`);
-      return undefined;
-    }
-    const r = await fetch(songUrl(entry.file, entry.hash));
-    if (!r.ok) {
-      console.warn(`loadSongById: failed to fetch ${entry.file} (${r.status})`);
-      return undefined;
-    }
-    const cfg = await r.json() as SongConfig;
-    if (entry.cover && !cfg.cover) cfg.cover = entry.cover;
-    const song = preprocessSong(cfg);
-    songCache.set(id, song);
-    return song;
-  })();
+  const p = fetchSong(id).catch((err) => {
+    console.warn(`loadSongById: failed to load "${id}"`, err);
+    return undefined;
+  });
 
   inFlight.set(id, p);
   p.finally(() => inFlight.delete(id));
   return p;
+}
+
+async function fetchSong(id: string): Promise<Song | undefined> {
+  await ensureIndex();
+  const entry = indexCache.get(id);
+  if (!entry) {
+    console.warn(`loadSongById: no index entry for "${id}"`);
+    return undefined;
+  }
+  const r = await fetch(songUrl(entry.file, entry.hash));
+  if (!r.ok) {
+    console.warn(`loadSongById: failed to fetch ${entry.file} (${r.status})`);
+    return undefined;
+  }
+  const cfg = await r.json() as SongConfig;
+  if (entry.cover && !cfg.cover) cfg.cover = entry.cover;
+  const song = preprocessSong(cfg);
+  songCache.set(id, song);
+  return song;
 }
 
 /** Bulk loader — fetches every song. Used by Bubudle which needs the full

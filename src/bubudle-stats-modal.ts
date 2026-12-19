@@ -7,6 +7,14 @@ import { DailyStats } from './bubudle-stats';
 import { MAX_ATTEMPTS } from './bubudle-share';
 import { formatHms, msUntilNextEstMidnight } from './bubudle-daily';
 import { trapTab } from './focus-trap';
+import { CardSinger, buildHand, dealHand } from './bubudle-card';
+import { EASE, countUp, reducedMotion } from './motion';
+
+export interface StatsModalAnswer {
+  singers: CardSinger[];
+  groupLabel: string;
+  song: { title: string; href: string; coverUrl?: string };
+}
 
 export interface StatsModalOptions {
   title: string;
@@ -15,22 +23,33 @@ export interface StatsModalOptions {
   outcome: number | 'X' | null;
   /** Only today's daily has a "next" to count down to. */
   showCountdown: boolean;
+  /** Only once the daily on screen is finished: the card gives it away. */
+  answer?: StatsModalAnswer;
+  /** Deal the card and count the numbers up, right after an answer. */
+  animate?: boolean;
   onShare?: (btn: HTMLButtonElement) => void;
   onPractice?: () => void;
 }
 
 let root: HTMLElement | null = null;
 let timer: number | null = null;
+let counts: number[] = [];
 let returnFocus: HTMLElement | null = null;
 
 export function isStatsModalOpen(): boolean {
   return !!root && !root.hidden;
 }
 
+function stopTimers(): void {
+  if (timer !== null) { clearInterval(timer); timer = null; }
+  counts.forEach(clearTimeout);
+  counts = [];
+}
+
 export function closeStatsModal(): void {
   if (!root || root.hidden) return;
   root.hidden = true;
-  if (timer !== null) { clearInterval(timer); timer = null; }
+  stopTimers();
   returnFocus?.focus();
   returnFocus = null;
 }
@@ -72,6 +91,48 @@ function statTile(value: number | string, label: string): HTMLElement {
   return tile;
 }
 
+function answerBlock({ singers, groupLabel, song }: StatsModalAnswer): { block: HTMLElement; hand: HTMLElement } {
+  const block = el('div', 'bbs-answer');
+  const hand = buildHand(singers, { groupLabel });
+  const row = el('div', 'bbs-song');
+  if (song.coverUrl) {
+    const cover = el('img', 'bbs-song-cover');
+    cover.alt = '';
+    cover.onerror = () => cover.remove();
+    cover.src = song.coverUrl;
+    row.appendChild(cover);
+  }
+  const link = el('a', 'bbs-song-title', song.title);
+  link.href = song.href;
+  row.appendChild(link);
+  block.append(hand, row);
+  return { block, hand };
+}
+
+/** Numbers count up and bars grow, starting as the card lands. The dialog
+ *  already shows the final values; this only plays over them. */
+function animateStats(values: HTMLElement[], numbers: number[], bars: HTMLElement[], streak: HTMLElement | null): void {
+  values.forEach((node, i) => {
+    node.textContent = '0';
+    counts.push(window.setTimeout(() => countUp(node, numbers[i], 600), 500 + 80 * i));
+  });
+  bars.forEach((bar, i) => {
+    const delay = 700 + 50 * i;
+    bar.animate([{ width: '8%' }, { width: bar.style.width }], { delay, duration: 450, easing: EASE.out, fill: 'backwards' });
+    if (bar.classList.contains('bbs-hist-mine')) {
+      bar.firstElementChild!.animate(
+        [{ transform: 'scale(1)' }, { transform: 'scale(1.3)' }, { transform: 'scale(1)' }],
+        { delay: delay + 450, duration: 260, easing: EASE.pop },
+      );
+    }
+  });
+  // Its number is the third to start and runs 600 ms.
+  streak?.animate(
+    [{ transform: 'scale(1)' }, { transform: 'scale(1.12)' }, { transform: 'scale(1)' }],
+    { delay: 1260, duration: 300, easing: EASE.out },
+  );
+}
+
 function headline(outcome: StatsModalOptions['outcome']): string {
   if (outcome === null) return 'Your daily record';
   if (outcome === 'X') return 'Not this time. Tomorrow is a new song.';
@@ -81,6 +142,7 @@ function headline(outcome: StatsModalOptions['outcome']): string {
 
 export function openStatsModal(opts: StatsModalOptions): void {
   const host = ensureRoot();
+  stopTimers();
   const { stats, outcome } = opts;
   if (!isStatsModalOpen() && document.activeElement instanceof HTMLElement) returnFocus = document.activeElement;
 
@@ -97,7 +159,10 @@ export function openStatsModal(opts: StatsModalOptions): void {
   const title = el('h3', 'bbs-title', opts.title);
   title.id = 'bbs-title';
 
+  const answer = opts.answer && opts.answer.singers.length > 0 ? answerBlock(opts.answer) : null;
+
   const tiles = el('div', 'bbs-stats');
+  const numbers = [stats.played, stats.winPct, stats.currentStreak, stats.maxStreak];
   tiles.append(
     statTile(stats.played, 'Played'),
     statTile(stats.winPct, 'Win %'),
@@ -112,7 +177,8 @@ export function openStatsModal(opts: StatsModalOptions): void {
   const peak = Math.max(1, ...buckets.map(([, n]) => n));
   for (const [label, n, mine] of buckets) {
     const row = el('div', 'bbs-hist-row');
-    const bar = el('div', `bbs-hist-bar${mine ? ' bbs-hist-mine' : ''}${label === 'X' ? ' bbs-hist-x' : ''}`, String(n));
+    const bar = el('div', `bbs-hist-bar${mine ? ' bbs-hist-mine' : ''}${label === 'X' ? ' bbs-hist-x' : ''}`);
+    bar.appendChild(el('span', 'bbs-hist-count', String(n)));
     // A floor keeps zero rows readable instead of collapsing to nothing.
     bar.style.width = `${Math.max(8, (n / peak) * 100)}%`;
     row.append(el('span', 'bbs-hist-label', label), el('div', 'bbs-hist-track'));
@@ -120,7 +186,7 @@ export function openStatsModal(opts: StatsModalOptions): void {
     hist.appendChild(row);
   }
 
-  dialog.append(close, title, el('p', 'bbs-headline', headline(outcome)), tiles,
+  dialog.append(close, title, el('p', 'bbs-headline', headline(outcome)), ...(answer ? [answer.block] : []), tiles,
     el('h4', 'bbs-subhead', 'Guess distribution'), hist);
 
   if (stats.archivePlayed > 0) {
@@ -136,7 +202,6 @@ export function openStatsModal(opts: StatsModalOptions): void {
     footer.appendChild(cd);
     const tick = () => { value.textContent = formatHms(msUntilNextEstMidnight()); };
     tick();
-    if (timer !== null) clearInterval(timer);
     timer = window.setInterval(tick, 1000);
   }
   const actions = el('div', 'bbs-actions');
@@ -158,5 +223,19 @@ export function openStatsModal(opts: StatsModalOptions): void {
 
   host.replaceChildren(dialog);
   host.hidden = false;
-  (dialog.querySelector<HTMLElement>('.bbs-share') ?? close).focus();
+  // On a screen too short for the whole dialog, focusing Share would scroll
+  // the card out of view as it is dealt.
+  (dialog.querySelector<HTMLElement>('.bbs-share') ?? close).focus({ preventScroll: !!answer });
+
+  const animate = !!opts.animate && !reducedMotion();
+  if (answer) dealHand(answer.hand, { outcome: outcome === 'X' ? 'loss' : 'win', animate });
+  if (animate) {
+    const wonToday = typeof outcome === 'number' && opts.showCountdown && stats.currentStreak > 0;
+    animateStats(
+      [...tiles.querySelectorAll<HTMLElement>('.bbs-stat-value')],
+      numbers,
+      [...hist.querySelectorAll<HTMLElement>('.bbs-hist-bar')],
+      wonToday ? tiles.children[2] as HTMLElement : null,
+    );
+  }
 }

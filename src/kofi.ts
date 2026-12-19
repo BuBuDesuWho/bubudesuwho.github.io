@@ -7,13 +7,24 @@ const EMBED_URL =
   'https://ko-fi.com/bubudesuwho/?hidefeed=true&widget=true&embed=true&preview=true';
 const DISMISS_KEY = 'kofi-dismissed';
 
+// Browsers that block site storage throw on every sessionStorage access.
+function isDismissed(): boolean {
+  try { return sessionStorage.getItem(DISMISS_KEY) === '1'; } catch { return false; }
+}
+function setDismissed(on: boolean): void {
+  try {
+    if (on) sessionStorage.setItem(DISMISS_KEY, '1');
+    else sessionStorage.removeItem(DISMISS_KEY);
+  } catch { /* storage blocked */ }
+}
+
 // Reset the dismiss flag on actual reload — sessionStorage normally survives
 // reloads, but the user wants the button back after refresh while still
 // staying hidden across in-site navigation (index.html ↔ play.html).
 const navEntry = performance.getEntriesByType('navigation')[0] as
   | PerformanceNavigationTiming
   | undefined;
-if (navEntry?.type === 'reload') sessionStorage.removeItem(DISMISS_KEY);
+if (navEntry?.type === 'reload') setDismissed(false);
 
 // Mobile parks the Ko-fi button after the Edit button in misc-controls so the
 // title row stays compact; desktop returns it to song-title-utils.
@@ -46,10 +57,10 @@ export function initKofi(): void {
   if (!btn || !modal || !iframe) return;
 
   if (wrap) attachKofiToBreakpoint(wrap);
-  if (wrap && sessionStorage.getItem(DISMISS_KEY) === '1') wrap.hidden = true;
+  if (wrap && isDismissed()) wrap.hidden = true;
   dismiss?.addEventListener('click', (e) => {
     e.stopPropagation();
-    sessionStorage.setItem(DISMISS_KEY, '1');
+    setDismissed(true);
     if (wrap) wrap.hidden = true;
   });
   const closeBtn = modal.querySelector<HTMLElement>('.kofi-modal-close');

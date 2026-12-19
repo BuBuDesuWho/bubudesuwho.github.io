@@ -105,7 +105,7 @@
 }
 .px-big { font-family: 'Paytone One', sans-serif; font-size: 52px; line-height: 1; }
 .px-of { font-size: 22px; color: var(--text-muted); }
-.px-pct { margin-left: auto; font-size: 26px; font-weight: 700; color: var(--accent); }
+.px-pct { font-variant-numeric: tabular-nums; margin-left: auto; font-size: 26px; font-weight: 700; color: var(--accent); }
 
 .px-badges { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
 .px-badge {
@@ -115,7 +115,7 @@
   font-weight: 600;
 }
 .px-badge-plain { background: var(--bg-surface); color: var(--text-muted); }
-.px-badge-best { background: #ffd54a; color: #4a3b00; }
+.px-badge-best { background: #ffd54a; color: #4a3b00; transform: rotate(-4deg); }
 .px-badge-fc {
   background: linear-gradient(90deg, #ff7eb3, #ffd54a, #7ee8fa);
   color: #222;
@@ -142,7 +142,7 @@
 }
 .px-member-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .px-bar { height: 8px; border-radius: 4px; background: var(--bg-surface); overflow: hidden; }
-.px-bar-fill { display: block; height: 100%; border-radius: 4px; background: var(--accent); transition: width 0.5s ease; }
+.px-bar-fill { display: block; height: 100%; border-radius: 4px; background: var(--accent); transform-origin: left; }
 .px-member-num { color: var(--text-muted); font-variant-numeric: tabular-nums; }
 
 .px-actions { display: flex; flex-wrap: wrap; gap: 8px; }

@@ -38,10 +38,15 @@ export interface HistRecord {
    *  back to the name for those. */
   songId?: string;
   slots: [number[], number[]][];
+  /** Set on a single line answered in Bubudle: its position in a play-page play
+   *  of the song, -1 if unknown. Such a record is not a play of the song. */
+  line?: number;
 }
 
 // On-disk shape. The song id rides at the end so older builds, which only
-// read the first three fields, still understand newer records.
+// read the first three fields, still understand newer records. A Bubudle line
+// is marked inside the id ("yozora#3"): older builds drop a record with more
+// fields, but don't find that id and go by the name.
 type HistSlots = [number[], number[]][];
 type HistTuple = [string, string, HistSlots] | [string, string, HistSlots, string];
 
@@ -67,15 +72,18 @@ function writeHistTuples(arr: HistTuple[]): boolean {
 
 /** Never throws: corrupt storage reads as empty and malformed records are dropped. */
 export function loadHistory(): HistRecord[] {
-  return readHistTuples().map(([date, songName, slots, songId]) =>
-    songId ? { date, songName, songId, slots } : { date, songName, slots });
+  return readHistTuples().map(([date, songName, slots, storedId]) => {
+    if (!storedId) return { date, songName, slots };
+    const [songId, line] = storedId.split('#');
+    return line ? { date, songName, songId, slots, line: Number(line) } : { date, songName, songId, slots };
+  });
 }
 
 export function saveHistory(record: HistRecord): boolean {
   const arr = readHistTuples();
-  arr.push(record.songId
-    ? [record.date, record.songName, record.slots, record.songId]
-    : [record.date, record.songName, record.slots]);
+  const { date, songName, slots, songId, line } = record;
+  if (!songId) arr.push([date, songName, slots]);
+  else arr.push([date, songName, slots, line === undefined ? songId : `${songId}#${line}`]);
   return writeHistTuples(arr);
 }
 
@@ -117,7 +125,9 @@ export type WhosingsResults = Record<string, { last: WhosingsRun; best?: Whosing
 
 export function loadWhosingsResults(): WhosingsResults {
   try {
-    return JSON.parse(getStorage('whosings-results') || '{}') as WhosingsResults;
+    const parsed: unknown = JSON.parse(getStorage('whosings-results') || '{}');
+    if (!parsed || typeof parsed !== 'object') return {};
+    return Object.fromEntries(Object.entries(parsed as WhosingsResults).filter(([, r]) => r?.last));
   } catch {
     return {};
   }
@@ -167,7 +177,8 @@ export function loadMasteryCache(): MasteryCacheEntry[] {
   const raw = getStorage('mastery-cache');
   if (!raw) return [];
   try {
-    return JSON.parse(raw) as MasteryCacheEntry[];
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((e) => e && typeof e === 'object') : [];
   } catch {
     return [];
   }

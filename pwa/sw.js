@@ -37,10 +37,16 @@ self.addEventListener('install', (event) => {
     caches.open(SHELL)
       // One missing page (e.g. guide.html on the kpop build) shouldn't abort
       // the whole install, so add entries individually.
-      .then(cache => Promise.all(PRECACHE.map(url => cache.add(url).catch(() => {}))))
+      .then(cache => Promise.all(PRECACHE.map(url => cache.add(fresh(url)).catch(() => {}))))
       .then(() => self.skipWaiting()),
   );
 });
+
+// Pages and the manifest keep their URL across deploys, and the browser's HTTP
+// cache can still hold the previous build's copy, whose scripts are gone.
+function fresh(url) {
+  return url.includes('/assets/') ? url : new Request(url, { cache: 'reload' });
+}
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
@@ -57,7 +63,7 @@ self.addEventListener('fetch', (event) => {
   const sameOrigin = url.origin === self.location.origin;
 
   if (req.mode === 'navigate') {
-    event.respondWith(networkFirst(req));
+    event.respondWith(networkFirst(event, req));
     return;
   }
   if (AUDIO_RE.test(url.pathname) && !sameOrigin) {
@@ -65,13 +71,13 @@ self.addEventListener('fetch', (event) => {
     return;
   }
   if (url.pathname.includes('/covers-v1/') || (sameOrigin && url.pathname.includes('/images/covers/'))) {
-    event.respondWith(cacheFirst(req, MEDIA, MAX_COVERS, /covers(-v1)?\//));
+    event.respondWith(cacheFirst(event, req, MEDIA, MAX_COVERS, /covers(-v1)?\//));
     return;
   }
   if (!sameOrigin) return;
   if (url.pathname.startsWith('/assets/')) {
     // Hashed filenames: a hit is always correct.
-    event.respondWith(cacheFirst(req, SHELL));
+    event.respondWith(cacheFirst(event, req, SHELL));
     return;
   }
   if (url.pathname.startsWith('/css/images/')) {
@@ -80,7 +86,7 @@ self.addEventListener('fetch', (event) => {
   }
   if (url.pathname.startsWith('/songs/') && url.pathname.endsWith('.json')
       && SONG_HASH_RE.test(url.searchParams.get('v') || '')) {
-    event.respondWith(cacheFirst(req, SONGS, MAX_SONGS));
+    event.respondWith(cacheFirst(event, req, SONGS, MAX_SONGS));
     return;
   }
   if (url.pathname.endsWith('.json') || url.pathname.startsWith('/css/') || url.pathname.startsWith('/fonts/')) {
@@ -88,14 +94,23 @@ self.addEventListener('fetch', (event) => {
   }
 });
 
+// Writes in the background: a failed write (device storage full) must not turn a
+// response that downloaded fine into an error. Callers run while the event is
+// still being answered or waited on, so it can be extended here.
+function store(event, cache, key, resp, max, pattern) {
+  event.waitUntil(cache.put(key, resp.clone())
+    .then(() => (max ? trim(cache, max, pattern) : undefined))
+    .catch(() => {}));
+}
+
 // HTML always tries the network so a deploy is visible immediately; the cache
 // is only the offline fallback. ignoreSearch lets play.html?song=x fall back
 // to the precached play.html.
-async function networkFirst(req) {
+async function networkFirst(event, req) {
   const cache = await caches.open(SHELL);
   try {
     const resp = await fetch(req);
-    if (resp.ok) cache.put(stripSearch(req.url), resp.clone());
+    if (resp.ok) store(event, cache, stripSearch(req.url), resp);
     return resp;
   } catch (err) {
     const url = new URL(req.url);
@@ -108,14 +123,13 @@ async function networkFirst(req) {
   }
 }
 
-async function cacheFirst(req, name, max, pattern) {
+async function cacheFirst(event, req, name, max, pattern) {
   const cache = await caches.open(name);
   const hit = await cache.match(req);
   if (hit) return hit;
   const resp = await fetch(req);
   if (resp.ok || resp.type === 'opaque') {
-    await cache.put(req, resp.clone());
-    if (max) trim(cache, max, pattern);
+    store(event, cache, req, resp, max, pattern);
   }
   return resp;
 }
@@ -125,12 +139,8 @@ async function cacheFirst(req, name, max, pattern) {
 async function staleWhileRevalidate(event, req, name, max) {
   const cache = await caches.open(name);
   const hit = await cache.match(req);
-  const refresh = fetch(req).then(async resp => {
-    if (resp.ok) {
-      await cache.put(req, resp.clone());
-      // a miss is still being answered here, so the event can be extended
-      if (max && !hit) event.waitUntil(trim(cache, max));
-    }
+  const refresh = fetch(req).then(resp => {
+    if (resp.ok) store(event, cache, req, resp, hit ? undefined : max);
     return resp;
   });
   if (hit) {

@@ -6,6 +6,7 @@ import {
   rankSongs, buildProgress, songStatus, matchesFilter, recentSongIds, pickRandom, hasAnyPick,
   type MenuFilter, type SearchFields, type SongProgress, type SongStatus,
 } from './menu-discovery';
+import { actAsButton, setPressed } from './a11y';
 import '../css/menu-discovery.css';
 
 // Menu-wide state. buildMenu runs once per page, so these are filled there
@@ -145,7 +146,7 @@ export function buildMenu(songs: MenuSong[]): void {
 
   toggleMenu(window.innerWidth >= 1200);
 
-  document.getElementById('menu-button')?.addEventListener('click', () => toggleMenu());
+  setupMenuButton();
   setupMobileMenuButton();
   setupMobileCheckButton();
 
@@ -154,9 +155,8 @@ export function buildMenu(songs: MenuSong[]): void {
     if (slug && !groupVisibleInMode(slug)) {
       btn.style.display = 'none';
     }
-    btn.addEventListener('click', () => {
-      switchGroup(slug as GroupName);
-    });
+    // Bubudle's "All" button has no group of its own; bubudle.ts handles it.
+    if (slug) btn.addEventListener('click', () => switchGroup(slug));
   });
 
   document.querySelectorAll<HTMLButtonElement>('.sort-btn').forEach((btn) => {
@@ -230,6 +230,14 @@ function setupSearch(): void {
     input.focus();
     input.select();
   });
+}
+
+/** The shared sidebar autofocuses search, which is right for the song list but
+ *  swallows every game shortcut until the player clicks. `/` refocuses it. */
+export function releaseSearchFocus(): void {
+  const search = document.getElementById('menu-search');
+  if (document.activeElement === search) search?.blur();
+  search?.removeAttribute('autofocus');
 }
 
 function visibleSongLinks(): HTMLAnchorElement[] {
@@ -344,8 +352,7 @@ function updateCounts(): void {
   }
   document.querySelectorAll<HTMLButtonElement>('.menu-chip').forEach((b) => {
     const f = b.dataset.filter as MenuFilter;
-    b.classList.toggle('active', f === menuFilter);
-    b.setAttribute('aria-pressed', String(f === menuFilter));
+    setPressed(b, f === menuFilter);
     const c = b.querySelector('.menu-chip-count');
     if (c) c.textContent = String(counts[f]);
   });
@@ -353,13 +360,13 @@ function updateCounts(): void {
 
 function updateSortButton(): void {
   document.querySelectorAll<HTMLButtonElement>('.sort-btn').forEach((btn) => {
-    btn.classList.toggle('active', btn.dataset.sort === state.sortMode);
+    setPressed(btn, btn.dataset.sort === state.sortMode);
   });
 }
 
 function updateGroupToggle(): void {
-  document.getElementById('group-toggle')?.classList.toggle('active', state.groupBy.subunit);
-  document.getElementById('album-toggle')?.classList.toggle('active', state.groupBy.album);
+  setPressed(document.getElementById('group-toggle'), state.groupBy.subunit);
+  setPressed(document.getElementById('album-toggle'), state.groupBy.album);
   // KPop has no subunit data — hide that button entirely.
   const subunitBtn = document.getElementById('group-toggle');
   if (subunitBtn && IS_KPOP) subunitBtn.style.display = 'none';
@@ -450,7 +457,7 @@ function switchGroup(group: GroupName): void {
   setStorage('group', group);
 
   document.querySelectorAll<HTMLElement>('.group-button').forEach((btn) => {
-    btn.classList.toggle('active', btn.dataset.value === group);
+    setPressed(btn, btn.dataset.value === group);
   });
 
   const htmlEl = document.documentElement;
@@ -628,6 +635,12 @@ export function highlightSongInMenu(id: string): void {
   el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
 }
 
+export function setupMenuButton(): void {
+  const btn = document.getElementById('menu-button');
+  actAsButton(btn, 'Song menu');
+  btn?.addEventListener('click', () => toggleMenu());
+}
+
 export function setupMobileMenuButton(): void {
   if (document.getElementById('menu-button-bottom')) return;
   const btn = document.createElement('button');
@@ -663,5 +676,6 @@ export function toggleMenu(show?: boolean): void {
 
   main.classList.toggle('with-menu', shouldOpen);
   menuBtn.classList.toggle('with-menu', shouldOpen);
+  menuBtn.setAttribute('aria-expanded', String(shouldOpen));
   sidebar.classList.toggle('sidebar-collapsed', !shouldOpen);
 }

@@ -13,6 +13,9 @@ import { loadHistory, HistRecord } from './storage';
 import { loadIndex } from './config';
 import { playResolver } from './hist';
 import { trapTab } from './focus-trap';
+import { countUp, EASE, reducedMotion } from './motion';
+import { penlightWave } from './penlights';
+import { setPressed } from './a11y';
 import {
   state, checkChoices, getDiffLabel, getSongTitle, getGroupColors,
 } from './game';
@@ -165,7 +168,7 @@ function toggleLoop(): void {
   if (!slot) return;
   loop = { slot, range: [slot.range[0], slot.range[1]] };
   slot.element?.classList.add('px-looping');
-  document.getElementById('loop-button')?.classList.add('active');
+  setPressed(document.getElementById('loop-button'), true);
   loopRestartedAt = performance.now();
   player.play(loopStart(loop.range));
   hooks.syncPlayPause();
@@ -174,7 +177,7 @@ function toggleLoop(): void {
 function clearLoop(): void {
   loop?.slot.element?.classList.remove('px-looping');
   loop = null;
-  document.getElementById('loop-button')?.classList.remove('active');
+  setPressed(document.getElementById('loop-button'), false);
 }
 
 // ─── Overlays ──────────────────────────────────────────────────────
@@ -319,6 +322,31 @@ function showResults(): void {
     body.append(actionsEl(song, result, newBest));
   }));
   showOverlay(el);
+  playResultsIn(el, result);
+}
+
+/** The card is already complete when this runs; it only plays on top. */
+function playResultsIn(el: HTMLElement, result: SongResult): void {
+  if (reducedMotion()) return;
+  // The card itself takes 220 ms to pop in, so bars that started with it would
+  // be nearly full before anyone saw them.
+  const afterPop = 150;
+  el.querySelectorAll<HTMLElement>('.px-bar-fill').forEach((bar, i) => {
+    bar.animate([{ transform: 'scaleX(0)' }, { transform: 'none' }],
+      { duration: 450, delay: afterPop + i * 40, easing: EASE.out, fill: 'backwards' });
+  });
+  const pct = el.querySelector<HTMLElement>('.px-pct');
+  if (pct) countUp(pct, result.pct, 600, '%');
+  el.querySelector<HTMLElement>('.px-badge-best')?.animate([
+    { opacity: 0, transform: 'scale(1.6) rotate(-8deg)' },
+    { opacity: 1, offset: 0.4 },
+    { opacity: 1, transform: 'rotate(-4deg)' },
+  ], { duration: 300, delay: 500, easing: EASE.pop, fill: 'backwards' });
+  if (result.total > 0 && result.correct === result.total) {
+    const colors = getGroupColors(state.group);
+    const lights = result.members.map((m) => colors[m.id]).filter(Boolean);
+    setTimeout(() => { if (!el.hidden) penlightWave(lights); }, 300);
+  }
 }
 
 function gridEl(result: SongResult): HTMLElement {
