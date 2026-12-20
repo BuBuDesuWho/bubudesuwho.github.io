@@ -21,7 +21,9 @@ export function portraitFolders(group: string, parent: string | undefined, fallb
   return [...new Set(order.filter((g): g is string => !!g))];
 }
 
+/** None on the K-pop site, which has no portraits: asking would be a failed request per member. */
 export function portraitUrls(base: string, folders: string[], id: number): string[] {
+  if (import.meta.env.VITE_APP_MODE === 'kpop') return [];
   return folders.map((f) => `${base}css/images/members/${f}/${id}.webp`);
 }
 
