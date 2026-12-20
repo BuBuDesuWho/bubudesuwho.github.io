@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en-US">
+<head>
+
+<meta charset="UTF-8">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#fb96be">
+
+<script>try{if(localStorage.getItem('theme')==='dark')document.documentElement.classList.add('dark-mode')}catch(e){}</script>
+
+<title>Utadle – Daily Song Puzzle | BubuDesuWho</title>
+<meta name="description" content="Hear a short clip from a Love Live song and name it in four tries. Two dailies: the intro, and a clip from somewhere inside the song.">
+<link rel="canonical" href="https://bubudesuwho.vercel.app/utadle.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="BubuDesuWho">
+<meta property="og:title" content="Utadle – Daily Song Puzzle | BubuDesuWho">
+<meta property="og:description" content="Hear a short clip from a Love Live song and name it in four tries. Two dailies: the intro, and a clip from somewhere inside the song.">
+<meta property="og:url" content="https://bubudesuwho.vercel.app/utadle.html">
+<meta name="twitter:card" content="summary">
+
+<link rel="icon" type="image/png" href="favicon-32x32.png" sizes="32x32">
+<link rel="icon" type="image/png" href="favicon-16x16.png" sizes="16x16">
+<link type="text/css" href="css/bootstrap.min.css" rel="stylesheet" />
+<link type="text/css" href="css/styles.css?ver=20170312" rel="stylesheet" />
+<link rel="preconnect" href="%VITE_SOUND_BASE%" crossorigin>
+
+</head>
+<body>
+
+<div id="sidebar" class="sidebar-collapsed">
+  <!-- @include partials/sidebar-nav.html -->
+</div>
+
+<div class="main">
+  <span id="menu-button" class="glyphicon glyphicon-menu-hamburger" aria-hidden="true"></span>
+
+  <nav class="navbar navbar-default">
+  <div class="container">
+  <div class="row"><div class="col-xs-10 col-xs-offset-2 col-sm-11 col-sm-offset-1 navbar-title-row">
+      <h1 id="sg-title" class="dia-red">Utadle</h1>
+      <button id="theme-toggle" type="button" class="btn btn-default" title="Switch to light mode">&#9790;</button>
+  </div></div>
+  </div>
+  </nav>
+
+  <div class="container"><div class="row"><div class="col-xs-12 sg-page">
+
+    <div id="sg-tabs" class="sg-tabs" role="tablist" aria-label="Which daily"></div>
+    <p class="sg-date"><span id="sg-label"></span> · <span id="sg-date"></span> · Next in <span id="sg-countdown">--:--:--</span> · <span id="sg-streak"></span></p>
+
+    <section id="sg-board" class="sg-board" aria-live="polite">
+      <div class="sg-clip">
+        <button id="sg-play" type="button" class="sg-play" aria-label="Play the clip"><span aria-hidden="true">&#9654;</span></button>
+        <div class="sg-bar"><div id="sg-fill" class="sg-fill"></div></div>
+        <span id="sg-time" class="sg-time">0:00 / 0:10</span>
+      </div>
+      <p id="sg-notice" class="sg-notice" role="status" hidden></p>
+
+      <ol id="sg-tries" class="sg-tries" aria-label="Your guesses"></ol>
+
+      <form id="sg-form" class="sg-form" autocomplete="off">
+        <div class="sg-combo">
+          <input id="sg-input" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="sg-options"
+                 aria-label="Song title" placeholder="Search for a song" spellcheck="false" autocapitalize="off">
+          <ul id="sg-options" class="sg-options" role="listbox" hidden></ul>
+        </div>
+        <button id="sg-guess" type="submit" class="btn btn-primary sg-main" disabled>Guess</button>
+        <button id="sg-giveup" type="button" class="btn btn-default sg-quiet">Give up</button>
+      </form>
+
+      <div id="sg-result" class="sg-result" hidden>
+        <img id="sg-cover" class="sg-cover" alt="" width="160" height="160">
+        <div class="sg-answer">
+          <p id="sg-verdict" class="sg-verdict"></p>
+          <h2 id="sg-song" class="sg-song"></h2>
+          <p id="sg-song-jp" class="sg-song-jp"></p>
+          <p class="sg-links"><a id="sg-open" href="#">Play it in the singer quiz</a></p>
+          <button id="sg-share" type="button" class="btn btn-primary sg-main">Share</button>
+          <span id="sg-copied" class="sg-copied" role="status"></span>
+        </div>
+      </div>
+    </section>
+
+  </div></div></div>
+</div>
+
+<script type="module" src="/src/main.ts"></script>
+<script>
+  if (!('ontouchstart' in window) && !(navigator.msMaxTouchPoints > 0)) {
+    document.documentElement.classList.add('hoverable');
+  }
+</script>
+</body>
+</html>

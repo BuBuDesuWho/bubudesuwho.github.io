@@ -34,6 +34,7 @@ import {
   loadDailyResult, saveDailyResult, resultFitsLine, loadOpenGuesses, saveOpenGuesses,
   rolloverFor, ARCHIVE_START, clampDailyDate, shiftDate, formatDailyDate, scopeKey,
 } from './bubudle-daily';
+import { trackDailyStart, trackDailyFinish, trackShare } from './events';
 import { LineTraits, loadDailyManifest, pickDailyLine } from './bubudle-archive';
 import { computeDailyStats, loadScopeResults } from './bubudle-stats';
 import { openStatsModal } from './bubudle-stats-modal';
@@ -1243,6 +1244,7 @@ async function loadDailyForScope(): Promise<void> {
     updateShareButton();
   } else {
     resumeDaily();
+    if (!isPastDaily()) trackDailyStart(eventScope(), `${scopeKey(dailyScope)}|${dailyDate}`);
   }
 
   updateDailyBanner();
@@ -1365,8 +1367,14 @@ function updateShareButton(): void {
   btn.style.display = show ? '' : 'none';
 }
 
+/** Scope name for measurement events: the group slug, or "all" for the whole-mode daily. */
+function eventScope(): string {
+  return dailyScope.kind === 'group' ? dailyScope.group : 'all';
+}
+
 function shareDailyResult(target?: HTMLElement): void {
   if (!current || dailyResultCorrect === null) return;
+  trackShare(eventScope(), dailyResultCorrect);
   const text = buildShareText({
     label: shareLabelFor(dailyScope),
     date: dailyDate,
@@ -1431,6 +1439,7 @@ function startCountdown(): void {
 
 function persistDailyResult(correct: boolean): void {
   if (bubudleMode !== 'daily' || !current) return;
+  if (!isPastDaily()) trackDailyFinish(eventScope(), correct, previousGuesses.length);
   saveOpenGuesses(dailyScope, dailyDate, current.song.id, []);
   const saved = saveDailyResult(dailyScope, dailyDate, {
     guesses: previousGuesses.slice(),

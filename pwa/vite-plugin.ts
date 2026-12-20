@@ -15,6 +15,7 @@ import { resolve } from 'path';
 const PAGE_ENTRIES: Record<string, string> = {
   'play.html': 'src/ui.ts',
   'bubudle.html': 'src/bubudle.ts',
+  'utadle.html': 'src/songguess.ts',
   'stats.html': 'src/stats.ts',
   'guide.html': 'src/guide.ts',
   'submission.html': 'src/submission.ts',

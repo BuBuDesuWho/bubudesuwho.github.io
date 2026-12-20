@@ -56,6 +56,7 @@ export default defineConfig(({ command }) => ({
         changelog: resolve(__dirname, 'changelog.html'),
         stats: resolve(__dirname, 'stats.html'),
         bubudle: resolve(__dirname, 'bubudle.html'),
+        utadle: resolve(__dirname, 'utadle.html'),
         submission: resolve(__dirname, 'submission.html'),
         guide: resolve(__dirname, 'guide.html'),
       },

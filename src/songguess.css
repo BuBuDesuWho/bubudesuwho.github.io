@@ -1,0 +1,62 @@
+/* The guess-the-song page. Colours come from the new look's tokens (--ink,
+   --panel, --ac, --line) and fall back to neutrals in classic. */
+
+.sg-page { --sg-ink: var(--ink, inherit); --sg-panel: var(--panel, rgba(127, 127, 127, .14)); --sg-line: var(--line, rgba(127, 127, 127, .35)); --sg-ac: var(--ac, #7a5cc0);
+  --sg-good: #2f9e5f; --sg-bad: #c4453d; max-width: 640px; margin: 0 auto; padding-bottom: 40px; }
+html.dark-mode .sg-page { --sg-good: #4cc489; --sg-bad: #ef7d74; }
+
+.sg-tabs { display: flex; gap: 8px; margin: 8px 0 14px; }
+.sg-tabs [role=tab] { height: 44px; padding: 0 20px; border: 0; border-radius: 22px; background: var(--sg-panel); color: inherit; font-weight: 700; font-size: 16px; }
+.sg-tabs [role=tab][aria-selected=true] { background: var(--sg-ac); color: #fff; }
+.sg-date { margin: 0 0 14px; opacity: .8; font-size: 15px; font-variant-numeric: tabular-nums; }
+
+.sg-board { background: var(--sg-panel); border-radius: 16px; padding: 18px; }
+.sg-clip { display: flex; align-items: center; gap: 14px; }
+.sg-play { flex: none; width: 64px; height: 64px; border-radius: 50%; border: 0; background: var(--sg-ac); color: #fff; font-size: 24px; line-height: 1; }
+.sg-play:focus-visible, .sg-tabs [role=tab]:focus-visible { outline: 3px solid var(--sg-ac); outline-offset: 3px; }
+.sg-bar { flex: 1; min-width: 0; height: 12px; border-radius: 6px; background: var(--sg-line); overflow: hidden; }
+.sg-fill { height: 100%; width: 0; background: var(--sg-ac); }
+.sg-time { flex: none; font-size: 14px; font-variant-numeric: tabular-nums; opacity: .8; min-width: 70px; text-align: right; }
+.sg-notice { margin: 12px 0 0; color: var(--sg-bad); font-weight: 700; }
+
+.sg-tries { list-style: none; padding: 0; margin: 18px 0 14px; display: grid; gap: 8px; }
+.sg-try { min-height: 44px; padding: 10px 14px; border-radius: 10px; border: 2px solid var(--sg-line); display: flex; align-items: center; overflow-wrap: anywhere; }
+.sg-empty { opacity: .55; border-style: dashed; }
+.sg-hit { border-color: var(--sg-good); background: color-mix(in oklab, var(--sg-good) 18%, transparent); font-weight: 700; }
+.sg-miss { border-color: var(--sg-bad); background: color-mix(in oklab, var(--sg-bad) 14%, transparent); }
+
+.sg-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-start; }
+.sg-combo { position: relative; flex: 1 1 260px; min-width: 0; }
+.sg-combo input { width: 100%; height: 48px; padding: 0 14px; font-size: 16px; border-radius: 10px; border: 2px solid var(--sg-line); background: var(--panel, #fff); color: inherit; }
+.sg-combo input:focus { outline: none; border-color: var(--sg-ac); }
+.sg-options { position: absolute; z-index: 5; left: 0; right: 0; top: calc(100% + 4px); margin: 0; padding: 4px; list-style: none; max-height: 320px; overflow-y: auto;
+  background: var(--panel, #fff); color: inherit; border: 2px solid var(--sg-line); border-radius: 10px; box-shadow: 0 12px 30px -10px #0006; }
+html.dark-mode .sg-options { background: var(--panel, #2a2a33); }
+.sg-options li { padding: 9px 10px; border-radius: 7px; cursor: pointer; display: flex; flex-direction: column; }
+.sg-options li[aria-selected=true] { background: color-mix(in oklab, var(--sg-ac) 22%, transparent); }
+.sg-opt-sub { font-size: 13px; opacity: .7; }
+.sg-opt-none { cursor: default; opacity: .7; }
+/* The new look styles every .container button the same; these outrank it so the
+   guess and share buttons read as actions and Give up as secondary. */
+html.nx .sg-page .sg-board .btn.sg-main:not(.btn-xs):not(.group-button) { background: var(--ac); color: #fff; }
+html.nx .sg-page .sg-board .btn.sg-quiet:not(.btn-xs):not(.group-button) { background: color-mix(in oklab, currentColor 12%, transparent); }
+.sg-form .btn:disabled { opacity: .45; }
+.sg-form .btn { height: 48px; padding: 0 22px; font-size: 16px; font-weight: 700; }
+
+.sg-result { display: flex; gap: 16px; align-items: center; margin-top: 8px; }
+.sg-cover { flex: none; width: 160px; height: 160px; border-radius: 10px; object-fit: cover; background: var(--sg-line); }
+.sg-answer { min-width: 0; }
+.sg-verdict { margin: 0 0 4px; font-weight: 700; }
+.sg-song { margin: 0; font-size: 26px; line-height: 1.2; overflow-wrap: anywhere; }
+.sg-song-jp { margin: 2px 0 0; opacity: .75; }
+.sg-links { margin: 10px 0; }
+.sg-copied { margin-left: 10px; font-size: 14px; opacity: .8; }
+
+@media (max-width: 520px) {
+  .sg-board { padding: 14px; }
+  .sg-result { flex-direction: column; align-items: flex-start; }
+  .sg-cover { width: 120px; height: 120px; }
+  .sg-form .btn { flex: 1; }
+}
+
+.sg-result[hidden], .sg-form[hidden], .sg-cover[hidden] { display: none; }

@@ -1,6 +1,7 @@
 // "Who's singing" rhythm mode: a full-screen overlay on the play page. The
 // game rules live in whosings.ts; this file owns the DOM, the clock, input,
 // and the frame loop, and hands drawing to whosings-render.ts.
+import { trackLiveStart } from './events';
 import type { Song } from './types';
 import * as player from './player';
 import { memberName } from './groups';
@@ -288,6 +289,7 @@ export function openWhosings(song: Song, diff: number, onClose?: () => void): vo
   }
 
   function begin(next: 'guess' | 'reveal'): void {
+    if (next === 'guess') trackLiveStart(song.group);
     session = next === 'guess' ? new GuessSession(buildLines(song, chosenDiff)) : null;
     saved = false;
     wasPlaying = false;

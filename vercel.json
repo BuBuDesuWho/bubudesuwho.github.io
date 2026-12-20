@@ -13,13 +13,13 @@
       ]
     },
     {
-      "source": "/songs/((?!daily-manifest\\.json$).*\\.json)",
+      "source": "/songs/((?!(daily-manifest|song-guess-manifest)\\.json$).*\\.json)",
       "headers": [
         { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
       ]
     },
     {
-      "source": "/songs/daily-manifest.json",
+      "source": "/songs/(daily-manifest|song-guess-manifest).json",
       "headers": [
         { "key": "Cache-Control", "value": "public, max-age=300, must-revalidate" }
       ]
