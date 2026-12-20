@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { ARCHIVE_START, clampDailyDate, dailyNeighbors, shiftDate, formatDailyDate, resultFitsLine, rolloverFor, type DailyResult, type DailyScope } from './bubudle-daily';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ARCHIVE_START, clampDailyDate, dailyNeighbors, shiftDate, formatDailyDate, loadOpenGuesses, saveOpenGuesses, resultFitsLine, rolloverFor, type DailyResult, type DailyScope } from './bubudle-daily';
 
 const TODAY = '2026-08-25';
 
@@ -138,5 +138,36 @@ describe('resultFitsLine', () => {
   it('rejects a mismatched archive play, but keeps a past day that counts toward stats', () => {
     expect(resultFitsLine({ ...result, archive: true }, 'kimikoko', true)).toBe(false);
     expect(resultFitsLine(result, 'kimikoko', true)).toBe(true);
+  });
+});
+
+describe('a daily left part way', () => {
+  const aqours: DailyScope = { kind: 'group', group: 'aqours' };
+  const muse: DailyScope = { kind: 'group', group: 'muse' };
+  beforeEach(() => {
+    const data = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => data.get(k) ?? null,
+      setItem: (k: string, v: string) => { data.set(k, v); },
+      removeItem: (k: string) => { data.delete(k); },
+    });
+  });
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it('keeps guesses per group and day, for the same song only', () => {
+    saveOpenGuesses(aqours, TODAY, 'a', ['1', '2,3']);
+    saveOpenGuesses(muse, TODAY, 'm', ['4']);
+    expect(loadOpenGuesses(aqours, TODAY, 'a')).toEqual(['1', '2,3']);
+    expect(loadOpenGuesses(muse, TODAY, 'm')).toEqual(['4']);
+    expect(loadOpenGuesses(aqours, TODAY, 'other')).toEqual([]);
+    expect(loadOpenGuesses(aqours, '2026-08-24', 'a')).toEqual([]);
+  });
+
+  it('forgets one that is finished, and survives damaged storage', () => {
+    saveOpenGuesses(aqours, TODAY, 'a', ['1']);
+    saveOpenGuesses(aqours, TODAY, 'a', []);
+    expect(loadOpenGuesses(aqours, TODAY, 'a')).toEqual([]);
+    localStorage.setItem('bubudle-open', '[broken');
+    expect(loadOpenGuesses(aqours, TODAY, 'a')).toEqual([]);
   });
 });

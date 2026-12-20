@@ -1,3 +1,5 @@
+import { findLastIndex } from './utils';
+
 const MAXHIST = 10000;
 
 export function hasLocalStorage(): boolean {
@@ -79,17 +81,42 @@ export function loadHistory(): HistRecord[] {
   });
 }
 
-export function saveHistory(record: HistRecord): boolean {
+function toTuple({ date, songName, slots, songId, line }: HistRecord): HistTuple {
+  if (!songId) return [date, songName, slots];
+  return [date, songName, slots, line === undefined ? songId : `${songId}#${line}`];
+}
+
+/** Add a record, or put it in place of one saved earlier (`replaces`). One
+ *  that's gone by now (trimmed, or wiped in another tab) is simply added. */
+export function saveHistory(record: HistRecord, replaces?: HistRecord): boolean {
   const arr = readHistTuples();
-  const { date, songName, slots, songId, line } = record;
-  if (!songId) arr.push([date, songName, slots]);
-  else arr.push([date, songName, slots, line === undefined ? songId : `${songId}#${line}`]);
+  if (replaces) {
+    const old = JSON.stringify(toTuple(replaces));
+    const at = findLastIndex(arr, (t) => JSON.stringify(t) === old);
+    if (at >= 0) arr.splice(at, 1);
+  }
+  // At the end either way: array order is play order.
+  arr.push(toTuple(record));
   return writeHistTuples(arr);
 }
 
 /** Never throws; entries that aren't number arrays are dropped. */
 export function loadChoicesForSong(songId: string): Record<string, number[]> {
-  const raw = getStorage(songId + '-selections');
+  return readLineMap(songId + '-selections');
+}
+
+/** The picks that were last checked, per line. A pick not in here hasn't been
+ *  checked, so nothing may be said about it. */
+export function loadCheckedForSong(songId: string): Record<string, number[]> {
+  return readLineMap(songId + '-checked');
+}
+
+export function saveCheckedForSong(songId: string, checked: Record<string, number[]>): boolean {
+  return setStorage(songId + '-checked', JSON.stringify(checked));
+}
+
+function readLineMap(key: string): Record<string, number[]> {
+  const raw = getStorage(key);
   if (!raw) return {};
   let parsed: unknown;
   try { parsed = JSON.parse(raw); } catch { return {}; }
@@ -198,9 +225,9 @@ const PROFILE_STATIC_KEYS = new Set<string>([
   'autoscroll', 'themed', 'hints', 'inline', 'diff', 'calls', 'callSFX', 'jpLyrics', 'lyrics',
   'playbackRate',
   // App-wide preferences
-  'theme', 'palette', 'volume',
+  'theme', 'palette', 'volume', 'ui',
   // Menu state
-  'group', 'sort', 'groupBy', 'groupBySubunit', 'menu-filter', 'fav-songs',
+  'group', 'sort', 'groupBy', 'groupBySubunit', 'menu-filter', 'fav-songs', 'select-layout', 'select-preview', 'nx-sizes',
   // Bubudle settings
   'bubudle-mode', 'bubudle-diff', 'bubudle-sdiff', 'bubudle-daily-scope', 'bubudle-infinite-all',
   'bubudle-count-progress',
@@ -209,6 +236,7 @@ const PROFILE_STATIC_KEYS = new Set<string>([
 function shouldExportKey(key: string): boolean {
   if (PROFILE_STATIC_KEYS.has(key)) return true;
   if (key.endsWith('-selections')) return true;          // <songId>-selections
+  if (key.endsWith('-checked')) return true;             // <songId>-checked
   if (key.startsWith('bubudle-daily-')) return true;     // bubudle-daily-<scope>-<date>
   if (key.startsWith('bubudle-subunits-')) return true;  // bubudle-subunits-<group>
   return false;

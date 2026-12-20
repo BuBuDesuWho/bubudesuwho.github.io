@@ -37,8 +37,7 @@ export function isSafeSongFile(file: string): boolean {
 }
 
 /** Find the song's file (relative to songs/) in the merged song indexes. Ids
- *  are not unique across groups (e.g. `run` is both Stray Kids and BTS), so
- *  match on id + group. */
+ *  could clash across groups, so match on id + group. */
 export function resolveSongFile(
   index: SongIndexEntry[],
   songId: string,
@@ -88,4 +87,66 @@ export function countEntries(edit: EditedConfig): number {
     if (typeof l === 'string') return n;
     return n + (l.parts && l.parts.length > 0 ? l.parts.length : 1);
   }, 0);
+}
+
+function fmtArr(a: unknown): string {
+  if (!Array.isArray(a)) return JSON.stringify(a);
+  return '[' + a.map((v: unknown) => JSON.stringify(v)).join(', ') + ']';
+}
+
+function compactObj(val: unknown): string {
+  if (val === null || typeof val !== 'object') return JSON.stringify(val);
+  if (Array.isArray(val)) return '[' + val.map(compactObj).join(', ') + ']';
+  return '{' + Object.entries(val as Record<string, unknown>).map(([k, v]) => JSON.stringify(k) + ': ' + compactObj(v)).join(', ') + '}';
+}
+
+// Formats a lines entry matching existing canonical style:
+//   LoveLive simple  : {"lyric": "...",\n  "lyric_jp": "...",\n  "range": [...], "ans": [...]}
+//   kpop simple      : {"lyric": "...", "lyric_hangul": "...", "lyric_translation": "...", "range": [...], "ans": [...]} (single line)
+//   parts (any mode) : {\n  "lyric_hangul": "...",\n  "parts": [...]}
+function formatLineEntry(l: unknown): string {
+  if (typeof l === 'string') return JSON.stringify(l);
+  const entry = l as Record<string, unknown>;
+
+  if (Array.isArray(entry.parts)) {
+    const { parts, ...rest } = entry;
+    let out = '{\n';
+    for (const [k, v] of Object.entries(rest)) {
+      out += `      "${k}": ${JSON.stringify(v)},\n`;
+    }
+    const partsLines = (parts as unknown[]).map(p => `        ${compactObj(p)}`).join(',\n');
+    out += `      "parts": [\n${partsLines}\n      ]\n    }`;
+    return out;
+  }
+
+  // kpop-style: entry has lyric_hangul or lyric_translation → single compact line
+  if ('lyric_hangul' in entry || 'lyric_translation' in entry) {
+    const ordered: Record<string, unknown> = {};
+    const keyOrder = ['lyric', 'lyric_hangul', 'lyric_translation', 'range', 'ans', 'diff', 'tail'];
+    for (const k of keyOrder) if (k in entry) ordered[k] = entry[k];
+    for (const [k, v] of Object.entries(entry)) if (!(k in ordered)) ordered[k] = v;
+    return compactObj(ordered);
+  }
+
+  // LoveLive style: lyric on its own line; lyric_jp (if present) on its own line; rest compact
+  const { lyric, lyric_jp, range, ans, ...rest } = entry;
+  let out = `{"lyric": ${JSON.stringify(lyric)}`;
+  if (lyric_jp != null) out += `,\n      "lyric_jp": ${JSON.stringify(lyric_jp)}`;
+  out += `,\n      "range": ${fmtArr(range)}`;
+  // Lines without `ans` are plain (unquizzed) lyrics; writing "ans": undefined would be invalid JSON.
+  if (ans !== undefined) out += `, "ans": ${fmtArr(ans)}`;
+  for (const [k, v] of Object.entries(rest)) {
+    out += `, "${k}": ${JSON.stringify(v)}`;
+  }
+  return out + '}';
+}
+
+/** The song file as text, in the layout the files in songs/ use. */
+export function serializeSongConfig(cfg: Record<string, unknown>): string {
+  if (Array.isArray(cfg.lines)) {
+    const linesJson = '[\n    ' + cfg.lines.map(formatLineEntry).join(',\n    ') + '\n  ]';
+    const top = JSON.stringify({ ...cfg, lines: '__LINES__' }, null, 2);
+    return top.replace('"__LINES__"', () => linesJson);
+  }
+  return JSON.stringify(cfg, null, 2);
 }

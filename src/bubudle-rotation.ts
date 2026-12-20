@@ -94,18 +94,27 @@ export function walkRotation<T>(
 ): RotationState<T> {
   if (pool.length === 0) return { pick: null, used, cycle };
 
+  const poolKeys = pool.map(keyOf);
+  let remaining = pool.filter((_, i) => !used.has(poolKeys[i]));
+  let keys = poolKeys.filter((k) => !used.has(k));
   let pick: T | null = null;
   for (let date = from; date <= to; date = shiftDate(date, 1)) {
-    let remaining = pool.filter((item) => !used.has(keyOf(item)));
     if (remaining.length === 0) {
       // Every line has had its turn — start the next cycle.
       used.clear();
       cycle += 1;
-      remaining = pool;
+      remaining = pool.slice();
+      keys = poolKeys.slice();
     }
     const choices = choicesFor(remaining, scopeKey, date, spot);
     pick = choices[seedFromString(`${scopeKey}|${date}`) % choices.length];
-    used.add(keyOf(pick));
+    const picked = keyOf(pick);
+    used.add(picked);
+    // Two lines can share a key, so drop every match.
+    for (let i = keys.indexOf(picked); i !== -1; i = keys.indexOf(picked, i)) {
+      keys.splice(i, 1);
+      remaining.splice(i, 1);
+    }
     spot?.recent.set(date, spot.songOf(pick));
   }
   return { pick, used, cycle };

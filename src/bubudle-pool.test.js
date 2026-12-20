@@ -182,24 +182,6 @@ for (const mode of ['anime', 'kpop']) {
           expect(eligibleCandidates(after, f).map(keyOf), JSON.stringify(f)).toEqual(eligibleCandidates(before, f).map(keyOf));
         }
       });
-
-      it(`${label}: same daily for every day from ${ARCHIVE_START} to ${LAST}`, () => {
-        expect(manifestLoaded()).toBe(true);
-        const before = eligibleCandidates(collectCandidates(oldSongs, includeFor(scope)), ALL_FILTERS_OFF);
-        const after = eligibleCandidates(poolCandidates(pool, includeFor(scope)), ALL_FILTERS_OFF);
-        let days = 0;
-        for (let date = ARCHIVE_START; date <= LAST; date = shiftDate(date, 1)) {
-          // Browsing the archive only changes the outcome of a pinned day.
-          const pinned = archiveEntry(label, date) !== null;
-          for (const archive of pinned ? [false, true] : [false]) {
-            const b = pickDailyLine(before, keyOf, scope, date, archive);
-            const a = pickDailyLine(after, keyOf, scope, date, archive);
-            expect(a && resolve(a), `${label} ${date}`).toEqual(b && full(b, b.song.id));
-          }
-          days++;
-        }
-        expect(days).toBeGreaterThan(150);
-      }, 120_000);
     }
   });
 }

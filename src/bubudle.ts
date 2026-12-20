@@ -31,7 +31,7 @@ import { appendToLog, renderLog, hasLogEntries } from './bubudle-log';
 import {
   AppMode, DailyScope, dailyNeighbors,
   currentDateEst, msUntilNextEstMidnight, formatHms,
-  loadDailyResult, saveDailyResult, resultFitsLine,
+  loadDailyResult, saveDailyResult, resultFitsLine, loadOpenGuesses, saveOpenGuesses,
   rolloverFor, ARCHIVE_START, clampDailyDate, shiftDate, formatDailyDate, scopeKey,
 } from './bubudle-daily';
 import { LineTraits, loadDailyManifest, pickDailyLine } from './bubudle-archive';
@@ -42,6 +42,7 @@ import { revealBoard, shake, type RevealOutcome } from './bubudle-reveal';
 import { karaokeReset, karaokeUpdate } from './bubudle-karaoke';
 import { clearPenlights, penlightWave } from './penlights';
 import { EASE, reducedMotion } from './motion';
+import { drawStage, markGroupTab, mountGroupTabs, mountStage, setClipProgress, type StageSinger } from './nx/bubudle-stage';
 import { coverThumbUrl, setCoverSrc } from './thumbs';
 import { lineKey } from './bubudle-rotation';
 import { MAX_ATTEMPTS, classifyGuess, describeMarks, parseGuessKey, buildShareText, dailyShareUrl, modeFromUrl, type BubudleMode } from './bubudle-share';
@@ -75,6 +76,51 @@ function answerCards(c: LyricCandidate): CardSinger[] {
     color: colors[id],
     art: APP_MODE === 'kpop' ? [] : [...cutoutUrls(CONTENT_BASE, inParentGroup(id) ? parentGroupOf(state.group)! : state.group, id, dailyDate), ...portraitsFor(id)],
   }));
+}
+
+/** How the round ended; null while it's still open. */
+let ended: RevealOutcome | null = null;
+
+const stageSinger = (id: number): StageSinger => ({
+  id,
+  name: MEMBER_MAPPING[state.group]?.[id] ?? `#${id}`,
+  color: getGroupColors(state.group)[id],
+  faces: APP_MODE === 'kpop' ? [] : portraitsFor(id),
+});
+
+/** The hint lines are the record of what has been given away so far. */
+function hintText(id: string): string {
+  const el = document.getElementById(id);
+  return el?.classList.contains('revealed') ? el.querySelector('.hint-value')?.textContent ?? '' : '';
+}
+
+/** Redraw the new look from the round. `animate` when a move just led here. */
+function syncStage(animate: boolean): void {
+  if (!current) { drawStage(null, false); return; }
+  const c = current;
+  const song = hintText('bubudle-hint-song');
+  drawStage({
+    key: `${candidateKey(c)} ${loadSeq}`,
+    hints: {
+      clip: hintText('bubudle-hint-clip'),
+      // Infinite's easier settings narrow the board before any guess. The greyed
+      // singers show that; the obi is for what a miss has earned.
+      singers: wrongCount >= 2 ? hintText('bubudle-hint-narrow') : '',
+      song,
+      theme: hintText('bubudle-hint-theme'),
+    },
+    tries: previousGuesses.map((key) => {
+      const ids = parseGuessKey(key);
+      const marks = classifyGuess(ids, c.ans, songSingers);
+      return { singers: ids.map(stageSinger), marks, label: describeMarks(memberNames(c.song, ids), marks) };
+    }),
+    song: song ? { id: c.song.id, href: `play.html#${c.song.id}`, cover: c.song.cover ? coverThumbUrl(c.song.cover) : undefined } : null,
+    answer: ended ? {
+      outcome: ended,
+      singers: c.ans.map(stageSinger),
+      cutouts: answerCards(c).map((s) => s.art.filter((u) => u.includes('/cutouts/'))),
+    } : null,
+  }, animate);
 }
 
 function createBubudleSlot(slot: Slot, singers: number[]): HTMLElement {
@@ -437,6 +483,16 @@ export async function initBubudlePage(): Promise<void> {
   initSeekSlider();
 
   populateAllButton();
+  mountStage();
+  mountGroupTabs([
+    ...playableGroupButtons().map((gb) => ({
+      slug: gb.dataset.value!,
+      name: getGroup(gb.dataset.value!)?.name ?? gb.dataset.value!,
+      icon: gb.querySelector('img')?.getAttribute('src') ?? '',
+      press: () => gb.click(),
+    })),
+    { slug: '', name: 'All', icon: '', press: () => document.getElementById('bubudle-all-group-button')?.click() },
+  ]);
   lastInfiniteGroup = bubudleGroup;
   infiniteAll = getStorage('bubudle-infinite-all') === '1';
   bubudleMode = readModeFromUrlOrStorage();
@@ -774,6 +830,7 @@ function showBoardMessage(html: string): void {
   beginLoad();
   setBoardInert(false);
   updateShareButton();
+  drawStage(null, false);
   document.getElementById('slots')!.innerHTML = `<div class="text-center" style="padding:2em;opacity:0.6">${html}</div>`;
   document.getElementById('bubudle-lyric')!.textContent = '';
   document.getElementById('bubudle-lyric-jp')!.textContent = '';
@@ -889,6 +946,7 @@ function renderCandidate(c: LyricCandidate, answered: boolean, initial = false):
   }
 
   current = c;
+  ended = null;
   setBoardInert(false);
   checked = false;
   wrongCount = 0;
@@ -898,6 +956,7 @@ function renderCandidate(c: LyricCandidate, answered: boolean, initial = false):
   updateShareButton();
   clipRange = calcClipRange(c.range);
   updateLyricMarker();
+  updateSeekSlider(clipRange[0]);
 
   // Load audio first — loadSong sets state.group/singers from the song config,
   // so we override those after with values derived from the actual lyrics.
@@ -985,6 +1044,7 @@ function renderCandidate(c: LyricCandidate, answered: boolean, initial = false):
     document.getElementById('bubudle-skip-bottom')!.style.display = skipDisplay;
     document.getElementById('bubudle-next-bottom')!.style.display = 'none';
     popTilesIn(el);
+    syncStage(false);
   }
 
   if (!initial) playClip(true);
@@ -1029,6 +1089,7 @@ function applyModeUI(): void {
 
   const isDaily = bubudleMode === 'daily';
   const allActive = isAllScope();
+  syncGroupTab();
   const setDisplay = (id: string, hide: boolean) => {
     const el = document.getElementById(id);
     if (el) el.style.display = hide ? 'none' : '';
@@ -1055,6 +1116,11 @@ function applyModeUI(): void {
     clearInterval(countdownTimer);
     countdownTimer = null;
   }
+}
+
+function syncGroupTab(): void {
+  if (isAllScope()) markGroupTab('');
+  else markGroupTab(bubudleMode === 'daily' && dailyScope.kind === 'group' ? dailyScope.group : bubudleGroup);
 }
 
 function switchMode(mode: BubudleMode): void {
@@ -1128,6 +1194,7 @@ async function loadDailyForScope(): Promise<void> {
   }
   saveDailyScope();
   updateUrlScope();
+  syncGroupTab();
 
   dailyUnavailable = false;
 
@@ -1172,7 +1239,10 @@ async function loadDailyForScope(): Promise<void> {
     showAnswerOnBoard(stored.correct ? 'win' : 'loss', stored.correct || !last ? [] : parseGuessKey(last), false);
     if (wrongCount >= 1) revealHint('bubudle-hint-clip', 'Clip', '+1s each side');
     if (wrongCount >= 2) revealHint('bubudle-hint-narrow', 'Singers', singerCountHint(candidate.ans));
+    syncStage(false);
     updateShareButton();
+  } else {
+    resumeDaily();
   }
 
   updateDailyBanner();
@@ -1361,6 +1431,7 @@ function startCountdown(): void {
 
 function persistDailyResult(correct: boolean): void {
   if (bubudleMode !== 'daily' || !current) return;
+  saveOpenGuesses(dailyScope, dailyDate, current.song.id, []);
   const saved = saveDailyResult(dailyScope, dailyDate, {
     guesses: previousGuesses.slice(),
     correct,
@@ -1426,6 +1497,50 @@ function playClip(forcePlay = false): void {
   player.play(clipRange[0]);
 }
 
+/** Give away what the latest wrong guess earns, and say what it was. `fresh` is
+ *  false when putting back a daily that was left part way. */
+function giveHint(fresh: boolean): string {
+  const c = current!;
+  if (wrongCount === 1) {
+    // Hint 1: extend clip range by 1s each side
+    clipRange[0] = Math.max(0, clipRange[0] - 1);
+    clipRange[1] = clipRange[1] + 1;
+    updateLyricMarker();
+    revealHint('bubudle-hint-clip', 'Clip', '+1s each side', fresh);
+    return 'the clip is now one second longer on each side';
+  }
+  if (wrongCount === 2) {
+    // Hint 2: narrow down to the song's actual singers (subgroup), then label
+    if (songSingers.length < getActivePool().length) {
+      setActivePool(songSingers);
+      narrowToSingers(currentSlot!, songSingers);
+    }
+    const narrowLabel = singerCountHint(c.ans);
+    revealHint('bubudle-hint-narrow', 'Singers', narrowLabel, fresh);
+    return `number of singers: ${narrowLabel}`;
+  }
+  // Hint 3: reveal song name, and the theme if there is one
+  revealHint('bubudle-hint-song', 'Song', c.song.name, fresh);
+  addSongCover(c.song, fresh);
+  switchTheme(c.song.id);
+  if (c.song.theme) revealHint('bubudle-hint-theme', 'Theme', c.song.theme, fresh);
+  return `the song is ${c.song.name}`;
+}
+
+/** Put an unfinished daily back the way it was left, hints included. */
+function resumeDaily(): void {
+  if (!current) return;
+  const guesses = loadOpenGuesses(dailyScope, dailyDate, current.song.id).slice(0, MAX_ATTEMPTS - 1);
+  if (!guesses.length) return;
+  for (const g of guesses) {
+    previousGuesses.push(g);
+    wrongCount++;
+    giveHint(false);
+  }
+  renderGuesses();
+  syncStage(false);
+}
+
 function checkAnswer(): void {
   if (!current || !currentSlot || checked) return;
   if (currentSlot.choices.length === 0) { refuseCheck('Pick a singer'); return; }
@@ -1465,35 +1580,10 @@ function checkAnswer(): void {
   // Wrong answer — apply progressive hints
   wrongCount++;
 
-  if (wrongCount === 1) {
-    // Hint 1: extend clip range by 1s each side
-    clipRange[0] = Math.max(0, clipRange[0] - 1);
-    clipRange[1] = clipRange[1] + 1;
-    updateLyricMarker();
-    revealHint('bubudle-hint-clip', 'Clip', '+1s each side', true);
-    announceWrong('the clip is now one second longer on each side');
-    resetSlotForRetry(currentSlot);
-  } else if (wrongCount === 2) {
-    // Hint 2: narrow down to the song's actual singers (subgroup), then label
-    if (songSingers.length < getActivePool().length) {
-      setActivePool(songSingers);
-      narrowToSingers(currentSlot, songSingers);
-    }
-
-    const narrowLabel = singerCountHint(current.ans);
-    revealHint('bubudle-hint-narrow', 'Singers', narrowLabel, true);
-    announceWrong(`number of singers: ${narrowLabel}`);
-    resetSlotForRetry(currentSlot);
-  } else if (wrongCount === 3) {
-    // Hint 3: reveal song name
-    revealHint('bubudle-hint-song', 'Song', current.song.name, true);
-    addSongCover(current.song, true);
-    announceWrong(`the song is ${current.song.name}`);
-    switchTheme(current.song.id);
-    // Also reveal theme if available
-    if (current.song.theme) {
-      revealHint('bubudle-hint-theme', 'Theme', current.song.theme, true);
-    }
+  if (wrongCount < MAX_ATTEMPTS) {
+    const hint = giveHint(true);
+    if (bubudleMode === 'daily') saveOpenGuesses(dailyScope, dailyDate, current.song.id, previousGuesses);
+    announceWrong(hint);
     resetSlotForRetry(currentSlot);
   } else {
     // 4th wrong: give up, reveal answer
@@ -1519,7 +1609,10 @@ function checkAnswer(): void {
     document.getElementById('bubudle-next-bottom')!.style.display = bubudleMode === 'daily' ? 'none' : '';
   }
 
-  if (!checked) shakeGuess(currentSlot, guess);
+  if (!checked) {
+    shakeGuess(currentSlot, guess);
+    syncStage(true);
+  }
   if (!player.isPlaying()) playClip(true);
 }
 
@@ -1539,6 +1632,8 @@ function showAnswerOnBoard(outcome: RevealOutcome, lastGuess: number[], animate:
     slotEl: currentSlot.element, ans: current.ans, lastGuess, outcome,
     colors: getGroupColors(state.group), animate,
   });
+  ended = outcome;
+  syncStage(animate);
 }
 
 function celebrateWin(c: LyricCandidate): void {
@@ -2045,6 +2140,7 @@ function updateSeekSlider(currentTime: number): void {
   const relative = Math.max(0, Math.min(currentTime - clipRange[0], clipDur));
   if (slider && clipDur > 0) {
     slider.value = String(Math.round((relative / clipDur) * 1000));
+    setClipProgress(relative / clipDur);
   }
   if (timeEl) {
     const mins = Math.floor(relative / 60);

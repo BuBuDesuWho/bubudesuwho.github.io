@@ -23,6 +23,7 @@ export function themeRules(table: ThemeTable, id: string): string {
 
 let table: ThemeTable | null = null;
 let pending: (() => void) | null = null;
+const waiting: (() => void)[] = [];
 let styleEl: HTMLStyleElement | null = null;
 
 // Kicked off when ui.ts loads (play + bubudle only) so it races the song
@@ -33,6 +34,7 @@ let styleEl: HTMLStyleElement | null = null;
 ).then((m) => {
   table = m.default as ThemeTable;
   pending?.();
+  waiting.splice(0).forEach((fn) => fn());
 }, (err) => {
   console.warn('song themes failed to load', err);
 });
@@ -61,4 +63,17 @@ export function applyThemePalette(id: string | null, applied: () => void): void 
     write(id);
     applied();
   };
+}
+
+/** One palette value for a song, e.g. `themeValue(id, '--t-check-bg')`.
+ *  Undefined for a song with no palette and until the table has loaded. */
+export function themeValue(id: string, name: string): string | undefined {
+  const i = table?.vars.indexOf(name) ?? -1;
+  return i < 0 ? undefined : table!.themes[id]?.split(' ')[i];
+}
+
+/** Run `fn` once palettes can be read: now, or when the table arrives. */
+export function whenThemesReady(fn: () => void): void {
+  if (table) fn();
+  else waiting.push(fn);
 }

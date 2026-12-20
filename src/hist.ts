@@ -6,11 +6,14 @@ import type { HistRecord } from './storage';
 import { SlotState } from './types';
 import { slotState } from './answer';
 import { isoDay } from './achievements';
+import { findLastIndex } from './utils';
 
 interface HistSong {
   id: string;
   name: string;
   hidden?: boolean;
+  sameAs?: string;
+  formerId?: string;
 }
 
 export type PlayResolver<S extends HistSong> = (rec: Pick<HistRecord, 'songId' | 'songName'>) => S | undefined;
@@ -19,16 +22,26 @@ export type PlayResolver<S extends HistSong> = (rec: Pick<HistRecord, 'songId' |
  *  name. Records saved before ids were stored only carry the display name,
  *  and a few songs share one (hidden test variants sit next to the real
  *  song), so a name prefers the first non-hidden song that has it. A record
- *  whose id no longer exists also falls back to its name. */
+ *  whose id no longer exists also falls back to its name, and one whose song is
+ *  a second copy (`sameAs`) counts for the listed one.
+ *  Two songs once shared some ids: the one that moved (`formerId`) keeps the
+ *  plays saved under its name. */
 export function playResolver<S extends HistSong>(songs: readonly S[]): PlayResolver<S> {
   const byId = new Map<string, S>();
   const byName = new Map<string, S>();
+  const moved = new Map<string, S>();
   for (const s of songs) {
     byId.set(s.id, s);
-    const prev = byName.get(s.name);
-    if (!prev || (prev.hidden && !s.hidden)) byName.set(s.name, s);
+    if (s.formerId) moved.set(`${s.formerId}|${s.name.trim()}`, s);
+    const name = s.name.trim();
+    const prev = byName.get(name);
+    if (!prev || (prev.hidden && !s.hidden)) byName.set(name, s);
   }
-  return (rec) => (rec.songId ? byId.get(rec.songId) : undefined) ?? byName.get(rec.songName);
+  return (rec) => {
+    const own = rec.songId ? moved.get(`${rec.songId}|${rec.songName.trim()}`) ?? byId.get(rec.songId) : undefined;
+    if (!own) return byName.get(rec.songName.trim());
+    return (own.sameAs ? byId.get(own.sameAs) : undefined) ?? own;
+  };
 }
 
 /** Was this line answered exactly right? Same rule as the play page's Check. */
@@ -64,6 +77,18 @@ export function gradePlay(slots: HistRecord['slots']): PlayGrade {
     if (isLineRight(chosen, ans)) correct++;
   }
   return { total: slots.length, attempted, correct };
+}
+
+/** `hist` without `records`, taking one entry out for each. The same score on
+ *  the same day is two equal records, and only the later one is meant. */
+export function withoutRecords(hist: HistRecord[], records: HistRecord[]): HistRecord[] {
+  const out = [...hist];
+  for (const rec of records) {
+    const key = JSON.stringify([rec.date, rec.songId, rec.slots, rec.line]);
+    const at = findLastIndex(out, (r) => JSON.stringify([r.date, r.songId, r.slots, r.line]) === key);
+    if (at >= 0) out.splice(at, 1);
+  }
+  return out;
 }
 
 /** Today as a local-time YYYY-MM-DD (not UTC, so a late-night play lands on

@@ -1,0 +1,498 @@
+/* The new look's play screen (play.ts) and its results (results.ts). */
+
+/* Classic's board stays in the page under the same game state. The timing
+   editor only exists there, so editing brings it back under the top bar. */
+html.nx body.play-page:not(.edit-mode) :is(.main, #player-bar) { display: none; }
+html.nx body.play-page.edit-mode #nx-play { display: none; }
+/* styles.css keeps every page at least 330px wide, for classic's board. */
+html.nx:has(#nx-play:not([hidden])), html.nx body:has(#nx-play:not([hidden])) { min-width: 0; }
+html.nx body.play-page.edit-mode .main { height: calc(100dvh - var(--nx-bar-h)); overflow: hidden; }
+/* The sidebar these make room for isn't in this view. */
+html.nx body.play-page.edit-mode .main.with-menu { padding-left: 0; }
+html.nx body.play-page.edit-mode .main.with-menu ~ #player-bar { left: 0; }
+@media (min-width: 1001px) {
+  html.nx body.play-page.edit-mode.lyrics-side-open .main.with-menu ~ #player-bar { right: 25%; }
+}
+
+.nx-play { --tile: color-mix(in oklab, var(--ink) 8%, var(--panel)); --lift: var(--panel);
+  flex: 1; min-height: 0; display: grid; position: relative;
+  grid-template: minmax(0, 1fr) auto / var(--side, 280px) minmax(0, 1fr); }
+.nx-play :is(p, ul) { margin: 0; padding: 0; }
+:where(.nx-play button) { background: none; }
+.nx-play .nx-pill, .nx-play .nx-round { background: var(--panel); }
+
+/* Dark panels sit too close to the ground to mark a line on their own. */
+html.dark-mode .nx-play { --lift: color-mix(in oklab, var(--ink) 14%, var(--panel)); }
+
+/* A song still on its way: its name and cover, and nothing to press. */
+.nx-play.awaiting :is(.nx-seg, .nx-dock > *) { opacity: .4; }
+.nx-play.awaiting .nx-pad-host { visibility: hidden; }
+.nx-play.awaiting :is(.nx-song > *, .nx-flip) { display: none; }
+.nx-play.awaiting .nx-seg:empty { display: none; }
+.nx-play .nx-loading { padding-top: 24vh; color: var(--ink2); animation: nx-late .3s .4s backwards; }
+@keyframes nx-late { from { opacity: 0; } }
+
+/* side: the case, where you are, the level */
+.nx-side { padding: 8px 28px 20px; display: flex; flex-direction: column; gap: 14px; overflow: auto; min-height: 0; }
+.nx-side .nx-case { flex: none; }
+.nx-side h1 { font-size: 24px; }
+.nx-note { color: var(--ink2); font-size: 14px; }
+.nx-score { font-family: var(--disp) !important; font-size: 44px; line-height: 1; white-space: nowrap; }
+.nx-score small { font: 700 16px var(--nx-body); color: var(--ink2); margin-left: 6px; }
+.nx-waiting { color: var(--ink2); font-size: 14px; min-height: 1.45em; }
+.nx-play .nx-seg { display: flex; background: var(--panel); border-radius: 24px; padding: 4px; flex: none; }
+.nx-play .nx-seg button { flex: 1; min-height: 44px; padding: 0 6px; border-radius: 20px; font-weight: 700; font-size: 14px; line-height: 1.15; }
+.nx-seg small { display: block; white-space: nowrap; font-weight: 500; font-size: 12px; color: var(--ink2); }
+.nx-play .nx-seg button[aria-pressed=true] { background: var(--ink); color: var(--ground); }
+.nx-seg button[aria-pressed=true] small { color: inherit; }
+.nx-seg button:disabled { opacity: .4; cursor: default; }
+
+/* the lines to answer, and the lyric sheet beside them */
+.nx-sheet { position: relative; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
+.nx-two { flex: 1; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr) 16px minmax(0, var(--song, 36%)); }
+.wordless .nx-two { grid-template-columns: minmax(0, 1fr); }
+.wordless :is(.nx-song, .nx-flip, .nx-grip.song) { display: none; }
+.nx-flip { display: none; }
+/* Classic's own sheet, moved in here whole: the glow in each singer's colour is
+   styles.css and reveal.ts. Only the paper around it is this view's. */
+.nx-song { min-height: 0; overflow: auto; margin: 0 28px 14px 0; background: var(--panel); border-radius: 14px; scrollbar-width: thin; outline: none; overscroll-behavior: contain; }
+#nx-play #lyrics { min-width: 0; max-width: none; padding: 22px 16px 40vh; border: 0; border-radius: 0; box-shadow: none; background: none; text-align: center; font: 500 calc(16px * var(--ts, 1))/1.7 var(--nx-body); }
+/* themes.css pins the dark sheet's background with !important. */
+html.dark-mode #nx-play #lyrics { background: none !important; }
+#nx-play #lyrics .lyrics-col { float: none; width: auto; padding: 0; border: 0; }
+#nx-play #lyrics .call { display: none; }
+#nx-play .nx-song.calls #lyrics .call { display: inline-block; }
+#nx-play #lyrics .lyric { max-width: 100%; }
+#nx-play #lyrics .nx-cur { box-shadow: inset 0 -2px 0 var(--ac); }
+html.dark-mode #nx-play #lyrics .nx-cur { box-shadow: inset 0 -2px 0 var(--ti); }
+/* Group pastels in styles.css outrank the duet gradient unless the song has a theme. */
+#nx-play .lyric.lyric-active.lyric-gradient { color: #fff;
+  text-shadow: 0 0 4px var(--glow1), 0 0 4px var(--glow1), 0 0 8px var(--glow2), 0 0 8px var(--glow2), 0 0 12px var(--glow3), 0 0 12px var(--glow3); }
+.nx-lines { min-height: 0; overflow: auto; padding: 4px 4px 20px 12px; scrollbar-width: thin; outline: none; overscroll-behavior: contain; }
+.nx-ln { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; gap: 16px; align-items: center; width: 100%; max-width: 1000px; margin: 0 auto;
+  text-align: left; padding: 8px 16px; border-radius: 14px; min-height: 48px; color: var(--ink2) !important; position: relative; }
+.nx-ln .tm { font-variant-numeric: tabular-nums; font-size: 14px; }
+.nx-ln .ly { font-size: calc(17px * var(--ts, 1)); font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; }
+/* Phrases run on along the row, not one to a line as on the lyric sheet; a
+   wider space marks where each ends. */
+.nx-ln .ly .tx { display: inline; cursor: inherit; }
+.nx-ln .ly .tx:has(+ .tx) { margin-right: .7em; }
+.nx-ln .jp { display: block; font-size: 14px; font-weight: 500; margin-top: 4px; color: var(--ink2); }
+.nx-ln:hover { background: color-mix(in oklab, var(--panel) 45%, transparent); }
+.nx-ln.sel, .nx-ln.sel:hover { background: var(--lift); color: var(--ink) !important; padding-block: 12px; }
+.nx-ln.sel .ly { font-size: calc(19px * var(--ts, 1)); }
+.nx-ln.known { color: var(--ink) !important; }
+/* where the song is: a needle down the row's edge */
+.nx-ln.now::after { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 5px; border-radius: 3px; background: var(--ac); transform-origin: top; transform: scaleY(var(--pr, 0)); }
+html.dark-mode .nx-ln.now::after { background: var(--ink); }
+.nx-empty { text-align: center; }
+.nx-follow { position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); box-shadow: 0 8px 24px -8px #24193f88; }
+.nx-follow[hidden] { display: none; }
+
+.nx-who { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.nx-who .cnt { font-size: 14px; font-weight: 700; white-space: nowrap; }
+.nx-who .q { width: 34px; height: 34px; border-radius: 50%; border: 2px dashed var(--ink2); display: grid; place-items: center; font-weight: 700; }
+.nx-faces { display: inline-flex; align-items: center; padding-left: 9px; }
+.nx-faces .more { font-size: 14px; font-weight: 700; margin-left: 4px; }
+.nx-fc.bf-face { width: 34px; height: 34px; }
+.nx-faces .nx-fc { margin-left: -9px; }
+.nx-faces.answer { border-radius: 26px; padding: 3px 4px 3px 13px; box-shadow: inset 0 0 0 2px var(--ink2); }
+.nx-tick { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 15px; flex: none; }
+.nx-tick.y { background: #137a4b; }
+.nx-tick.n { background: #b3213f; border-radius: 5px; }
+
+/* songs with no lyrics: the part you're on gets the stage, the song runs below
+   as blocks as long as they last, one strip per stretch of singing */
+.nx-stage { flex: none; margin: 8px 28px 0; padding: 18px 24px; background: var(--panel); border-radius: 6px; display: grid; align-items: center;
+  grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 14px 24px; position: relative; overflow: hidden; min-height: 132px; }
+.nx-stage[hidden] { display: none; }
+.nx-stage .num { font-family: var(--disp); font-size: 84px; line-height: .9; min-width: 1.35em; }
+.nx-stage .num small { font: 700 14px var(--nx-body); display: block; color: var(--ink2); margin-top: 8px; }
+.nx-stage h2 { font-size: 24px; font-variant-numeric: tabular-nums; }
+.nx-stage p { color: var(--ink2); margin-top: 6px; }
+.nx-stage.ok p { color: var(--ink); font-weight: 700; font-size: 18px; }
+.nx-stage.known::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 8px; background: var(--c1); }
+.nx-play .nx-hear { height: 56px; border-radius: 28px; padding: 0 26px 0 18px; display: inline-flex; align-items: center; gap: 8px; font-weight: 700; color: #fff; white-space: nowrap;
+  background: linear-gradient(#24193f55, #24193f55) 0 0 / calc(var(--pr, 0) * 100%) 100% no-repeat var(--ac); }
+.nx-hear svg { width: 22px; height: 22px; }
+.nx-lines.blocks { padding: 26px 28px 40px; }
+.nx-passage { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 16px; align-items: start; margin-bottom: 26px; }
+.nx-passage .tm { font-variant-numeric: tabular-nums; font-size: 14px; color: var(--ink2); padding-top: 25px; }
+.nx-passage .run { display: flex; flex-wrap: wrap; gap: 6px; }
+.nx-bl { position: relative; overflow: hidden; height: 72px; flex: 0 0 auto; width: max(92px, calc(var(--d) * 22px)); min-width: max-content; max-width: 100%; border-radius: 4px; padding: 0 12px;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.nx-play .nx-bl { background: color-mix(in oklab, var(--lift) 62%, transparent); }
+.nx-play .nx-bl:hover { background: var(--lift); }
+.nx-bl b { font-family: var(--disp); font-weight: 400; font-size: 26px; }
+.nx-bl .nx-who { gap: 4px; flex-wrap: nowrap; }
+.nx-bl .nx-who .q { display: none; }
+.nx-bl .nx-fc.bf-face { width: 32px; height: 32px; margin-left: -14px; }
+.nx-bl .nx-tick { width: 22px; height: 22px; font-size: 13px; }
+.nx-play .nx-bl.sel { background: var(--lift); box-shadow: inset 0 0 0 4px var(--ac); }
+html.dark-mode .nx-play .nx-bl.sel { box-shadow: inset 0 0 0 4px var(--ink); }
+.nx-bl.known::before { content: ""; position: absolute; inset: auto 0 0; height: 9px; background: var(--wash); }
+.nx-bl.now::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 100%; background: var(--ac); opacity: .22; transform-origin: left; transform: scaleX(var(--pr, 0)); pointer-events: none; }
+
+/* dock */
+.nx-dock { grid-column: 1 / -1; position: relative; background: var(--panel); display: grid; align-items: center; padding: 28px 28px 16px;
+  grid-template-columns: 200px minmax(0, 1fr) 200px; gap: 12px 24px; }
+.nx-seek { position: absolute; left: 0; right: 0; top: -8px; height: 26px; cursor: pointer; touch-action: none; }
+.nx-seek .rail { position: absolute; inset: 8px 0 8px; background: var(--line); }
+.nx-seek .marks i { position: absolute; top: 8px; height: 10px; min-width: 2px; border-right: 1px solid var(--panel); background: color-mix(in oklab, var(--ac) 38%, var(--panel)); }
+.nx-seek .marks i.y { background: var(--ac); }
+html.dark-mode .nx-seek .marks i { background: color-mix(in oklab, var(--ti) 32%, var(--panel)); }
+html.dark-mode .nx-seek .marks i.y { background: var(--ti); }
+.nx-seek .head { position: absolute; top: 2px; width: 6px; margin-left: -3px; height: 22px; border-radius: 3px; background: var(--ink); box-shadow: 0 0 0 2px var(--panel); }
+#nx-play .nx-seek:focus-visible { outline: none; }
+#nx-play .nx-seek:focus-visible .head { outline: 3px solid var(--ac); outline-offset: 3px; }
+html.dark-mode #nx-play .nx-seek:focus-visible .head { outline-color: #fff; }
+.nx-tp { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; }
+.nx-tp .t { font-variant-numeric: tabular-nums; min-width: 40px; font-weight: 700; flex: 1; }
+.nx-play .nx-tp .nx-round { background: var(--tile); font-size: 14px; font-weight: 700; }
+.nx-play .nx-tp .nx-pp { width: 56px; height: 56px; background: var(--ac); color: #fff; }
+.nx-play .nx-tp .nx-round[aria-pressed=true] { background: var(--ac); }
+.nx-vol { display: flex; align-items: center; gap: 6px; margin: 0; min-height: 44px; flex: 1; min-width: 0; }
+.nx-vol svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.nx-vol input { flex: 1; min-width: 0; width: 60px; margin: 0; accent-color: var(--ac); }
+html.dark-mode .nx-vol input { accent-color: var(--ti); }
+.nx-do { display: grid; gap: 8px; justify-items: stretch; }
+
+.nx-who-pad { display: grid; gap: 10px; }
+.nx-pad { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, calc(220px * var(--ps, 1)))); justify-content: center; gap: 8px; width: 100%; max-width: calc(1140px * var(--ps, 1)); margin: 0 auto; }
+.nx-mb { display: flex; align-items: center; gap: 10px; height: calc(52px * var(--ps, 1)); border-radius: 60px; padding: 0 12px 0 7px; font-size: calc(16px * var(--ps, 1)); font-weight: 700; min-width: 0; transition: transform .12s var(--ease), opacity .2s; }
+.nx-play .nx-mb { background: var(--tile); }
+.nx-mb .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.15; text-align: left; }
+.nx-mb small { display: block; overflow: hidden; text-overflow: ellipsis; font-size: max(.78em, 11px); line-height: 1.3; font-weight: 500; color: var(--ink2); }
+.nx-mb[aria-pressed=true] small { color: inherit; }
+.nx-mb:not(:disabled):active { transform: scale(.95); }
+.nx-play .nx-mb[aria-pressed=true] { background: color-mix(in oklab, var(--mc) 38%, var(--panel)); box-shadow: inset 0 0 0 3px var(--mc); }
+.nx-play .nx-mb.answer { outline: 3px dashed var(--ink2); outline-offset: 1px; }
+.nx-units, .nx-unit-col { display: flex; gap: 8px; min-width: 0; }
+.nx-units { flex-direction: column; align-items: center; }
+.nx-unit-col { flex-wrap: wrap; justify-content: center; }
+.nx-un { height: calc(44px * var(--ps, 1)); border-radius: 40px; padding: 0 18px; font-weight: 700; font-size: calc(15px * var(--ps, 1)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; transition: transform .12s var(--ease), opacity .2s; }
+.nx-play .nx-un { box-shadow: inset 0 0 0 2px var(--line); }
+.nx-play .nx-un:hover { background: var(--tile); }
+.nx-play .nx-un[aria-pressed=true] { background: var(--ink); color: var(--ground); box-shadow: none; }
+.nx-un:not(:disabled):active { transform: scale(.95); }
+/* Laid out as classic's board: singers in their columns, units and years beside them. */
+@media (min-width: 761px) and (min-height: 501px) {
+  .nx-who-pad.board { grid-template-columns: var(--split); gap: 8px; width: 100%; max-width: calc(1140px * var(--ps, 1)); margin: 0 auto; }
+  .board .nx-units { flex-direction: row; align-items: flex-start; }
+  .board .nx-unit-col { flex: 1 1 0; flex-direction: column; flex-wrap: nowrap; }
+  .board .nx-un { width: 100%; height: calc(52px * var(--ps, 1)); padding: 0 8px; }
+  .board.tall :is(.nx-mb, .nx-un) { height: calc(46px * var(--ps, 1)); }
+  .board.tall :is(.nx-pad, .nx-units, .nx-unit-col) { gap: 6px 8px; }
+}
+.nx-who-pad.locked .nx-mb:not([aria-pressed=true]), .nx-who-pad.locked .nx-un { opacity: .4; }
+.nx-who-pad.locked button { cursor: default; }
+
+/* Over the lines, clear of the dock and of "Back to the song". The end line
+   matters: left open, the box to stand on reaches down to the page's edge. */
+.nx-toast { position: absolute; grid-area: 1 / 1 / 2 / -1; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 8; display: flex; align-items: center; gap: 14px; background: var(--ink); color: var(--ground);
+  border-radius: 26px; padding: 8px 12px 8px 20px; min-height: 52px; font-weight: 700; white-space: nowrap; }
+.nx-sheet:has(> .nx-follow:not([hidden])) ~ .nx-toast { bottom: 68px; }
+.nx-toast[hidden], .nx-toast button[hidden] { display: none; }
+.nx-toast:has(button[hidden]) { padding-right: 20px; }
+.nx-play .nx-toast .nx-chip { box-shadow: inset 0 0 0 2px currentColor; min-height: 40px; }
+
+/* handles between the parts (play.ts, Sizes) */
+.nx-grip { position: relative; z-index: 2; touch-action: none; display: grid; place-items: center; }
+.nx-grip::after { content: ""; border-radius: 3px; background: var(--ink2); opacity: .4; transition: opacity .15s; }
+.nx-grip:is(:hover, :active, :focus-visible)::after { opacity: 1; }
+.nx-grip.x { cursor: col-resize; }
+.nx-grip.x::after { width: 4px; height: 44px; }
+.nx-grip.y { cursor: row-resize; position: absolute; left: 50%; top: 18px; width: 160px; height: 16px; margin-left: -80px; }
+.nx-grip.y::after { width: 44px; height: 4px; }
+.nx-grip.side { position: absolute; left: -14px; top: 0; bottom: 0; width: 16px; }
+
+/* options */
+.nx-gap { flex: 1; }
+#nx-play-menu { inset: 60px 20px auto auto; margin: 0; padding: 8px; border: 0; border-radius: 14px; width: 290px; max-height: calc(100dvh - 80px); overflow: auto;
+  background: var(--panel); color: var(--ink); box-shadow: 0 18px 44px -14px #24193f88, 0 0 0 1px var(--line); font: 500 16px/1.45 var(--nx-body); }
+#nx-play-menu button { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px; padding: 8px 14px; border: 0; border-radius: 8px; background: none; font-weight: 700; text-align: left; }
+#nx-play-menu button:hover { background: var(--panel2); }
+#nx-play-menu button[aria-pressed]::after { content: ""; flex: none; width: 38px; height: 22px; border-radius: 11px; background: radial-gradient(circle at 11px 50%, var(--panel) 7px, #0000 8px) var(--ink2); opacity: .55; }
+#nx-play-menu button[aria-pressed=true]::after { background: radial-gradient(circle at 27px 50%, #fff 7px, #0000 8px) var(--ac); opacity: 1; }
+#nx-play-menu .nx-vol { padding: 0 14px; }
+#nx-play-menu .nx-size { display: flex; align-items: center; min-height: 44px; padding-left: 14px; font-weight: 700; }
+#nx-play-menu .nx-size > :first-child { flex: 1; }
+#nx-play-menu .nx-size .at { min-width: 46px; text-align: center; font-variant-numeric: tabular-nums; }
+#nx-play-menu .nx-size button { width: 44px; padding: 0; justify-content: center; font-size: 20px; }
+#nx-play-menu .nx-size button:disabled { opacity: .35; cursor: default; }
+
+/* results, lines left: a sheet over the lyrics, the dock still in reach */
+html.nx .nx-res:focus-visible { outline: none; }
+.nx-res[hidden] { display: none; }
+.nx-res.part { position: absolute; z-index: 7; right: 28px; bottom: 16px; grid-area: 1 / 2 / 2 / 3; align-self: end; justify-self: end; width: min(560px, calc(100% - 40px)); max-height: calc(100% - 24px); overflow: auto; grid-template-rows: auto auto minmax(44px, 1fr) auto;
+  background: var(--panel); border-radius: 14px; padding: 20px 22px; box-shadow: 0 24px 60px -18px #24193faa, 0 0 0 1px var(--line); display: grid; gap: 14px; }
+.nx-res.part[hidden] { display: none; }
+.nx-res-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px 20px; align-items: center; }
+.nx-play .nx-res-head .nx-round { background: var(--panel2); font-size: 24px; }
+.nx-facts { display: flex; flex-wrap: wrap; gap: 0 16px; color: var(--ink2); font-size: 15px; }
+.nx-facts b { color: var(--ink); }
+.nx-strip { display: flex; gap: 3px; height: 26px; }
+.nx-strip i { flex: 1; min-width: 2px; border-radius: 2px; box-shadow: inset 0 0 0 2px var(--ink2); opacity: .55; }
+.nx-strip i.y { background: var(--ac); box-shadow: none; opacity: 1; }
+html.dark-mode .nx-strip i.y { background: var(--ti); }
+.nx-strip i.n { background: repeating-linear-gradient(45deg, var(--bad) 0 3px, #0000 3px 7px); box-shadow: inset 0 0 0 2px var(--bad); opacity: 1; }
+/* Short on room, the list scrolls and the buttons stay. */
+.nx-left { display: grid; min-height: 0; overflow: auto; align-content: start; }
+.nx-left-line { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 12px; align-items: center; text-align: left; min-height: 44px; border-radius: 8px; padding: 4px 8px; }
+.nx-play .nx-left-line:hover { background: var(--panel2); }
+.nx-left-line .tm { font-variant-numeric: tabular-nums; font-size: 14px; color: var(--ink2); }
+.nx-left-line .tx { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nx-left-line .st { font-size: 14px; color: var(--ink2); }
+.nx-left .more { color: var(--ink2); padding: 6px 8px 0 64px; font-size: 14px; }
+.nx-acts { display: flex; flex-wrap: wrap; gap: 10px; }
+.nx-play .nx-acts .nx-go { background: var(--ac); }
+
+/* results, cleared: the whole page */
+.nx-res.full { position: absolute; inset: 0; z-index: 9; overflow: auto; background: var(--ground); padding: 16px 28px 90px;
+  display: grid; grid-template-columns: minmax(240px, 400px) minmax(0, 620px); gap: 24px 72px; justify-content: center; align-content: center; align-items: center; }
+.nx-res.full[hidden] { display: none; }
+.nx-clear-art { position: relative; }
+.nx-stamp { position: absolute; right: -38px; bottom: -34px; width: 150px; transform: rotate(-10deg); }
+.nx-stamp svg { display: block; overflow: visible; }
+.nx-stamp path { fill: var(--ac); stroke: #fff; stroke-width: 9; paint-order: stroke; stroke-linejoin: round; }
+.nx-clear-body { display: grid; gap: 14px; }
+.nx-clear-body h2 { font-size: clamp(30px, 4vw, 52px); }
+.nx-clear-song { font-size: 20px; font-weight: 700; }
+.nx-voices-bar { display: flex; gap: 3px; height: 54px; margin: 8px 0 4px; }
+.nx-voices-bar i { flex: 1 1 0; min-width: 3px; border-radius: 3px; transform-origin: bottom; }
+.nx-voices { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px 18px; }
+.nx-voices li { display: flex; align-items: center; gap: 10px; font-weight: 700; line-height: 1.25; min-width: 0; }
+.nx-voices small { display: block; font-size: 14px; font-weight: 500; color: var(--ink2); }
+.nx-clear-body .nx-acts { margin-top: 12px; }
+
+/* classic's notice, kept off the dock and song select's Play. It goes at the next
+   press anyway, so that press should land on what's under it. */
+html.nx body.play-page #page-notice { top: calc(var(--nx-bar-h) + 10px); bottom: auto; pointer-events: none; padding: 12px 20px; border: 0; border-radius: 26px; background: var(--ink); color: var(--ground); font-weight: 700; }
+
+/* classic's help card, in this view's clothes */
+html.nx .px-card { background: var(--panel); color: var(--ink); }
+html.nx .px-card h3 { font-family: var(--disp); font-weight: 400; }
+html.nx .px-keys dd, html.nx .px-close { color: var(--ink2); }
+html.nx .px-keys kbd { background: var(--panel2); border-color: var(--line); color: var(--ink); box-shadow: none; }
+
+@media (min-width: 1181px) {
+  #nx-play-menu .small-only { display: none; }
+}
+/* The bar runs out of room long before the page does. */
+@media (max-width: 1180px) {
+  #nx-bar .wide-only, .nx-options span { display: none; }
+  .nx-options.nx-pill { width: 44px; padding: 0; }
+}
+@media (min-width: 761px) {
+  /* Four or more rows of pad would squeeze the sheet on a short laptop screen. */
+  .nx-pad.many .nx-mb { height: calc(48px * var(--ps, 1)); }
+  .nx-mb .nx-fc.bf-face { width: calc(38px * var(--ps, 1)); height: calc(38px * var(--ps, 1)); }
+  .nx-dock { padding-top: 38px; }
+}
+@media (min-width: 761px) and (max-width: 1100px) {
+  .nx-play { grid-template-columns: 210px minmax(0, 1fr); }
+  .nx-dock { grid-template-columns: 150px minmax(0, 1fr) 150px; gap: 12px 14px; }
+  .nx-dock .nx-vol { display: none; }
+  .nx-play .nx-mb { padding: 0 6px 0 5px; gap: 6px; }
+  .nx-mb .nx-fc.bf-face { width: calc(32px * var(--ps, 1)); height: calc(32px * var(--ps, 1)); }
+  .nx-stage { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .nx-stage .nx-who { grid-column: 2 / -1; justify-content: flex-start; }
+  #nx-bar:has(.nx-back) .nx-links { display: none; }
+}
+/* No room for both: one at a time, with a button between them. */
+@media (min-width: 1101px) {
+  .nx-play:not(.wordless).song-away .nx-song { display: none; }
+  .nx-play:not(.wordless).song-away .nx-two { grid-template-columns: minmax(0, 1fr) 16px; padding-right: 8px; }
+}
+@media (max-width: 1100px) {
+  .nx-grip.x { display: none; }
+  .nx-two { grid-template-columns: minmax(0, 1fr); }
+  .nx-play:not(.reading, .wordless) .nx-song, .nx-play.reading:not(.wordless) .nx-lines { display: none; }
+  .nx-play:not(.wordless) .nx-flip { display: inline-flex; position: absolute; right: 14px; bottom: 14px; box-shadow: 0 8px 24px -8px #24193f88; }
+  .nx-song { margin: 0 14px 10px; }
+  .nx-play:not(.wordless) .nx-toast { bottom: 68px; }
+}
+@media (max-width: 760px), (max-height: 500px) {
+  .nx-grip.y { display: none; }
+}
+@media (max-height: 500px) and (min-width: 601px) {
+  #nx-play-menu .nx-size.pad { display: none; }
+}
+@media (max-width: 760px) {
+  .nx-song { margin: 0 8px 8px; }
+  #nx-play #lyrics { font-size: calc(16px * var(--ts, 1)); padding: 16px 10px 40vh; }
+  body.play-page #nx-bar:has(.nx-back) .nx-mark { display: none; }
+  .nx-back.nx-pill { padding: 0 14px 0 8px; gap: 4px; }
+  #nx-bar .nx-mid:has(.nx-back) { gap: 6px; }
+  #nx-bar .nx-mid .nx-gap { flex: 1 1 0; margin: 0 -6px 0 0; }
+  #nx-bar .nx-mid .nx-pill { font-size: 15px; }
+  #nx-bar .nx-mid .nx-pill:not(.nx-options, .nx-back) { padding: 0 12px; }
+  #nx-play-menu { inset: 54px 10px auto auto; }
+  .nx-play { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); }
+  .nx-toast { grid-area: 2 / 1 / 3 / -1; }
+  .nx-side { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; align-items: center; padding: 0 12px 8px; gap: 8px 12px; overflow: visible; }
+  .nx-side h1 { font-size: 17px; padding-bottom: .16em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .nx-note { font-size: 12.5px; }
+  .nx-score { font-size: 26px; }
+  .nx-score small { font-size: 13px; margin-left: 4px; }
+  .nx-waiting { font-size: 12.5px; text-align: right; min-height: 0; }
+  .nx-side .nx-seg { grid-column: 1 / -1; padding: 3px; }
+  .nx-play .nx-seg button { min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 6px; }
+  .nx-seg small { font-size: 12px; }
+  .nx-lines { padding: 2px 8px 64px; }
+  .nx-ln { grid-template-columns: minmax(0, 1fr) auto; padding: 6px 12px; gap: 10px; min-height: 50px; }
+  .nx-ln .tm { display: none; }
+  .nx-ln .ly { font-size: calc(16px * var(--ts, 1)); }
+  .nx-ln.sel { padding-block: 12px; }
+  .nx-ln.sel .ly { font-size: calc(18px * var(--ts, 1)); }
+  .nx-fc.bf-face { width: 34px; height: 34px; }
+  .nx-stage { margin: 0 12px; padding: 12px 14px; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px 14px; min-height: 0; }
+  .nx-stage .num { font-size: 50px; }
+  .nx-stage .num small { font-size: 12px; margin-top: 4px; }
+  .nx-stage h2 { font-size: 18px; }
+  .nx-stage p { font-size: 14px; margin-top: 2px; line-height: 1.3; }
+  .nx-stage.ok p { font-size: 15px; }
+  .nx-play .nx-hear { grid-column: 1 / -1; order: 5; height: 46px; justify-content: center; }
+  .nx-lines.blocks { padding: 14px 12px 20px; }
+  .nx-passage { grid-template-columns: minmax(0, 1fr); gap: 4px; margin-bottom: 14px; }
+  .nx-passage .tm { padding: 0; }
+  .nx-bl { height: 54px; width: max(72px, calc(var(--d) * 15px)); padding: 0 8px; }
+  .nx-bl b { font-size: 20px; }
+  .nx-dock { grid-template-columns: minmax(0, 1fr) auto; padding: 24px 10px 10px; gap: 10px; }
+  .nx-pad-host { grid-column: 1 / -1; order: -1; min-width: 0; }
+  .nx-tp { flex-wrap: nowrap; gap: 6px; }
+  .nx-tp .t { min-width: 34px; font-size: 14px; flex: none; }
+  .nx-dock .nx-vol { display: none; }
+  .nx-play .nx-tp .nx-pp { width: 48px; height: 48px; }
+  .nx-do { grid-template-columns: auto 44px; gap: 6px; }
+  .nx-do .nx-go.small { padding: 0 16px; font-size: 15px !important; }
+  .nx-do .nx-show { width: 44px; padding: 0; order: 2; }
+  .nx-do .nx-show span { display: none; }
+  .nx-who-pad { gap: 8px; }
+  .nx-pad { grid-template-columns: repeat(var(--cols-s), minmax(0, 1fr)); gap: 6px; }
+  .nx-play .nx-mb { height: calc(46px * var(--ps, 1)); font-size: min(14px * var(--ps, 1), 15px); padding: 0 4px 0 5px; gap: 5px; }
+  .nx-play .nx-pad.many .nx-mb { flex-direction: column; justify-content: center; gap: 2px; height: calc(64px * var(--ps, 1)); border-radius: 12px; padding: 2px; font-size: min(12px * var(--ps, 1), 14px); line-height: 1.2; }
+  .nx-pad.many .nm { max-width: 100%; text-align: center; }
+  .nx-pad.many .nx-mb .nx-fc.bf-face { width: 30px; height: 30px; }
+  .nx-units { align-items: stretch; gap: 6px; }
+  .nx-unit-col { flex-wrap: nowrap; gap: 6px; }
+  .nx-un { flex: 1 1 0; min-width: 0; height: calc(40px * var(--ps, 1)); padding: 0 4px; font-size: min(14px * var(--ps, 1), 16px); }
+  .nx-res.part { grid-area: 2 / 1 / 3 / 2; right: 8px; bottom: 8px; width: calc(100% - 16px); padding: 14px; gap: 10px; }
+  .nx-res-head { grid-template-columns: minmax(0, 1fr) auto; }
+  .nx-res-head .nx-facts { grid-column: 1 / -1; order: 3; }
+  .nx-res.full { grid-template-columns: minmax(0, 1fr); align-content: start; padding: 12px 14px 80px; gap: 30px; }
+  .nx-clear-art { width: min(58vw, 230px); margin: 0 auto; }
+  .nx-stamp { width: 100px; right: -30px; bottom: -24px; }
+}
+/* The button is a flex box, so its gap is the space between the two words. */
+.nx-play .nx-check { gap: .28em; }
+/* A short phone: four rows of singers would leave one line showing. */
+@media (max-width: 760px) and (min-height: 501px) and (max-height: 740px) {
+  .nx-play .nx-mb { height: calc(40px * var(--ps, 1)); }
+  .nx-un { height: calc(34px * var(--ps, 1)); }
+  .nx-mb .nx-fc.bf-face { width: 30px; height: 30px; }
+}
+/* No room for two words beside the player's own buttons. */
+@media (max-width: 480px), (max-width: 740px) and (max-height: 500px) {
+  .nx-check .more { display: none; }
+}
+@media (max-width: 460px) {
+  .nx-stop-edit .more { display: none; }
+}
+@media (max-width: 389px) {
+  #nx-bar { padding: 0 8px; gap: 4px; }
+  #nx-bar .nx-mid:has(.nx-back) { gap: 4px; }
+  #nx-bar .nx-mid .nx-gap { margin: 0 -4px 0 0; }
+  .nx-back span { display: none; }
+  #nx-bar .nx-mid .nx-back.nx-pill { width: 44px; padding: 0; }
+  body.play-page #nx-bar:has(.nx-back) .nx-pill:not(.nx-options, .nx-back) { padding: 0 10px; font-size: 14px; }
+  .nx-dock { padding-inline: 8px; gap: 10px 4px; }
+  .nx-tp { gap: 3px; }
+  .nx-tp .t { min-width: 30px; font-size: 13px; }
+  .nx-play .nx-tp .nx-round { width: 40px; font-size: 13px; }
+  .nx-play .nx-tp .nx-pp { width: 48px; }
+  .nx-do { gap: 4px; }
+  .nx-do .nx-go.small { padding: 0 8px; font-size: 13px !important; }
+}
+@media (max-width: 359px) {
+  .nx-play .nx-mb { gap: 3px; font-size: 13px; }
+  .nx-mb .nx-fc.bf-face { width: 26px; height: 26px; }
+}
+@media (max-width: 339px) {
+  .nx-play .nx-tp .nx-round:not(.nx-pp) { width: 36px; }
+  .nx-do .nx-go.small { padding: 0 5px; }
+}
+
+
+/* Tablets: the singers get the dock's full width, controls under them. */
+@media (min-width: 761px) and (max-width: 1100px) and (min-height: 501px) {
+  .nx-play .nx-seg button { padding: 0 2px; }
+  .nx-seg small { font-size: 11.5px; white-space: nowrap; }
+  .nx-dock { grid-template-columns: minmax(0, 1fr) auto; }
+  .nx-pad-host { grid-column: 1 / -1; order: -1; }
+  .nx-play .nx-mb { font-size: calc(15px * var(--ps, 1)); gap: 8px; }
+  .nx-tp { flex-wrap: nowrap; }
+  .nx-tp .t { flex: none; }
+  .nx-do { grid-template-columns: auto auto; }
+}
+
+/* A phone on its side: lines on the left, singers and controls on the right. */
+@media (min-width: 601px) and (max-height: 500px) {
+  .nx-play { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) minmax(300px, 46%); }
+  .nx-side { grid-area: 1 / 1; display: flex; flex-direction: row; align-items: center; gap: 12px; padding: 0 12px 6px; overflow: visible; }
+  .nx-side :is(.nx-case, .nx-side-text, .nx-waiting) { display: none; }
+  .nx-score { font-size: 22px; }
+  .nx-score small { font-size: 13px; margin-left: 4px; }
+  .nx-side .nx-seg { flex: 1; padding: 2px; }
+  .nx-play .nx-seg button { min-height: 36px; font-size: 13px; padding: 0 4px; display: block; }
+  .nx-seg small { font-size: 11px; white-space: nowrap; }
+  .nx-sheet { grid-area: 2 / 1; }
+  .nx-lines { padding: 2px 8px 56px; }
+  .nx-ln { grid-template-columns: minmax(0, 1fr) auto; min-height: 44px; padding: 4px 10px; gap: 8px; }
+  .nx-ln .tm { display: none; }
+  .nx-ln .ly { font-size: calc(15px * var(--ts, 1)); }
+  .nx-ln.sel { padding-block: 8px; }
+  .nx-ln.sel .ly { font-size: calc(17px * var(--ts, 1)); }
+  .nx-stage { margin: 0 10px; padding: 8px 12px; min-height: 0; gap: 4px 12px; grid-template-columns: auto minmax(0, 1fr) auto; }
+  .nx-stage .num { font-size: 36px; }
+  .nx-stage .num small, .nx-stage p { display: none; }
+  .nx-stage h2 { font-size: 16px; }
+  .nx-play .nx-hear { grid-column: 1 / -1; order: 5; height: 40px; justify-content: center; }
+  .nx-dock { grid-area: 1 / 2 / 3 / 3; align-content: end; overflow: hidden; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; padding: 26px 10px 8px; border-radius: 14px 0 0 0; }
+  .nx-seek { top: 0; }
+  .nx-pad-host { grid-column: 1 / -1; order: -1; min-width: 0; }
+  .nx-who-pad { gap: 6px; }
+  .nx-pad { grid-template-columns: repeat(var(--cols-s), minmax(0, 1fr)); gap: 5px; }
+  .nx-pad.many { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .nx-play .nx-mb, .nx-play .nx-pad.many .nx-mb { height: 40px; flex-direction: row; justify-content: flex-start; font-size: 13px; padding: 0 4px 0 4px; gap: 5px; border-radius: 20px; }
+  .nx-mb .nx-fc.bf-face { width: 30px; height: 30px; }
+  .nx-units { align-items: stretch; gap: 5px; }
+  .nx-unit-col { flex-wrap: nowrap; gap: 5px; }
+  .nx-un { flex: 1 1 0; min-width: 0; height: 34px; padding: 0 4px; font-size: 13px; }
+  .nx-play .tall .nx-mb { height: 34px; }
+  .tall .nx-un { height: 30px; }
+  /* Less again with a browser's own bars on screen: the singers scroll, the controls stay. */
+  .nx-pad-host { max-height: calc(100dvh - var(--nx-bar-h) - 90px); overflow-y: auto; scrollbar-width: none; }
+  .nx-tp { flex-wrap: nowrap; gap: 5px; }
+  .nx-tp .t { flex: none; font-size: 13px; min-width: 32px; }
+  .nx-dock .nx-vol { display: none; }
+  .nx-play .nx-tp .nx-round { width: 40px; height: 40px; }
+  .nx-do { grid-template-columns: auto 40px; gap: 6px; }
+  .nx-do .nx-go.small { height: 40px; padding: 0 14px; font-size: 14px !important; }
+  .nx-do .nx-show { width: 40px; height: 40px; padding: 0; order: 2; }
+  .nx-do .nx-show span { display: none; }
+  .nx-play .nx-res.part { grid-area: 1 / 1 / 3 / 2; right: 6px; bottom: 6px; width: calc(100% - 12px); padding: 12px; gap: 8px; }
+}
+
+/* The smallest phones on their side: the controls only just share a row. */
+@media (min-width: 601px) and (max-width: 740px) and (max-height: 500px) {
+  .nx-dock { gap: 6px; padding-inline: 8px; }
+  .nx-tp { gap: 3px; }
+  .nx-play .nx-tp .nx-round { width: 36px; height: 36px; }
+  .nx-do { grid-template-columns: auto 36px; gap: 4px; }
+  .nx-do .nx-go.small { padding: 0 9px; font-size: 13px !important; }
+  .nx-do .nx-show { width: 36px; }
+  .nx-play .nx-mb, .nx-play .nx-pad.many .nx-mb { font-size: 12px; gap: 3px; }
+  .nx-un { padding: 0 1px; font-size: 11px; }
+  .nx-mb .nx-fc.bf-face { width: 26px; height: 26px; }
+}

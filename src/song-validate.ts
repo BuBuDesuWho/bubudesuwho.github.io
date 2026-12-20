@@ -284,7 +284,7 @@ export const KNOWN_VIOLATIONS: Record<string, number> = {
   'seventeen/super.json:overlapping-lines': 6,
   'stray-kids/0325.json:overlapping-lines': 5,
   'stray-kids/ceremony.json:overlapping-lines': 1,
-  'stray-kids/domino.json:overlapping-lines': 2,
+  'stray-kids/stray-kids-domino.json:overlapping-lines': 2,
   'stray-kids/haven.json:overlapping-lines': 1,
   'stray-kids/maze-of-memories.json:overlapping-lines': 1,
   'stray-kids/mixtape-time-out.json:overlapping-lines': 1,

@@ -150,18 +150,17 @@ function bulletBlock(title: string, items: string[], extraClass = ''): HTMLEleme
   return block;
 }
 
-/** A pill linking to a signature moment: cover thumb + descriptive label. */
+/** A pill for a signature moment: cover thumb + descriptive label, linked when the
+ *  song can be played (solos are hidden: there's nothing to guess). */
 function songChip(s: SignatureSong, songById: Map<string, MenuSong>): HTMLElement {
   const song = songById.get(s.songId);
-  const node = song
+  const playable = !!song && !song.hidden;
+  const node = playable
     ? (el('a', 'guide-chip') as HTMLAnchorElement)
     : el('span', 'guide-chip guide-chip-plain');
-  if (song) {
-    (node as HTMLAnchorElement).href = playHref(s.songId, s.t);
-    if (song.cover) {
-      const cover = makeImg([coverThumbUrl(song.cover), coverFullUrl(song.cover)], 'guide-chip-cover', '');
-      node.appendChild(cover);
-    }
+  if (playable) (node as HTMLAnchorElement).href = playHref(s.songId, s.t);
+  if (song?.cover) {
+    node.appendChild(makeImg([coverThumbUrl(song.cover), coverFullUrl(song.cover)], 'guide-chip-cover', ''));
   }
   const body = el('span', 'guide-chip-body');
   body.appendChild(el('span', 'guide-chip-song', song ? song.name : s.songId));
@@ -172,7 +171,7 @@ function songChip(s: SignatureSong, songById: Map<string, MenuSong>): HTMLElemen
 
 /** Inline link to a song (used in the notes list). Falls back to plain text. */
 function songLink(songId: string, t: string | undefined, song?: MenuSong): HTMLElement {
-  if (!song) return el('strong', 'guide-note-song', songId);
+  if (!song || song.hidden) return el('strong', 'guide-note-song', song?.name ?? songId);
   const a = el('a', 'guide-note-song') as HTMLAnchorElement;
   a.href = playHref(songId, t);
   a.textContent = song.name;

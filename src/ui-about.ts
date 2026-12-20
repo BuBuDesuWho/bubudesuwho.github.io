@@ -49,6 +49,9 @@ export async function initAboutPage(): Promise<void> {
   buildMenu(songs);
   initThemeToggle();
   rewriteSisterSiteLinks();
+  // Its own chunk: song palettes come with it, which the other pages here don't use.
+  const { mountHome } = await import('./nx/home');
+  mountHome(songs);
 }
 
 export async function initChangelogPage(): Promise<void> {

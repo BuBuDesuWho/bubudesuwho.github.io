@@ -1,0 +1,334 @@
+/* Bubudle in the new look. The board, controls and filters are the same
+   elements classic uses, placed on one grid; the CD case, try slots and clip
+   bars (bubudle-stage.ts) are extra and hidden in classic. */
+
+/* House lights. The room dims with each miss; the song's own colours bring it
+   back, so nothing here hints at which song it is. */
+html.nx[data-bb-miss="1"] { --ground: color-mix(in oklab, color-mix(in oklab, color-mix(in oklab, var(--ti) 68%, #fff) 88%, var(--ac)) 90%, #24193f); }
+html.nx[data-bb-miss="2"] { --ground: color-mix(in oklab, color-mix(in oklab, color-mix(in oklab, var(--ti) 68%, #fff) 88%, var(--ac)) 80%, #24193f); --ink2: #3a3153; }
+html.nx.dark-mode[data-bb-miss="1"] { --ground: color-mix(in oklab, var(--ac) 22%, #100b1f); }
+html.nx.dark-mode[data-bb-miss="2"] { --ground: color-mix(in oklab, var(--ac) 14%, #0d091a); --ink2: #b9b0d0; }
+
+html.nx .bubudle-page .main { background: none; padding: 0; color: var(--ink); min-height: calc(100dvh - var(--nx-bar-h)); }
+html.nx .bubudle-page #game-area { padding: 0; height: auto; }
+html.nx .bubudle-page #game-area > .row { margin: 0; }
+html.nx .bubudle-page .main button { font-family: inherit; }
+
+/* ---------- groups, mode and options ---------- */
+html.nx .bubudle-page .song-header { background: none !important; border: 0; box-shadow: none !important; margin: 0 auto; padding: 4px 28px 0; min-height: 0; max-width: 1160px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; position: static; }
+html.nx .bubudle-page :is(#song-controls, .song-title-row) { display: contents; }
+html.nx .bubudle-page :is(#song-title, .song-header #theme-toggle, #ui-to-new, .kofi-button-wrap) { display: none; }
+#nx-groups { grid-row: 1; display: flex; gap: 6px; flex-wrap: wrap; }
+#nx-groups button { height: 44px; min-width: 64px; padding: 5px 14px; border: 0; border-radius: 22px; background: #ffffff80; color: #24193f; font-weight: 700; display: grid; place-items: center; }
+#nx-groups img { height: 28px; max-width: 86px; object-fit: contain; opacity: .8; }
+html.dark-mode #nx-groups button { background: #ffffffc4; }
+#nx-groups button:hover, html.dark-mode #nx-groups button:hover { background: #ffffffe0; }
+html.nx #nx-groups button[aria-pressed=true] { background: #fff; box-shadow: inset 0 0 0 3px var(--ac); }
+#nx-groups button[aria-pressed=true] img { opacity: 1; }
+html.nx .bubudle-page .song-title-utils { position: static; display: contents; }
+html.nx .bubudle-page .bubudle-mode-toggle { grid-column: 2; grid-row: 1; margin: 0 110px 0 0; background: var(--panel); border: 0; border-radius: 22px; padding: 4px; gap: 0; height: 44px; }
+html.nx .bubudle-page .bubudle-mode-tab { font-size: 15px !important; font-weight: 700; opacity: 1; border-radius: 18px; padding: 0 16px !important; height: 36px; color: var(--ink); letter-spacing: 0; }
+html.nx .bubudle-page .bubudle-mode-tab.active { background: var(--ink); color: var(--ground); box-shadow: none; }
+#nx-filters { grid-column: 2; grid-row: 1; justify-self: end; height: 44px; border-radius: 22px; padding: 0 18px; border: 0; width: 100px; }
+#nx-filters[aria-expanded=true] { background: var(--panel); }
+html.nx .bubudle-page .song-header:not(.nx-open) .bubudle-difficulty-toggle { display: none !important; }
+html.nx .bubudle-page .song-header .bubudle-difficulty-toggle { grid-column: 1 / -1; justify-content: flex-start; justify-self: start; margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+html.nx .bubudle-page .bubudle-second-row { display: contents; }
+html.nx .bubudle-page .bubudle-toggle-label { font-size: 15px; font-weight: 700; opacity: 1; min-width: 76px; margin: 0; }
+html.nx .bubudle-page .song-header .bubudle-difficulty-toggle .btn { height: 36px; padding: 0 14px; border: 0; border-radius: 18px; font-size: 14px !important; font-weight: 700; background: none; color: var(--ink); opacity: 1; box-shadow: inset 0 0 0 2px var(--line); text-transform: none; line-height: 36px; }
+html.nx .bubudle-page .song-header .bubudle-difficulty-toggle .btn.active { background: var(--ink); color: var(--ground); box-shadow: none; }
+html.nx .bubudle-page .song-header .btn.excluded { text-decoration: line-through; box-shadow: inset 0 0 0 2px var(--bad); color: var(--bad); }
+html.nx .bubudle-page .bubudle-diff-help { font-size: 16px; padding: 8px 4px; }
+html.nx .bubudle-page #bubudle-subunit-filter.bubudle-subunit-row { justify-content: flex-start; gap: 6px; }
+html.nx .bubudle-page #bubudle-subunit-filter:not(:has(button)) { display: none !important; }
+
+/* ---------- the stage ---------- */
+html.nx .bubudle-page #slots-container {
+  float: none; width: 100%; max-width: 1160px; margin: 0 auto; padding: 10px 28px 28px; min-height: 0; height: auto; overflow: visible;
+  display: grid; column-gap: 14px; row-gap: 0; align-items: center;
+  grid-template-columns: minmax(280px, 400px) 78px auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "mys .    banner banner banner"
+    "mys .    verdict verdict verdict"
+    "mys .    lyric lyric lyric"
+    "mys .    jp jp jp"
+    "mys .    play seek vol"
+    "mys .    tries tries tries"
+    "mys .    slots slots slots"
+    "mys .    ctl ctl ctl"
+    "foot foot foot foot foot"
+    "opts opts opts opts opts";
+}
+html.nx .bubudle-page :is(.bubudle-lyric-card, .bubudle-card-left) { display: contents; }
+html.nx .bubudle-page :is(.bubudle-card-right, #bubudle-attempts) { display: none !important; }
+
+html.nx .bubudle-page .bubudle-daily-banner { grid-area: banner; display: flex; flex-wrap: wrap; align-items: center; margin: 0 0 14px; max-width: none; padding: 0; border: 0; background: none; font-size: 15px; text-align: left; font-weight: 500; }
+html.nx .bubudle-page .bubudle-daily-sep { display: none; }
+html.nx .bubudle-page .bubudle-daily-label { font-weight: 700; margin-right: 12px; }
+html.nx .bubudle-page .bubudle-daily-archive { margin-right: 12px; gap: 2px; }
+html.nx .bubudle-page .bubudle-daily-date { min-width: 4.5em; text-align: center; padding: 0 8px; white-space: nowrap; }
+/* Drawn rather than typed: the ‹ › characters sit below the middle of their line. */
+html.nx .bubudle-page .bubudle-daily-step { width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: var(--panel); color: var(--ink); font-size: 0; position: relative; flex: none; }
+html.nx .bubudle-page .bubudle-daily-step::before { content: ""; position: absolute; inset: 0; margin: auto; width: 9px; height: 9px; border: solid currentColor; border-width: 2.5px 0 0 2.5px; border-radius: 1px; transform: translateX(2px) rotate(-45deg); }
+html.nx .bubudle-page #bubudle-daily-next::before { transform: translateX(-2px) rotate(135deg); }
+html.nx .bubudle-page .bubudle-daily-stats-btn { margin-left: 12px; border: 0; background: none; color: inherit; font-weight: 700; font-size: 15px; padding: 4px 0; text-decoration: underline; text-underline-offset: 3px; opacity: 1; }
+
+html.nx .bubudle-page #nx-verdict { grid-area: verdict; font-family: var(--disp); font-weight: 400; font-size: clamp(26px, 3.2vw, 42px); line-height: 1.12; margin: 0 0 8px; text-wrap: balance; }
+html.nx .bubudle-page #nx-verdict.long { font-size: clamp(20px, 2vw, 26px); }
+html.nx .bubudle-page .bubudle-lyric-text { grid-area: lyric; font-family: var(--disp); font-style: normal; font-size: clamp(22px, 2.5vw, 34px); line-height: 1.2; text-align: left; text-wrap: balance; }
+html.nx .bubudle-page #nx-verdict:not([hidden]) ~ .bubudle-lyric-card .bubudle-lyric-text,
+html.nx .bubudle-page #slots-container:has(#nx-verdict:not([hidden])) .bubudle-lyric-text { font-family: var(--nx-body); font-weight: 700; font-size: 19px; }
+html.nx .bubudle-page .bubudle-lyric-jp { grid-area: jp; text-align: left; font-size: 18px; margin: 4px 0 0; opacity: 1; color: var(--ink2); }
+html.nx .bubudle-lyric-card { --kara-lit: var(--ac); }
+html.nx.dark-mode .bubudle-lyric-card { --kara-lit: color-mix(in oklab, var(--ti) 80%, var(--ac)); }
+/* How hard the line is only matters while filtering, so it sits with the options. */
+html.nx .bubudle-page .bubudle-diff-badges { grid-area: banner; justify-self: start; margin: 0 0 12px; gap: 14px; }
+html.nx .bubudle-page .bubudle-diff { background: none; color: var(--ink2); text-transform: none; letter-spacing: 0; font-size: 14px; padding: 0; }
+html.nx .bubudle-page #slots-container:has(#bubudle-daily-banner:not([style*="none"])) .bubudle-diff-badges { display: none; }
+
+/* clip player */
+html.nx .bubudle-page .bubudle-play-btn { grid-area: play; width: 64px; height: 64px; margin: 16px 0; padding: 0; border: 0; border-radius: 50%; background: var(--ac); color: #fff; display: grid; place-items: center; transition: transform .15s var(--ease); }
+html.nx .bubudle-page .bubudle-play-btn:active { transform: scale(.94); }
+html.nx .bubudle-play-btn > .glyphicon { display: none; }
+.nx-play-icon svg { width: 28px; height: 28px; display: block; fill: none; stroke: none; }
+.is-playing .nx-play-icon { visibility: hidden; }
+html.nx .kara-bars i { width: 4px; height: 24px; }
+html.nx .bubudle-page .bubudle-playback { grid-area: seek; margin: 0; gap: 12px; min-width: 0; }
+html.nx .bubudle-page .bubudle-seek-wrap { flex: 1; width: auto; height: 54px; overflow: visible; border-radius: 6px; }
+html.nx .bubudle-page .bubudle-seek-wrap:focus-within:has(:focus-visible) { outline: 3px solid var(--ac); outline-offset: 2px; }
+html.nx .bubudle-page .bubudle-seek-wrap input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; }
+/* The sung part of the clip, under the bars. */
+html.nx .bubudle-page .bubudle-lyric-marker { height: 100%; background: var(--panel); opacity: .75; border-radius: 6px; z-index: 0; }
+.nx-eq { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.nx-eq > div { position: absolute; inset: 5px 0; display: flex; align-items: center; gap: 3px; }
+.nx-eq i { flex: 1; min-width: 0; border-radius: 2px; background: var(--ac); opacity: .3; }
+html.nx.dark-mode .nx-eq i { background: color-mix(in oklab, var(--ti) 70%, var(--ac)); }
+.nx-eq .lit { clip-path: inset(0 calc(100% - var(--sp, 0) * 100%) 0 0); }
+.nx-eq .lit i { opacity: 1; }
+#slots-container:has(.bubudle-play-btn.is-playing) .nx-eq i { animation: nx-eq .5s ease-in-out infinite alternate; }
+@keyframes nx-eq { from { transform: scaleY(.55); } }
+html.nx .bubudle-page .bubudle-time { font-size: 15px; font-variant-numeric: tabular-nums; opacity: 1; min-width: 2.2em; }
+html.nx .bubudle-page .bubudle-volume { grid-area: vol; margin: 0; opacity: 1; }
+html.nx .bubudle-page .bubudle-volume input { width: 84px; accent-color: var(--ac); }
+
+/* try slots */
+#nx-tries { grid-area: tries; display: flex; gap: 8px; margin: 0 0 14px; }
+#nx-tries .try { flex: 1; min-width: 0; height: 52px; border-radius: 10px; box-shadow: inset 0 0 0 2px var(--line); display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 6px; }
+#nx-tries .next { box-shadow: inset 0 0 0 3px var(--ac); }
+#nx-tries .used { background: color-mix(in oklab, var(--panel) 70%, transparent); box-shadow: none; }
+html.dark-mode #nx-tries .used { background: color-mix(in oklab, var(--ink) 14%, transparent); }
+.nx-fc { width: 36px; height: 36px; border-radius: 50%; background: #fff; border: 3px solid var(--mc); flex: none; position: relative; display: inline-grid; place-items: center; color: #24193f; font-weight: 700; line-height: 1; }
+.nx-fc img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; display: block; }
+/* Shape and colour both say it: tick, wavy "in this song, not this line", cross. */
+#nx-tries .nx-fc::after { position: absolute; right: -9px; bottom: -6px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; color: #fff; }
+#nx-tries .hit::after { content: "✓"; background: #137a4b; }
+#nx-tries .near::after { content: "~"; background: #8a5a00; border-radius: 6px; font-size: 16px; }
+#nx-tries .miss::after { content: "✕"; background: #b3213f; border-radius: 4px; }
+#nx-tries .miss img { filter: grayscale(1); }
+#nx-tries .many { gap: 0; }
+#nx-tries .many .nx-fc { width: 26px; height: 26px; border-width: 2px; margin-left: -9px; font-size: 11px; }
+#nx-tries .many .nx-fc:first-child { margin-left: 0; }
+#nx-tries .many .nx-fc::after { width: 12px; height: 12px; font-size: 8px; right: -1px; bottom: -4px; }
+
+/* ---------- member tiles ---------- */
+html.nx .bubudle-page #slots { grid-area: slots; min-width: 0; width: 100%; max-width: none; margin: 0; padding: 0; background: none !important; box-shadow: none !important; }
+html.nx .bubudle-page #slots .slot { margin: 0; padding: 0; background: none !important; border: 0; box-shadow: none !important; }
+html.nx .bubudle-page .slot .slot-body { padding: 0; background: none; box-shadow: none; }
+html.nx .bubudle-page .slot .slot-body > .row:not(.bubudle-mobile-shortcuts) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; max-width: none; }
+html.nx .bubudle-page .slot-body > .row::before, html.nx .bubudle-page .slot-body > .row::after { content: none; }
+html.nx .bubudle-page .slot-body .row > .btn-group-vertical { width: auto; float: none; margin: 0; padding: 0; left: auto; right: auto; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+html.nx .bubudle-page .slot-body .row > .hidden-xs { display: none !important; }
+html.nx .bubudle-page .slot-body .btn { float: none; width: 100%; margin: 0 !important; border: 0; text-shadow: none; white-space: nowrap; font-weight: 700; color: var(--ink); background: var(--panel); border-radius: 26px !important; opacity: 1; transition: transform .12s var(--ease), background-color .15s, opacity .25s; }
+html.nx .bubudle-page .slot-body .btn.bf-tile { height: 52px; min-height: 0; gap: 10px; padding: 0 12px 0 7px; font-size: 16px; }
+html.nx .bubudle-page .bf-face { width: 38px; height: 38px; }
+html.nx .bubudle-page .bf-text { text-align: left; }
+html.nx .bubudle-page .bf-nick { font-size: 12.5px; line-height: 1.3; font-weight: 500; opacity: .75; }
+html.nx .bubudle-page .bubudle-mobile-shortcut-group .bf-nick { display: none; }
+html.nx .bubudle-page .bf-name { font-weight: 700; white-space: nowrap; }
+html.nx .bubudle-page .slot-body .btn:hover { background: var(--panel2); }
+html.nx .bubudle-page .slot-body .btn:active { transform: scale(.95); }
+html.nx .bubudle-page .slot-body .btn.active,
+html.nx .bubudle-page .slot-body .btn.active:is(:hover, :focus) { background: color-mix(in oklab, var(--member-accent-border, var(--ac)) 38%, var(--panel)); box-shadow: inset 0 0 0 3px var(--member-accent-border, var(--ac)); color: var(--ink); transform: none; }
+html.nx .bubudle-page .slot-body .btn.disabled { opacity: .3; filter: grayscale(1); cursor: default; }
+
+/* Subunits, years and guests: one row of chips at every width. */
+html.nx .bubudle-page .bubudle-mobile-shortcuts { display: flex !important; flex-wrap: wrap; gap: 6px; margin: 10px 0 0 !important; max-width: none !important; }
+html.nx .bubudle-page .bubudle-mobile-shortcut-group { display: flex; flex-wrap: wrap; gap: inherit; width: 100%; padding: 0; float: none; }
+html.nx .bubudle-page .bubudle-mobile-shortcut-group .btn.bf-tile { flex: 1 1 0; justify-content: center; width: auto; height: 44px; padding: 0 8px 0 5px !important; gap: 6px; flex-direction: row; border-radius: 22px !important; font-size: 14px; background: none; box-shadow: inset 0 0 0 2px var(--line); }
+html.nx .bubudle-page .bubudle-mobile-shortcut-group .btn.bf-shortcut.active { background: var(--ink) !important; color: var(--ground) !important; box-shadow: none; }
+html.nx .bubudle-page .bubudle-mobile-shortcut-group .bf-face { width: 28px; height: 28px; border-width: 2px; }
+html.nx .bubudle-page .bf-mini { width: 24px; height: 24px; border-width: 2px; margin-left: -9px; }
+html.nx .bubudle-page .bf-stack { padding-left: 9px; }
+
+/* Groups without face tiles (K-pop): plain names. */
+html.nx .bubudle-page .slot-body .row:has(> .slot-members) { display: block !important; }
+html.nx .bubudle-page :is(.slot-members, .slot-subunits) { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; float: none; padding: 0; width: auto; }
+html.nx .bubudle-page .slot-subunits { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+html.nx .bubudle-page .slot-members .btn { height: 46px; padding: 0 12px; font-size: 16px; overflow: hidden; text-overflow: ellipsis; }
+html.nx .bubudle-page .slot-subunits .btn { width: auto; height: 38px; padding: 0 14px; border-radius: 19px !important; font-size: 14px; background: none; box-shadow: inset 0 0 0 2px var(--line); }
+html.nx .bubudle-page .slot-body .btn.revealed { box-shadow: inset 0 0 0 3px var(--good); color: var(--ink); background: var(--panel); }
+
+/* the answered board: the rest steps back, the answer keeps its member-colour card */
+html.nx .bubudle-page .slot.bf-revealed .slot-body .btn:not(.bf-answer):not(.bf-answer-group) { opacity: .42; }
+html.nx .bubudle-page .slot.bf-revealed .slot-body .btn.bf-miss:not(.bf-answer) { opacity: .75; background: var(--panel); color: var(--ink); box-shadow: inset 0 0 0 2px var(--bad); }
+html.nx .bubudle-page .slot .slot-body .btn.bf-answer { background: linear-gradient(150deg, var(--br-hi), var(--br-c) 45%, var(--br-lo)); box-shadow: inset 0 0 0 2px #ffffffeb, 0 6px 16px -4px #24193f66; transform: none; opacity: 1; }
+html.nx .bubudle-page .slot .slot-body .btn.bf-answer-group { box-shadow: inset 0 0 0 3px var(--good); background: var(--panel) !important; color: var(--ink) !important; opacity: 1; }
+
+/* ---------- controls ---------- */
+html.nx .bubudle-page .bubudle-controls { grid-area: ctl; justify-self: start; margin: 16px 0 0; text-align: left; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+html.nx .bubudle-page .bubudle-skip-row { justify-self: end; }
+html.nx .bubudle-page .bubudle-controls .btn { height: 52px; padding: 0 30px; margin: 0; border: 0; border-radius: 26px; font-size: 18px; font-family: var(--disp); font-weight: 400; background: var(--ac); color: #fff; text-shadow: none; opacity: 1; }
+html.nx .bubudle-page .bubudle-skip-row .btn { font-family: var(--nx-body); font-weight: 700; font-size: 16px; padding: 0 22px; background: none; color: var(--ink); box-shadow: inset 0 0 0 2px var(--line); }
+html.nx .bubudle-page #nx-whole { height: 52px; border-radius: 26px; }
+html.nx .bubudle-page #nx-whole[hidden] { display: none; }
+html.nx .bubudle-page .bubudle-flags { grid-area: foot; justify-content: flex-end; flex-wrap: wrap; margin: 26px 0 0; }
+html.nx .bubudle-page .bubudle-streak { grid-area: foot; justify-self: start; margin: 26px 0 0; color: var(--ink); font-size: 16px; }
+html.nx .bubudle-page .bubudle-flag-btn { border: 0; background: none; color: var(--ink2); font-size: 14px; opacity: 1; text-decoration: underline; text-underline-offset: 3px; padding: 8px 6px; }
+html.nx .bubudle-page .bubudle-flag-options { grid-area: opts; text-align: right; }
+html.nx .bubudle-page .bubudle-flag-options .btn { border: 0; border-radius: 18px; height: 36px; padding: 0 14px; font-size: 14px; font-weight: 700; background: var(--panel); color: var(--ink); opacity: 1; }
+html.nx .bubudle-page .bubudle-singer-pick.active { background: var(--ink); color: var(--ground); box-shadow: none; }
+
+/* ---------- the mystery case ---------- */
+#nx-mys { --h: 380px; grid-area: mys; align-self: start; margin-top: 8px; position: sticky; top: calc(var(--nx-bar-h) + 16px); height: var(--h); color: #24193f; }
+#nx-mys .box { position: absolute; inset: 0; display: flex; background: #fff; border-radius: 4px; box-shadow: 0 22px 50px -22px #24193f99; }
+#nx-mys .obi { width: 118px; flex: none; display: flex; flex-direction: column; gap: 10px; padding: 14px 12px; border-right: 5px solid var(--ac); overflow: hidden; transition: border-color .45s; }
+#nx-mys .hint { min-height: 58px; border-radius: 3px; background: #24193f0d; font-size: 14px; line-height: 1.25; padding: 6px 7px; }
+#nx-mys .hint small { display: block; font-size: 13px; color: #665c80; }
+#nx-mys .hint b { font-weight: 700; display: block; overflow-wrap: anywhere; }
+#nx-mys .hint.on { background: none; padding: 6px 0; }
+#nx-mys .hint.on b { animation: nx-print .6s .15s both; }
+@keyframes nx-print { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+#nx-mys .front { flex: 1; min-width: 0; position: relative; overflow: hidden; display: grid; place-items: center; border-radius: 0 4px 4px 0; background: color-mix(in oklab, var(--ac) 62%, var(--ti)); transition: background-color .45s; }
+#nx-mys .front::before { content: ""; position: absolute; inset: -40%; background: repeating-conic-gradient(#ffffff1c 0 12deg, #0000 0 24deg); }
+#nx-mys .qm { font-family: var(--disp); font-size: 170px; line-height: 1; color: #fff; position: relative; }
+#nx-mys .jk { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: var(--ti); }
+#nx-mys .jk.flip { animation: nx-flip .6s var(--ease); }
+@keyframes nx-flip { from { transform: perspective(900px) rotateY(88deg); } }
+
+/* The disc rests half an inch out of the case and slides out to play. */
+#nx-mys .disc { position: absolute; top: 5%; right: 0; height: 90%; aspect-ratio: 1; border-radius: 50%; transform: translateX(8%); transition: transform .5s var(--ease); }
+#nx-mys .disc i { position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 10px 26px -10px #24193f99;
+  background: radial-gradient(circle, #0000 0 7%, #ffffffb0 7% 8%, #d9d5e4 8% 15%, #0000 15%), radial-gradient(circle, var(--ac) 0 36%, #0000 36.5%),
+    conic-gradient(#f3f1f8, #c9c3da 8%, #fdeef6 14%, #cfe9f5 22%, #f3f1f8 30%, #c4bdd6 45%, #f7f4d8 58%, #d5f0e3 66%, #f3f1f8 78%, #c9c3da 90%, #f3f1f8); }
+#slots-container:has(.bubudle-play-btn.is-playing) #nx-mys .disc { transform: translateX(21%); }
+#slots-container:has(.bubudle-play-btn.is-playing) #nx-mys .disc i { animation: nx-spin 2.2s linear infinite; }
+#slots-container:has(.bubudle-play-btn.is-playing) #nx-mys .qm { animation: nx-nod .48s ease-in-out infinite alternate; }
+@keyframes nx-spin { to { transform: rotate(1turn); } }
+@keyframes nx-nod { from { transform: translateY(3px) rotate(-3deg); } to { transform: translateY(-5px) rotate(3deg); } }
+
+/* The answer walks on: a photo card that came in the case, kept clear of the
+   jacket, with member-coloured lights behind. */
+#nx-mys .cuts { --card: 220px; position: absolute; left: 0; right: 0; top: calc(100% + 16px); height: var(--card); display: flex; justify-content: center; align-items: flex-end; overflow: hidden; pointer-events: none;
+  border-radius: 4px; background: var(--wash); box-shadow: inset 0 0 0 6px #fff, 0 18px 40px -22px #24193f99; padding: 14px 6px 6px; }
+#nx-mys .cuts:not(:has(img)) { display: none; }
+#nx-mys .cuts img { height: 100%; width: auto; min-width: 0; margin: 0 -2%; object-fit: contain; object-position: 50% 100%; filter: drop-shadow(0 0 4px #fff); }
+#nx-mys .cuts:is([data-n="4"], [data-n="5"]) img { margin: 0 -7%; }
+/* Hints nobody needed are only empty boxes once the answer is out. */
+#nx-mys:is([data-end=win], [data-end=loss], [data-end=skip]) .hint:not(.on) { display: none; }
+#nx-mys.live .cuts img { animation: nx-rise .6s calc(.35s + var(--i) * .09s) var(--ease) both; }
+@keyframes nx-rise { from { transform: translateY(105%); } }
+#nx-mys .beams { position: absolute; left: 50%; bottom: 0; width: 0; height: 0; pointer-events: none; }
+#nx-mys .beams i { --a: calc((var(--i) - 2) * 17deg); position: absolute; bottom: 0; left: -70px; width: 140px; height: calc(var(--h) * 1.5); transform-origin: 50% 100%; transform: rotate(var(--a)); clip-path: polygon(46% 100%, 54% 100%, 100% 0, 0 0);
+  background: linear-gradient(to top, color-mix(in oklab, var(--mc) 75%, #fff), #0000 92%); opacity: .55; }
+#nx-mys.live .beams i { animation: nx-light .5s calc(.1s + var(--i) * .08s) var(--ease) both, nx-sway 2.6s calc(.6s + var(--i) * -.3s) ease-in-out 3 alternate; }
+@keyframes nx-light { from { opacity: 0; } }
+@keyframes nx-sway { 50% { transform: rotate(calc(var(--a) + 7deg)); } }
+
+@media (max-width: 900px) and (min-height: 501px), (max-width: 600px) {
+  html.nx .bubudle-page .song-header { padding: 0 12px; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  #nx-groups { grid-row: auto; flex-wrap: nowrap; gap: 5px; }
+  #nx-groups button { flex: 1; min-width: 0; padding: 4px 6px; }
+  #nx-groups img { height: 24px; max-width: 100%; }
+  html.nx .bubudle-page .bubudle-mode-toggle { grid-column: 1; grid-row: 2; justify-self: start; margin: 0; }
+  #nx-filters { grid-column: 1; grid-row: 2; }
+  html.nx .bubudle-page #slots-container {
+    padding: 8px 12px 0; column-gap: 10px; grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: "banner banner banner" "mys mys mys" "verdict verdict verdict" "lyric lyric lyric" "jp jp jp" "play seek vol" "tries tries tries" "slots slots slots" "ctl ctl ctl" "streak streak streak" "foot foot foot" "opts opts opts";
+  }
+  html.nx .bubudle-page .bubudle-daily-banner { margin-bottom: 8px; font-size: 14px; }
+  /* The group buttons just above already say which daily this is. */
+  html.nx .bubudle-page .bubudle-daily-label { display: none; }
+  html.nx .bubudle-page .bubudle-daily-archive { margin-right: 6px; }
+  html.nx .bubudle-page .bubudle-daily-stats-btn { margin-left: auto; font-size: 14px; }
+  #nx-mys { --h: 176px; position: relative; top: auto; margin: 0 52px 10px 0; width: auto; max-width: 340px; }
+  #nx-mys .obi { width: 124px; padding: 8px; gap: 6px; }
+  #nx-mys .hint { min-height: 48px; font-size: 12.5px; padding: 4px 6px; }
+  #nx-mys .hint small { font-size: 12px; }
+  #nx-mys .hint.on { padding: 2px 0; }
+  #nx-mys .hint b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  #nx-mys .qm { font-size: 96px; }
+  #nx-mys:has(.cuts img) { margin-bottom: 146px; }
+  #nx-mys .cuts { --card: 124px; top: calc(100% + 10px); right: -52px; padding-top: 8px; }
+  #nx-mys .beams i { left: -46px; width: 92px; }
+  html.nx .bubudle-page .bubudle-lyric-text { font-size: 21px; }
+  html.nx .bubudle-page .bubudle-lyric-jp { font-size: 15px; margin-top: 2px; }
+  html.nx .bubudle-page .bubudle-play-btn { width: 50px; height: 50px; margin: 8px 0; }
+  html.nx .bubudle-page .bubudle-seek-wrap { height: 40px; }
+  /* Phones have volume keys, and iOS ignores the slider. */
+  html.nx .bubudle-page .bubudle-volume { display: none; }
+  #nx-tries { margin-bottom: 8px; gap: 6px; }
+  #nx-tries .try { height: 42px; padding: 0 4px; }
+  .nx-fc { width: 30px; height: 30px; border-width: 2px; }
+  #nx-tries .used:has(.nx-fc:nth-child(3)):not(.many) { gap: 3px; }
+  #nx-tries .used:has(.nx-fc:nth-child(3)):not(.many) .nx-fc { width: 24px; height: 24px; }
+  #nx-tries .used:has(.nx-fc:nth-child(3)):not(.many) .nx-fc::after { width: 14px; height: 14px; font-size: 9px; right: -3px; }
+  #nx-tries .nx-fc::after { width: 17px; height: 17px; font-size: 10px; }
+  #nx-tries .many .nx-fc { width: 20px; height: 20px; margin-left: -11px; }
+  #nx-tries .many .nx-fc::after { display: none; }
+  html.nx .bubudle-page .slot .slot-body > .row:not(.bubudle-mobile-shortcuts), html.nx .bubudle-page .slot-body .row > .btn-group-vertical { gap: 6px; }
+  html.nx .bubudle-page .slot-body .btn.bf-tile { height: 44px; font-size: 14px; padding: 0 8px 0 5px; gap: 6px; }
+  html.nx .bubudle-page .bf-nick { font-size: 11px; }
+  html.nx .bubudle-page .bf-face { width: 32px; height: 32px; }
+  html.nx .bubudle-page .bubudle-mobile-shortcuts { gap: 5px; margin-top: 8px !important; }
+  html.nx .bubudle-page .bubudle-mobile-shortcut-group .btn.bf-tile { height: 40px; padding: 0 4px !important; font-size: 13px; min-height: 0; }
+  html.nx .bubudle-page .bf-shortcut .bf-stack { display: none; }
+  /* Check stays in reach while the tiles scroll. */
+  html.nx .bubudle-page .bubudle-controls { position: sticky; bottom: 0; z-index: 20; margin: 0; padding: 10px 0; justify-self: stretch; background: var(--ground); transition: background-color .45s; }
+  html.nx .bubudle-page .bubudle-skip-row { justify-self: end; background: none; }
+  html.nx .bubudle-page .bubudle-controls .btn { height: 48px; padding: 0 24px; font-size: 17px; }
+  html.nx .bubudle-page #nx-whole { height: 48px; padding: 0 16px; }
+  html.nx .bubudle-page :is(.bubudle-flags, .bubudle-streak) { margin-top: 12px; }
+  html.nx .bubudle-page .bubudle-flags { justify-content: flex-start; gap: 2px; padding-bottom: 12px; }
+  html.nx .bubudle-page .bubudle-streak { grid-area: streak; }
+}
+/* A phone on its side: the two columns stay, around a smaller case. */
+@media (min-width: 601px) and (max-height: 500px) {
+  html.nx .bubudle-page #slots-container { grid-template-columns: minmax(220px, 250px) 52px auto minmax(0, 1fr) auto; column-gap: 10px; padding: 6px 20px 0; }
+  html.nx .bubudle-page .song-header { padding: 0 20px; }
+  #nx-groups { flex-wrap: nowrap; }
+  #nx-groups button { min-width: 0; padding: 4px 9px; }
+  #nx-groups img { height: 22px; max-width: 100%; }
+  #nx-mys { --h: 190px; margin-top: 0; }
+  #nx-mys .obi { width: 84px; padding: 8px 6px; gap: 6px; }
+  #nx-mys .hint { min-height: 44px; font-size: 12px; padding: 4px 5px; }
+  #nx-mys .hint small { font-size: 12px; }
+  #nx-mys .qm { font-size: 96px; }
+  #nx-mys .cuts { --card: 110px; top: calc(100% + 8px); }
+  html.nx .bubudle-page .bubudle-volume { display: none; }
+  html.nx .bubudle-page .bubudle-play-btn { width: 46px; height: 46px; margin: 6px 0; }
+  html.nx .bubudle-page .bubudle-seek-wrap { height: 36px; }
+  html.nx .bubudle-page .bubudle-daily-banner { margin-bottom: 6px; }
+  #nx-tries { margin-bottom: 8px; }
+  #nx-tries .try { height: 40px; }
+  .nx-fc { width: 30px; height: 30px; }
+  html.nx .bubudle-page .slot-body .btn.bf-tile { height: 40px; font-size: 14px; }
+  html.nx .bubudle-page .bf-face { width: 30px; height: 30px; }
+  html.nx .bubudle-page .bubudle-controls { position: sticky; bottom: 0; z-index: 20; margin: 0; padding: 6px 0; justify-self: stretch; background: var(--ground); }
+  html.nx .bubudle-page .bubudle-skip-row { justify-self: end; background: none; }
+  html.nx .bubudle-page .bubudle-controls .btn { height: 44px; padding: 0 22px; font-size: 16px; }
+}
+@media (max-width: 480px) {
+  /* Label, four choices and the help mark on one line each. */
+  html.nx .bubudle-page .bubudle-toggle-label { min-width: 62px; font-size: 14px; }
+  html.nx .bubudle-page .song-header .bubudle-difficulty-toggle { gap: 4px; }
+  html.nx .bubudle-page .song-header .bubudle-difficulty-toggle .btn { padding: 0 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #slots-container:has(.bubudle-play-btn.is-playing) #nx-mys .disc { transition: none; }
+}
+
+/* the stats sheet that opens when a daily ends */
+html.nx .bbs-backdrop .btn { display: inline-flex; align-items: center; justify-content: center; height: 44px; padding: 0 18px; border: 0; border-radius: 22px; font-size: 15px; font-weight: 700; text-shadow: none; background: var(--panel2); color: var(--ink); }
+html.nx .bbs-backdrop .bbs-song a { color: inherit; text-decoration: underline; text-decoration-color: var(--ac); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+html.nx .bbs-backdrop .bbs-share { background: var(--ac); color: #fff; }
+html.nx .bbs-backdrop .btn:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }

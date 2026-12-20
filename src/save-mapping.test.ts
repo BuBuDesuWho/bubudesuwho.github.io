@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'fs';
 import {
-  applyEditedConfig, countEntries, isSafeSongFile, resolveSongFile, SaveMappingRequest, SongIndexEntry,
+  applyEditedConfig, countEntries, isSafeSongFile, resolveSongFile, SaveMappingRequest, serializeSongConfig, SongIndexEntry,
 } from './save-mapping';
 
 const INDEX: SongIndexEntry[] = [
@@ -100,5 +100,41 @@ describe('countEntries', () => {
       lines: ['', { lyric: 'a', range: [0, 1] }, { parts: [{ lyric: 'b', range: [1, 2] }, { lyric: 'c', range: [2, 3] }] }],
     })).toBe(3);
     expect(countEntries({ format: 'mapping', mapping: [{ range: [0, 1] }, { range: [1, 2] }] })).toBe(2);
+  });
+});
+
+describe('serializeSongConfig', () => {
+  const lines = [
+    { lyric: 'a $& b', lyric_jp: 'あ', range: [0, 1], ans: [1, 2], diff: 2 },
+    '',
+    { lyric: 'plain', range: [1, 2] },
+    { lyric: 'k', lyric_hangul: '가', lyric_translation: 't', range: [2, 3], ans: [] },
+    { lyric_jp: 'い', parts: [{ lyric: 'p', range: [3, 4], ans: [3] }] },
+  ];
+
+  it('loses nothing, whatever kind of line', () => {
+    const cfg = { id: 'x', name: 'X', slots: [], lines };
+    expect(JSON.parse(serializeSongConfig(cfg))).toEqual(cfg);
+  });
+
+  it('writes each kind of line in the layout the song files use', () => {
+    expect(serializeSongConfig({ id: 'x', lines })).toBe(`{
+  "id": "x",
+  "lines": [
+    {"lyric": "a $& b",
+      "lyric_jp": "あ",
+      "range": [0, 1], "ans": [1, 2], "diff": 2},
+    "",
+    {"lyric": "plain",
+      "range": [1, 2]},
+    {"lyric": "k", "lyric_hangul": "가", "lyric_translation": "t", "range": [2, 3], "ans": []},
+    {
+      "lyric_jp": "い",
+      "parts": [
+        {"lyric": "p", "range": [3, 4], "ans": [3]}
+      ]
+    }
+  ]
+}`);
   });
 });

@@ -3,6 +3,8 @@ import { injectSpeedInsights } from '@vercel/speed-insights';
 import { initAboutPage, initChangelogPage } from './ui-about';
 import { initBuddy } from './buddy';
 import { showLoadError } from './notice';
+import { initUiMode } from './ui-mode';
+import './nx/pages.css';
 import './sw-register';
 
 // Vercel Analytics + Speed Insights — only on the Vercel production host.
@@ -28,6 +30,9 @@ if (cfToken) {
   s.setAttribute('data-cf-beacon', JSON.stringify({ token: cfToken }));
   document.head.appendChild(s);
 }
+
+// New look / classic switch, on every page.
+initUiMode();
 
 // Favorite-member buddy portrait (every page, no-op when no favorite set).
 initBuddy();

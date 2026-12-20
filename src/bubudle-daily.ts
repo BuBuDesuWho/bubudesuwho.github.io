@@ -203,3 +203,33 @@ export function resultFitsLine(result: DailyResult, songId: string, archive: boo
 export function saveDailyResult(scope: DailyScope, date: string, result: DailyResult): boolean {
   return setStorage(dailyStorageKey(scope, date), JSON.stringify(result));
 }
+
+/** Guesses on dailies not finished yet, so a reload can't hand them back. Kept
+ *  apart from the results, which stats, streaks and the stats dialog count. */
+const OPEN_KEY = 'bubudle-open';
+const OPEN_MAX = 30;
+type OpenDailies = Record<string, { songId: string; guesses: string[] }>;
+
+function loadOpen(): OpenDailies {
+  try {
+    const parsed: unknown = JSON.parse(getStorage(OPEN_KEY) ?? '{}');
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed as OpenDailies : {};
+  } catch { return {}; }
+}
+
+const openKey = (scope: DailyScope, date: string) => `${scopeKey(scope)}|${date}`;
+
+/** Wrong guesses made so far on this daily, if it's still the same song. */
+export function loadOpenGuesses(scope: DailyScope, date: string, songId: string): string[] {
+  const saved = loadOpen()[openKey(scope, date)];
+  if (saved?.songId !== songId || !Array.isArray(saved.guesses)) return [];
+  return saved.guesses.filter((g) => typeof g === 'string' && /^\d+(,\d+)*$/.test(g));
+}
+
+/** Remember the guesses so far; none forgets the daily. Oldest drop off first. */
+export function saveOpenGuesses(scope: DailyScope, date: string, songId: string, guesses: string[]): void {
+  const { [openKey(scope, date)]: _, ...rest } = loadOpen();
+  const entries = Object.entries(rest);
+  if (guesses.length) entries.push([openKey(scope, date), { songId, guesses }]);
+  setStorage(OPEN_KEY, JSON.stringify(Object.fromEntries(entries.slice(-OPEN_MAX))));
+}

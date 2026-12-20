@@ -27,7 +27,7 @@
 <link rel="preconnect" href="https://release-assets.githubusercontent.com">
 
 </head>
-<body>
+<body class="home-page">
 
 <div id="sidebar" class="sidebar-collapsed">
   <!-- @include partials/sidebar-nav.html -->
@@ -45,7 +45,7 @@
   </div>
   </nav>
 
-  <div class="container"><div class="row"><div class="col-xs-12 col-md-10 info-content">
+  <div class="container"><div class="row"><div class="col-xs-12 col-md-10 info-content" id="about">
 
       <p><strong>BubuDesuWho</strong> is a rebuild of
       <a href="https://nanodesu.moe/ganbawhoby/">the original GanbaWhoby</a> by gacha4life — a game I
@@ -71,7 +71,17 @@
 
       <hr>
       <h2>How to play</h2>
-      <ol>
+      <ol class="nx-only">
+        <li>Open <a href="play.html">Songs</a> and spin to one you like. Pick a
+        group, search by title, or filter to songs you haven't played. The
+        buttons beside the filters change the layout</li>
+        <li>Press play. Each lyric lights up as it's sung</li>
+        <li>Tap who you think is singing that line, or a whole subunit or year group</li>
+        <li>Press <code>Check</code> to see if you're right. Try as many times
+        as you like until you get them all</li>
+      </ol>
+
+      <ol class="classic-only">
         <li>Pick a song from the menu on the left — sort by date or A–Z, filter
         by group, or search by title</li>
         <li>As the song plays, the time slots at the bottom highlight one at a
@@ -85,6 +95,11 @@
 
       <hr>
       <h2>Controls</h2>
+      <p class="nx-only">The whole site also comes in its classic view. Press
+      <code>Classic</code> at the top of any page, at any point in a song, and
+      everything you've picked comes with you. <code>New look</code> brings you
+      back.</p>
+      <div class="classic-only">
       <p><code>Autoscroll</code> follows the active slot as the song plays.</p>
       <p><code>Themed</code> toggles special per-song color themes.</p>
       <p>The 🎨 palette button in the top-right swaps between the site's
@@ -94,6 +109,7 @@
       Both modes are theme-aware across slots and lyrics.</p>
       <p><code>Reveal</code> shows every answer — handy as a singer reference
       or when you just want to listen.</p>
+      </div>
       <p>You can also pick a difficulty per song. Higher difficulties add slots
       that are <strong class='text-danger'>not</strong> guaranteed to be a
       solo, subunit, or year group (any combination is fair game), though
@@ -104,7 +120,17 @@
       <p>Songs with rough, unsynced timings show a <code>timing approx</code>
       badge in the menu so you know which mappings aren't tightly aligned.</p>
       <p>Keyboard shortcuts:</p>
-      <ul>
+      <ul class="nx-only">
+        <li><code>Space</code>: play or pause</li>
+        <li><code>←</code> <code>→</code>: back or forward 2 seconds</li>
+        <li><code>↑</code> <code>↓</code>: previous or next line</li>
+        <li><code>1</code> to <code>9</code>: pick a singer</li>
+        <li><code>C</code> or <code>Enter</code>: check the line</li>
+        <li><code>V</code>: show who sings it</li>
+        <li><code>L</code>: loop the line, <code>S</code>: change the speed</li>
+        <li><code>R</code>: results, <code>?</code>: this list while you play</li>
+      </ul>
+      <ul class="classic-only">
         <li><code>space</code>: toggle play/pause</li>
         <li><code>left</code>: move backwards 2 seconds</li>
         <li><code>right</code>: move forwards 2 seconds</li>
@@ -113,8 +139,8 @@
       </ul>
 
       <hr>
-      <h2>Lyrics</h2>
-      <p>Click the <code>Lyrics</code> button in the top-right to enable lyrics
+      <h2 class="classic-only">Lyrics</h2>
+      <p class="classic-only">Click the <code>Lyrics</code> button in the top-right to enable lyrics
       mode — the current line being sung appears in romaji, and for songs
       where they've been transcribed, the Japanese lyrics show alongside. When
       a solo line is answered correctly or revealed, the highlight is
@@ -144,8 +170,8 @@
       page — <code>Bad Timestamp</code>, <code>Flag Difficulty</code>, or
       <code>Flag Singer</code>. Flags save locally; hit <code>Export</code> to
       download a <code>.txt</code> summary to paste or attach to the issue.</li>
-      <li>Fix it in place — while playing, click <code>Edit</code> in the
-      top-right to adjust slot timings, difficulty, and singer assignments,
+      <li>Fix it in place — while playing, choose <code>Edit timings</code>
+      from Options (<code>Edit</code> in classic) to adjust slot timings, difficulty, and singer assignments,
       then <code>Save Mapping</code> to download the corrected config JSON.
       Attach that file to the issue.</li>
       </ul>

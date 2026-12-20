@@ -32,7 +32,8 @@ function initial(name: string): HTMLElement {
   return el;
 }
 
-function face(info: FaceInfo, cls: string): HTMLElement {
+/** A portrait in a ring of the member's colour; a coloured initial if none loads. */
+export function face(info: FaceInfo, cls: string): HTMLElement {
   const ring = document.createElement('span');
   ring.className = cls;
   if (info.color) ring.style.setProperty('--mc', info.color);

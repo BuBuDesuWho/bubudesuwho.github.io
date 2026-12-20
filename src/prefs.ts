@@ -38,6 +38,17 @@ function enumPref<A extends string, B extends string>(key: string, on: A, off: B
   };
 }
 
+/** One of a list of strings; anything else reads as the first. */
+function choicePref<T extends string>(key: string, options: readonly T[]): Pref<T> {
+  return {
+    get: () => options.find((o) => o === getStorage(key)) ?? options[0],
+    set: (v) => { setStorage(key, v); },
+  };
+}
+
+export const SELECT_LAYOUTS = ['wheel', 'carousel', 'rack', 'wall'] as const;
+export type SelectLayout = (typeof SELECT_LAYOUTS)[number];
+
 export const prefs = {
   // play.html toggles
   autoscroll: boolPref('autoscroll', true),
@@ -53,7 +64,12 @@ export const prefs = {
   volume: numPref('volume', 0.3, parseFloat),
   playbackRate: numPref('playbackRate', 1, parseFloat),
 
+  // song select (new look)
+  selectLayout: choicePref('select-layout', SELECT_LAYOUTS),
+  selectPreview: boolPref('select-preview', false),
+
   // app-wide toggles
   palette: enumPref('palette', 'official', 'default'),
   theme: enumPref('theme', 'dark', 'light'),
+  ui: enumPref('ui', 'classic', 'new'),
 };

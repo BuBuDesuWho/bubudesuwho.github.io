@@ -5,15 +5,16 @@ import { mapToLabel } from './labels';
 import {
   state, toggleChoice, toggleReveal, toggleDiff, toggleAutoscroll,
   toggleThemed, cycleLyricsMode, setLyricsMode, toggleCalls, toggleCallSFX,
-  toggleJpLyrics, hasJpLyrics, getSongTitle,
+  toggleJpLyrics, hasJpLyrics, getSongTitle, storeChoices,
   toggleGlobalReveal, toggleHints, toggleInline, checkChoices, checkSlot, resetChoices, loadSong,
   restoreChoices, getDiffLabel, getNumSlotsDiff,
-  tick, initGameState, updateMeter, refreshPaletteColors, revealLyrics,
+  changed, tick, initGameState, updateMeter, refreshPaletteColors, revealLyrics,
 } from './game';
 import {
   setEditMode, setSlotSingers, setSlotDiff, setSlotLyric,
   insertMappingAfter, deleteSlot, exportEditedConfig, makeASSObjectURL,
 } from './game-edit';
+import { songPageTitle } from './game-state';
 import { slotFor } from './slot-graph';
 import { loadIndex, loadSongById } from './config';
 import * as player from './player';
@@ -29,6 +30,7 @@ import { openWhosings } from './whosings-view';
 import * as extras from './play-extras';
 import { setCoverSrc } from './thumbs';
 import { applyThemePalette } from './song-theme';
+import { initNxPlayPage, nxKey, nxScreen, nxSongEnd, nxSongLoaded, nxTick, route as routeNx } from './nx/play-page';
 
 // Re-export so bubudle.ts / submission.ts (which already import from './ui')
 // keep working. Non-play entries should import from './ui-about' directly.
@@ -43,8 +45,12 @@ export async function initPlayPage(): Promise<void> {
       tick(currentTime, didSeek);
       updateProgressDisplay(currentTime, duration);
       extras.onTick(currentTime, didSeek);
+      nxTick(currentTime, duration);
     },
-    onEnd: () => extras.onSongEnd(),
+    onEnd() {
+      syncPlayPauseButtons();
+      if (!nxSongEnd()) extras.onSongEnd();
+    },
     onError() {
       syncPlayPauseButtons();
       showNotice(AUDIO_FAILED);
@@ -71,9 +77,18 @@ export async function initPlayPage(): Promise<void> {
 
   // load song from hash or default
   const hashParts = location.hash.slice(1).split('?');
-  const songId = hashParts[0];
-  const initial = menuSongs.find((s) => s.id === songId) ?? menuSongs[0];
-  await selectMenuSong(initial, menuSongs);
+  const byId = (id: string) => menuSongs.find((s) => s.id === id);
+  if (hashParts[0] && !byId(hashParts[0])) leaveUnknownSong(menuSongs);
+  const initial = byId(location.hash.slice(1).split('?')[0]);
+  initNxPlayPage(menuSongs, {
+    syncPlayPause: syncPlayPauseButtons,
+    setDiff,
+    setReveal,
+    togglePlay,
+    load: async (id) => { const s = byId(id); if (s) await selectMenuSong(s, menuSongs); },
+  });
+  // The new look opens on song select, so nothing is loaded until a song is picked.
+  if (nxScreen() !== 'select') await selectMenuSong(initial ?? menuSongs[0], menuSongs);
 
   // parse URL params (?t=, ?lyrics=, ?edit=)
   const queryStr = hashParts[1] || location.search.substring(1);
@@ -88,15 +103,26 @@ export async function initPlayPage(): Promise<void> {
       const seekTo = parseTimeParam(params.t);
       if (seekTo > 0) player.play(seekTo);
     }
-    if (params.edit === '1') {
+    if (params.edit === '1' && state.song) {
       activateEditMode();
     }
   }
 
   window.addEventListener('hashchange', () => {
     const id = location.hash.slice(1).split('?')[0];
-    const s = menuSongs.find((x) => x.id === id);
-    if (s) void selectMenuSong(s, menuSongs);
+    const s = byId(id);
+    if (id && !s) leaveUnknownSong(menuSongs);
+    // The editor belongs to the song it was opened on. Classic has no song
+    // select to leave for, and stays in it from one song to the next.
+    if (state.editMode && nxScreen() && s?.id !== state.song?.id) deactivateEditMode();
+    if (s && s.id !== state.song?.id) {
+      void selectMenuSong(s, menuSongs);
+    } else if (pendingSongId) {
+      // Gone back before the next song arrived, so it mustn't take over.
+      pendingSongId = null;
+      if (state.song) highlightSongInMenu(state.song.id);
+    }
+    routeNx();
   });
 
   window.addEventListener('resize', resizeGameArea);
@@ -104,6 +130,21 @@ export async function initPlayPage(): Promise<void> {
   initThemeToggle();
   initPaletteToggle();
   initKofi();
+}
+
+/** The address names a song that isn't in the catalog (an old or mistyped link).
+ *  The new look has song select to fall back to; classic always has a song. */
+function leaveUnknownSong(all: MenuSong[]): void {
+  if (nxScreen()) {
+    clearAddress();
+    showNotice("That song isn't here. Pick another one.");
+  } else {
+    history.replaceState(null, '', `#${state.song?.id ?? all[0].id}`);
+  }
+}
+
+function clearAddress(): void {
+  history.replaceState(null, '', location.pathname + location.search);
 }
 
 let pendingSongId: string | null = null;
@@ -115,6 +156,7 @@ async function selectMenuSong(menuSong: MenuSong, all: MenuSong[]): Promise<void
   const song = await loadSongById(menuSong.id);
   // Bail if the user picked a different song while this one was loading.
   if (pendingSongId !== menuSong.id) return;
+  pendingSongId = null;
   if (!song) { showSongFailed(menuSong); return; }
   selectSong(song);
 
@@ -127,6 +169,14 @@ async function selectMenuSong(menuSong: MenuSong, all: MenuSong[]): Promise<void
 }
 
 function showSongFailed(menuSong: MenuSong): void {
+  const failed = `Couldn't load ${getSongTitle(menuSong)}. Check your connection and try again.`;
+  if (nxScreen()) {
+    clearAddress();
+    if (state.song) highlightSongInMenu(state.song.id);
+    routeNx();
+    showNotice(failed);
+    return;
+  }
   if (!state.song) {
     showLoadError("Couldn't load this song. Check your connection and reload the page.");
     return;
@@ -135,7 +185,7 @@ function showSongFailed(menuSong: MenuSong): void {
   // That also lets a second click on the failed song count as a change.
   highlightSongInMenu(state.song.id);
   history.replaceState(null, '', `#${state.song.id}`);
-  showNotice(`Couldn't load ${getSongTitle(menuSong)}. Check your connection and try again.`);
+  showNotice(failed);
 }
 
 export function initPaletteToggle(): void {
@@ -161,7 +211,7 @@ function updatePaletteToggleLabel(): void {
 
 function selectSong(song: Song): void {
   loadSong(song);
-  extras.onSongSelected(song);
+  extras.onSongSelected();
 
   // reset progress bar, time display, and play/pause button for the new song
   updateProgressDisplay(0, 1);
@@ -170,8 +220,7 @@ function selectSong(song: Song): void {
   if (playBtn) playBtn.style.display = '';
   if (pauseBtn) pauseBtn.style.display = 'none';
 
-  const brand = import.meta.env.VITE_APP_MODE === 'kpop' ? 'Whoranghae' : 'BubuDesuWho';
-  document.title = `${brand} - ${getSongTitle(song)}`;
+  if (nxScreen() !== 'select') document.title = songPageTitle(song);
   const titleEl = document.getElementById('song-title');
   if (titleEl) {
     titleEl.textContent = '';
@@ -275,6 +324,7 @@ function selectSong(song: Song): void {
   applyLyricsMode(state.lyrics.length === 0 ? 0 : state.lyricsMode);
 
   resizeGameArea();
+  nxSongLoaded(song);
 }
 
 function generateSlots(slots: Slot[], group: GroupName): void {
@@ -602,6 +652,7 @@ export function createSlotElement(slot: Slot, group: GroupName): HTMLElement {
     } else if (members.length === 1) {
       btn.addEventListener('click', () => toggleChoice(btn, slot));
     } else {
+      if (present.length < members.length) btn.dataset.partial = '';
       btn.dataset.value = present.join(',');
       btn.addEventListener('click', () => toggleChoice(btn, slot));
     }
@@ -753,9 +804,7 @@ function bindPlayControls(): void {
 
       document.getElementById('reveal-yes')!.addEventListener('click', (e) => {
         pop.remove();
-        toggleGlobalReveal(true);
-        revealBtn.style.display = 'none';
-        revealOffBtn.style.display = '';
+        setReveal(true);
         if (e.detail === 0) revealOffBtn.focus();   // pressed from the keyboard
       });
       document.getElementById('reveal-no')!.addEventListener('click', () => {
@@ -764,18 +813,12 @@ function bindPlayControls(): void {
     });
 
     revealOffBtn.addEventListener('click', (e) => {
-      toggleGlobalReveal(false);
-      revealBtn.style.display = '';
-      revealOffBtn.style.display = 'none';
+      setReveal(false);
       if (e.detail === 0) revealBtn.focus();
     });
   }
 
-  document.getElementById('diff')?.addEventListener('click', () => {
-    toggleDiff();
-    updateDiffButton();
-    setStorage('diff', String(state.diff));
-  });
+  document.getElementById('diff')?.addEventListener('click', () => setDiff());
 
   document.getElementById('lyrics-button')?.addEventListener('click', () => {
     const mode = cycleLyricsMode();
@@ -901,6 +944,28 @@ function bindPlayControls(): void {
   });
 }
 
+/** Switch to a difficulty (the next one up unless given) and remember it. */
+function setDiff(diff?: number): void {
+  toggleDiff(diff);
+  updateDiffButton();
+  setStorage('diff', String(state.diff));
+}
+
+/** Show or hide every answer, with the classic button saying which. */
+function setReveal(on: boolean): void {
+  toggleGlobalReveal(on);
+  const show = document.getElementById('global-reveal');
+  const hide = document.getElementById('global-reveal-off');
+  if (show) show.style.display = on ? 'none' : '';
+  if (hide) hide.style.display = on ? '' : 'none';
+}
+
+function togglePlay(from?: number): void {
+  if (player.isPlaying()) player.pause();
+  else player.play(from);
+  syncPlayPauseButtons();
+}
+
 function bindKeyboard(): void {
   document.addEventListener('keydown', (e) => {
     const target = e.target as HTMLElement;
@@ -910,21 +975,29 @@ function bindKeyboard(): void {
     const typing = (tag === 'INPUT' && (target as HTMLInputElement).type !== 'range')
       || tag === 'TEXTAREA' || target?.isContentEditable;
     if (typing) return;
+    // No board on song select, and it has its own keys.
+    if (nxScreen() === 'select') return;
 
-    if (e.key === 'a' && e.ctrlKey) {
-      toggleGlobalReveal();
+    // The new look has its own button for this, which asks first.
+    if (e.key === 'a' && e.ctrlKey && !nxScreen()) {
+      setReveal(!state.globalReveal);
       return;
     }
     if (e.ctrlKey || e.altKey || e.metaKey) return;
+    if (nxScreen() === 'play' && !state.editMode) {
+      const handled = nxKey(e);
+      if (handled === 'yes') e.preventDefault();
+      if (handled !== 'no') return;
+    }
+    // Editing in the new look, its bar is still up and its buttons need their keys.
+    if ((e.key === ' ' || e.key === 'Enter') && target?.closest?.('#nx-bar, #nx-play-menu')) return;
     if (extras.handleKey(e)) {
       e.preventDefault();
       return;
     }
 
     if (e.code === 'Space') {
-      if (player.isPlaying()) player.pause();
-      else player.play();
-      syncPlayPauseButtons();
+      togglePlay();
       e.preventDefault();
     } else if (e.key === 'ArrowLeft') {
       const t = Math.max(0, player.getCurrentTime() - 2);
@@ -1217,6 +1290,8 @@ function bindEditToggle(): void {
 }
 
 function activateEditMode(): void {
+  // Editing swaps the board out, and nothing is saved until it's back.
+  storeChoices();
   setEditMode(true);
   setPressed(document.getElementById('edit-toggle'), true);
   document.body.classList.add('edit-mode');
@@ -1302,5 +1377,6 @@ function deactivateEditMode(): void {
     generateSlots(state.slots, state.song.group);
     restoreChoices();
   }
+  changed();
 }
 

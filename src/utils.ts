@@ -44,3 +44,9 @@ export function parseURLParams(querystring: string): Record<string, string> {
   }
   return urlParams;
 }
+
+/** Array.prototype.findLastIndex, which older Safari doesn't have. */
+export function findLastIndex<T>(arr: T[], test: (item: T) => boolean): number {
+  for (let i = arr.length - 1; i >= 0; i--) if (test(arr[i])) return i;
+  return -1;
+}

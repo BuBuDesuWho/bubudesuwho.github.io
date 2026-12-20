@@ -7,6 +7,7 @@ import {
   type MenuFilter, type SearchFields, type SongProgress, type SongStatus,
 } from './menu-discovery';
 import { actAsButton, setPressed } from './a11y';
+import { uiMode } from './ui-mode';
 import '../css/menu-discovery.css';
 
 // Menu-wide state. buildMenu runs once per page, so these are filled there
@@ -22,14 +23,14 @@ const fieldCache = new Map<string, SearchFields>();
 const SEARCH_LIMIT = 80;
 const FAV_KEY = 'fav-songs';
 const FILTER_KEY = 'menu-filter';
-const FILTERS: { value: MenuFilter; label: string }[] = [
+export const MENU_FILTERS: { value: MenuFilter; label: string }[] = [
   { value: 'all', label: 'All' },
   { value: 'unplayed', label: 'Unplayed' },
   { value: 'progress', label: 'In progress' },
   { value: 'mastered', label: 'Mastered' },
   { value: 'favorites', label: '★' },
 ];
-const EMPTY_FILTER_TEXT: Record<MenuFilter, string> = {
+export const EMPTY_FILTER_TEXT: Record<MenuFilter, string> = {
   all: '',
   unplayed: 'You have played every song here. Nice!',
   progress: 'Nothing in progress for this group.',
@@ -66,7 +67,118 @@ function loadDiscoveryState(songs: MenuSong[]): void {
     favorites = new Set();
   }
   const savedFilter = getStorage(FILTER_KEY) as MenuFilter | null;
-  if (savedFilter && FILTERS.some((f) => f.value === savedFilter)) menuFilter = savedFilter;
+  if (savedFilter && MENU_FILTERS.some((f) => f.value === savedFilter)) menuFilter = savedFilter;
+}
+
+// ─── What the new look's song select reads and changes ──────────────
+// Same list, filters and order as the sidebar, so the two never disagree.
+
+export interface MenuItem {
+  song: MenuSong;
+  /** Section header the song sits under; '' when the list isn't grouped. */
+  section: string;
+  /** A search hit from outside the group on screen. */
+  foreign: boolean;
+}
+
+const menuListeners = new Set<() => void>();
+let menuItems: MenuItem[] = [];
+
+/** The songs the sidebar lists right now, in its order. */
+export const getMenuItems = (): MenuItem[] => menuItems;
+export const getMenuFilter = (): MenuFilter => menuFilter;
+export const getMenuQuery = (): string =>
+  (document.getElementById('menu-search') as HTMLInputElement | null)?.value.trim() ?? '';
+export const songStatusOf = statusOf;
+export const songProgressOf = (id: string): SongProgress | undefined => progress.get(id);
+export const isFavorite = (id: string): boolean => favorites.has(id);
+
+/** Run `fn` after the list, a filter count or a favorite changes. */
+export function onMenuChange(fn: () => void): () => void {
+  menuListeners.add(fn);
+  return () => menuListeners.delete(fn);
+}
+
+const menuChanged = (): void => menuListeners.forEach((fn) => fn());
+
+/** The groups with a button in the sidebar, WUG's easter egg included once it's out. */
+export function menuGroups(): { slug: GroupName; name: string; icon: string }[] {
+  return [...document.querySelectorAll<HTMLElement>('.group-button[data-value]')]
+    .filter((b) => groupVisibleInMode(b.dataset.value!) && getComputedStyle(b).display !== 'none')
+    .map((b) => ({
+      slug: b.dataset.value!,
+      name: getGroup(b.dataset.value!)?.name ?? b.dataset.value!,
+      icon: b.querySelector('img')?.getAttribute('src') ?? '',
+    }));
+}
+
+export function setMenuQuery(query: string): void {
+  const input = document.getElementById('menu-search') as HTMLInputElement | null;
+  if (!input || input.value === query) return;
+  input.value = query;
+  renderList();
+}
+
+export function setMenuGroup(group: GroupName): void {
+  if (hasGroup(group)) switchGroup(group);
+}
+
+export function setMenuFilter(filter: MenuFilter): void {
+  menuFilter = filter;
+  setStorage(FILTER_KEY, menuFilter);
+  renderList();
+}
+
+export function setMenuSort(mode: SortMode): void {
+  state.sortMode = mode;
+  setStorage('sort', mode);
+  updateSortButton();
+  renderList();
+}
+
+export function toggleMenuGrouping(by: 'subunit' | 'album'): void {
+  state.groupBy[by] = !state.groupBy[by];
+  setStorage('groupBy', (['subunit', 'album'] as const).filter((k) => state.groupBy[k]).join(','));
+  updateGroupToggle();
+  renderList();
+}
+
+export function toggleFavorite(id: string): void {
+  if (favorites.has(id)) favorites.delete(id);
+  else favorites.add(id);
+  saveFavorites();
+  renderList();
+}
+
+/** Songs per filter for the group on screen. */
+export function menuFilterCounts(): Record<MenuFilter, number> {
+  const songs = groupSongs(state.group);
+  const counts: Record<MenuFilter, number> = { all: songs.length, unplayed: 0, progress: 0, mastered: 0, favorites: 0 };
+  for (const s of songs) {
+    counts[statusOf(s.id)]++;
+    if (favorites.has(s.id)) counts.favorites++;
+  }
+  return counts;
+}
+
+/** Songs per filter that match the search, from every group, capped as the list is.
+ *  Classic's chips count the group whatever is typed; song select shows these instead. */
+export function menuSearchCounts(): Record<MenuFilter, number> {
+  const counts: Record<MenuFilter, number> = { all: 0, unplayed: 0, progress: 0, mastered: 0, favorites: 0 };
+  const hits = rankSongs(allSongs.filter(searchable), getMenuQuery(), undefined, fieldCache);
+  for (const { song } of hits) {
+    counts.all++;
+    counts[statusOf(song.id)]++;
+    if (favorites.has(song.id)) counts.favorites++;
+  }
+  for (const { value } of MENU_FILTERS) counts[value] = Math.min(counts[value], SEARCH_LIMIT);
+  return counts;
+}
+
+/** Re-read play history, which moves on while the page is open. */
+export function refreshMenuProgress(): void {
+  loadDiscoveryState(allSongs);
+  renderList();
 }
 
 function saveFavorites(): void {
@@ -162,33 +274,14 @@ export function buildMenu(songs: MenuSong[]): void {
   document.querySelectorAll<HTMLButtonElement>('.sort-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       const mode = btn.dataset.sort as SortMode;
-      state.sortMode = mode === state.sortMode ? 'index' : mode;
-      setStorage('sort', state.sortMode);
-      updateSortButton();
-      switchGroup(state.group);
+      setMenuSort(mode === state.sortMode ? 'index' : mode);
     });
   });
 
   // Both toggles flip their flag independently — when both are on, songs
   // bucket by subunit first then album. (Subunit hidden for kpop.)
-  const persistGroupBy = () => {
-    const flags: string[] = [];
-    if (state.groupBy.subunit) flags.push('subunit');
-    if (state.groupBy.album) flags.push('album');
-    setStorage('groupBy', flags.join(','));
-  };
-  document.getElementById('group-toggle')?.addEventListener('click', () => {
-    state.groupBy.subunit = !state.groupBy.subunit;
-    persistGroupBy();
-    updateGroupToggle();
-    switchGroup(state.group);
-  });
-  document.getElementById('album-toggle')?.addEventListener('click', () => {
-    state.groupBy.album = !state.groupBy.album;
-    persistGroupBy();
-    updateGroupToggle();
-    switchGroup(state.group);
-  });
+  document.getElementById('group-toggle')?.addEventListener('click', () => toggleMenuGrouping('subunit'));
+  document.getElementById('album-toggle')?.addEventListener('click', () => toggleMenuGrouping('album'));
 
   setupSearch();
 }
@@ -223,6 +316,8 @@ function setupSearch(): void {
   });
   document.addEventListener('keydown', (e) => {
     if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
+    // The new look hides the sidebar and has its own search.
+    if (uiMode() === 'new') return;
     const t = e.target as HTMLElement | null;
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
     e.preventDefault();
@@ -272,7 +367,7 @@ function buildDiscoveryPanel(): void {
   chips.className = 'menu-filter-chips';
   chips.setAttribute('role', 'group');
   chips.setAttribute('aria-label', 'Filter songs');
-  for (const f of FILTERS) {
+  for (const f of MENU_FILTERS) {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'menu-chip';
@@ -280,11 +375,7 @@ function buildDiscoveryPanel(): void {
     if (f.value === 'favorites') b.title = 'Favorites';
     b.innerHTML = `<span class="menu-chip-label"></span><span class="menu-chip-count"></span>`;
     b.querySelector('.menu-chip-label')!.textContent = f.label;
-    b.addEventListener('click', () => {
-      menuFilter = f.value === menuFilter ? 'all' : f.value;
-      setStorage(FILTER_KEY, menuFilter);
-      renderList();
-    });
+    b.addEventListener('click', () => setMenuFilter(f.value === menuFilter ? 'all' : f.value));
     chips.appendChild(b);
   }
   host.appendChild(chips);
@@ -344,12 +435,7 @@ function safeHistory() {
 /** Chip counts reflect the active group so the numbers match what a click
  *  will show. */
 function updateCounts(): void {
-  const songs = groupSongs(state.group);
-  const counts: Record<MenuFilter, number> = { all: songs.length, unplayed: 0, progress: 0, mastered: 0, favorites: 0 };
-  for (const s of songs) {
-    counts[statusOf(s.id)]++;
-    if (favorites.has(s.id)) counts.favorites++;
-  }
+  const counts = menuFilterCounts();
   document.querySelectorAll<HTMLButtonElement>('.menu-chip').forEach((b) => {
     const f = b.dataset.filter as MenuFilter;
     setPressed(b, f === menuFilter);
@@ -491,50 +577,51 @@ function passesFilter(song: MenuSong): boolean {
   return matchesFilter(menuFilter, statusOf(song.id), favorites.has(song.id));
 }
 
-/** Single render path for the song list: ranked cross-group results while
- *  a query is typed, the grouped/sorted list otherwise. */
-function renderList(): void {
-  document.querySelectorAll('.select-option, .sort-section-header, .menu-empty').forEach((el) => el.remove());
-  const nav = document.querySelector('.sidebar-nav');
-  if (!nav) return;
-  kbIndex = -1;
+/** Search spans every group in this build. */
+const searchable = (s: MenuSong): boolean => !s.hidden && hasGroup(s.menu ?? s.group);
 
-  const searchInput = document.getElementById('menu-search') as HTMLInputElement | null;
-  const query = searchInput?.value.trim() ?? '';
+/** Ranked cross-group results while a query is typed, the grouped and sorted
+ *  list otherwise. */
+function listItems(query: string): MenuItem[] {
   const group = state.group;
-
   if (query) {
     // Search spans every group in this build so a title from another group
     // is one keystroke away; the active group gets a nudge to rank first.
-    const pool = allSongs.filter((s) => !s.hidden && hasGroup(s.menu ?? s.group) && passesFilter(s));
-    const ranked = rankSongs(pool, query, (s) => ((s.menu ?? s.group) === group ? 15 : 0), fieldCache);
-    for (const { song } of ranked.slice(0, SEARCH_LIMIT)) {
-      nav.appendChild(makeSongItem(song, (song.menu ?? song.group) !== group));
-    }
-    if (ranked.length === 0) appendEmpty(nav, 'No songs match that search.');
-    else moveKb(0);
-    updateCounts();
-    return;
+    const pool = allSongs.filter((s) => searchable(s) && passesFilter(s));
+    return rankSongs(pool, query, (s) => ((s.menu ?? s.group) === group ? 15 : 0), fieldCache)
+      .slice(0, SEARCH_LIMIT)
+      .map(({ song }) => ({ song, section: '', foreign: (song.menu ?? song.group) !== group }));
   }
+  const grouped = state.groupBy.subunit || state.groupBy.album;
+  return sortSongs(groupSongs(group).filter(passesFilter))
+    .map((song) => ({ song, section: grouped ? sectionLabel(group, sectionKey(song)) : '', foreign: false }));
+}
 
-  const sorted = sortSongs(groupSongs(group).filter(passesFilter));
-  let lastSection: string | null = null;
-  const grpOn = state.groupBy.subunit || state.groupBy.album;
-  for (const song of sorted) {
-    if (grpOn) {
-      const section = sectionKey(song);
-      if (section !== lastSection) {
+/** Single render path for the song list. */
+function renderList(): void {
+  document.querySelectorAll('.select-option, .sort-section-header, .menu-empty').forEach((el) => el.remove());
+  const query = getMenuQuery();
+  menuItems = listItems(query);
+  const nav = document.querySelector('.sidebar-nav');
+  if (nav) {
+    kbIndex = -1;
+    let lastSection = '';
+    for (const { song, section, foreign } of menuItems) {
+      if (section && section !== lastSection) {
         const header = document.createElement('li');
         header.className = 'sort-section-header';
-        header.textContent = sectionLabel(group, section);
+        header.textContent = section;
         nav.appendChild(header);
         lastSection = section;
       }
+      nav.appendChild(makeSongItem(song, foreign));
     }
-    nav.appendChild(makeSongItem(song, false));
+    if (menuItems.length === 0 && query) appendEmpty(nav, 'No songs match that search.');
+    else if (menuItems.length === 0 && menuFilter !== 'all') appendEmpty(nav, EMPTY_FILTER_TEXT[menuFilter]);
+    else if (query) moveKb(0);
+    updateCounts();
   }
-  if (sorted.length === 0 && menuFilter !== 'all') appendEmpty(nav, EMPTY_FILTER_TEXT[menuFilter]);
-  updateCounts();
+  menuChanged();
 }
 
 function appendEmpty(nav: Element, text: string): void {
@@ -623,6 +710,7 @@ function makeSongItem(song: MenuSong, showGroup: boolean): HTMLLIElement {
     setStar();
     updateCounts();
     if (menuFilter === 'favorites') renderList();
+    else menuChanged();
   });
   li.appendChild(star);
   return li;

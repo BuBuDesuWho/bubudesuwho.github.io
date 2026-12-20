@@ -7,9 +7,10 @@ import { slotState, applySlotClasses } from './answer';
 import { prefs } from './prefs';
 import {
   getStorage, setStorage, saveHistory, loadChoicesForSong, saveChoicesForSong,
+  loadCheckedForSong, saveCheckedForSong, type HistRecord,
 } from './storage';
 import * as player from './player';
-import { state, getSongTitle, getActivePool, setActivePool } from './game-state';
+import { state, songPageTitle, getActivePool, setActivePool } from './game-state';
 import { slotFor } from './slot-graph';
 import { revealClasses, applyClasses, Reveal } from './reveal';
 import { lyricPresentation, applyLyricPresentation } from './lyric-view';
@@ -17,7 +18,7 @@ import { histDate } from './hist';
 import { setPressed } from './a11y';
 import { announce } from './notice';
 import { inkOn } from './motion';
-import { toTimeStr } from './utils';
+import { arrayEqual, toTimeStr } from './utils';
 
 // Re-exported so existing imports (`import { state } from './game'`) keep
 // working while non-player consumers can switch to the leaner `./game-state`.
@@ -63,6 +64,24 @@ export function refreshPaletteColors(): void {
     lyric.element.style.setProperty('--glow2', colors[Math.floor(colors.length / 2)]);
     lyric.element.style.setProperty('--glow3', colors[colors.length - 1]);
   }
+  changed();
+}
+
+// ─── Change notice ──────────────────────────────────────────────────
+// The new look draws from the same slots as classic's board. Everything below
+// that changes what a view shows ends by calling changed(), so whichever view
+// didn't make the change can catch up.
+const changeListeners = new Set<() => void>();
+
+/** Run `fn` after any pick, check, reveal, reset or setting change. It can run
+ *  many times in one go (restoring picks), so listeners should batch. */
+export function onGameChange(fn: () => void): () => void {
+  changeListeners.add(fn);
+  return () => changeListeners.delete(fn);
+}
+
+export function changed(): void {
+  changeListeners.forEach((fn) => fn());
 }
 
 // ─── State ──────────────────────────────────────────────────────────
@@ -221,12 +240,12 @@ function highlightLyrics(time: number): void {
       lyric.active = true;
 
       if (state.autoscroll) {
-        if (lyric.src !== 'calls' || (state.lyricsMode === 2 && state.calls)) {
+        if (lyric.src !== 'calls' || callsOnScreen()) {
           scrollLyric(lyric);
         }
       }
 
-      if (lyric.src === 'calls' && state.calls && state.callSFX && state.lyricsMode === 2) {
+      if (lyric.src === 'calls' && state.callSFX && callsOnScreen()) {
         playSFX = true;
       }
 
@@ -309,12 +328,12 @@ function scrollLyric(lyric: LyricToken): void {
   if (state.scrollLyricLock != null && state.scrollLyricLock > now) return;
   if (Date.now() - state.controls.lastLyricScroll <= 1000) return;
 
-  const container = document.getElementById('lyrics-container');
-  if (!container) return;
+  // The sheet sits in whichever view is showing; its parent is what scrolls.
+  const lyricsEl = document.getElementById('lyrics');
+  const container = lyricsEl?.parentElement;
+  if (!lyricsEl || !container) return;
 
   const dur = 1000 * Math.min(1, lyric.mapping.range[1] - lyric.mapping.range[0]);
-  const lyricsEl = document.getElementById('lyrics');
-  if (!lyricsEl) return;
 
   const lyricPos = lyric.element.offsetTop - lyricsEl.offsetTop;
   const scrollTop = container.scrollTop;
@@ -344,6 +363,43 @@ export function checkSlot(slot: Slot): void {
   saveHist();
   const result = { [SlotState.Correct]: 'right', [SlotState.Wrong]: 'wrong', [SlotState.Idle]: 'nothing picked' }[slot.state];
   announce(`Line at ${toTimeStr(slot.range[0], 1, 0.7)}: ${result}`);
+  changed();
+}
+
+/** Take a line's right/wrong mark off, for a pick changed after checking. */
+export function clearMark(slot: Slot): void {
+  if (slot.state === SlotState.Idle) return;
+  slot.state = SlotState.Idle;
+  if (slot.element) applySlotClasses(slot);
+  revealLyrics();
+  updateMeter();
+  changed();
+}
+
+/** Remember every pick and mark. Returns a function that puts them back on
+ *  the same song, for undoing a reset. */
+export function snapshotPicks(): () => void {
+  const songId = state.song?.id;
+  const ofRun = run;
+  const saved = state.slots.map((s) => ({ choices: [...s.choices], mark: s.state, revealed: s.revealed }));
+  return () => {
+    if (state.song?.id !== songId || state.slots.length !== saved.length) return;
+    resetChoices();
+    state.slots.forEach((slot, i) => {
+      for (const id of saved[i].choices) {
+        const btn = slot.element?.querySelector<HTMLElement>(`[data-value="${id}"]`);
+        if (btn) toggleChoice(btn, slot);
+      }
+      slot.state = saved[i].mark;
+      if (slot.element) applySlotClasses(slot);
+      if (saved[i].revealed) toggleReveal(slot, true);
+    });
+    run = ofRun;
+    revealLyrics();
+    updateMeter();
+    storeChoices();
+    changed();
+  };
 }
 
 export function checkChoices(): void {
@@ -365,6 +421,7 @@ export function checkChoices(): void {
   updateMeter();
   saveHist();
   announce(`${getNumCorrectSlots()} of ${getNumSlotsDiff(state.diff)} lines right`);
+  changed();
 }
 
 export function resetChoices(): void {
@@ -379,10 +436,12 @@ export function resetChoices(): void {
       setPressed(btn, false),
     );
   }
+  run = null;
   resetFullComboTracking();
   revealLyrics();
   updateMeter();
   storeChoices();
+  changed();
 }
 
 export function toggleChoice(button: HTMLElement, slot: Slot): void {
@@ -429,6 +488,7 @@ export function toggleChoice(button: HTMLElement, slot: Slot): void {
   for (const id of memberIds) {
     if (active[id]) slot.choices.push(id);
   }
+  changed();
 }
 
 export function toggleReveal(slot: Slot, val?: boolean): void {
@@ -456,16 +516,19 @@ export function toggleReveal(slot: Slot, val?: boolean): void {
     );
   }
   revealLyrics();
+  changed();
 }
 
 export function toggleGlobalReveal(val?: boolean): void {
   state.globalReveal = val ?? !state.globalReveal;
   for (const slot of state.slots) toggleReveal(slot, state.globalReveal);
+  changed();
 }
 
 export function toggleHints(val?: boolean): void {
   state.hints = val ?? !state.hints;
   document.body.classList.toggle('hints-on', state.hints);
+  changed();
 }
 
 export function toggleInline(val?: boolean): void {
@@ -490,6 +553,16 @@ export function toggleDiff(val?: number): void {
       }
       if (state.diff > maxDiff) state.diff = maxDiff;
     }
+  }
+
+  // Nothing to slide while another view covers the board: heights all read 0.
+  if (!document.getElementById('slots')?.offsetParent) {
+    for (const { element: el, diff } of state.slots) {
+      if (el) el.style.display = diff <= state.diff ? '' : 'none';
+    }
+    updateMeter();
+    changed();
+    return;
   }
 
   // Animate only the slots that are changing state, like jQuery did:
@@ -526,6 +599,7 @@ export function toggleDiff(val?: number): void {
   }
 
   updateMeter();
+  changed();
 }
 
 export function getNumSlotsDiff(diff: number): number {
@@ -547,6 +621,7 @@ export function getDiffLabel(diff = state.diff): string {
 // ─── Settings Toggles ───────────────────────────────────────────────
 export function toggleAutoscroll(val?: boolean): void {
   state.autoscroll = val ?? !state.autoscroll;
+  changed();
   if (state.autoscroll) {
     // Clear scroll locks so the jump happens immediately
     state.scrollSlotLock = null;
@@ -578,6 +653,12 @@ export function setLyricsMode(mode: number): void {
 
 export function toggleCalls(val?: boolean): void {
   state.calls = val ?? !state.calls;
+  changed();
+}
+
+/** Classic prints calls only on its full lyric sheet; the new look's sheet is always up. */
+function callsOnScreen(): boolean {
+  return state.calls && (state.lyricsMode === 2 || document.documentElement.classList.contains('nx'));
 }
 
 export function toggleCallSFX(val?: boolean): void {
@@ -611,11 +692,9 @@ export function toggleJpLyrics(val?: boolean): void {
   }
   refreshSongTitleElements();
   // Also keep the document title (browser tab) in sync with the toggle.
-  if (state.song) {
-    const brand = import.meta.env.VITE_APP_MODE === 'kpop' ? 'Whoranghae' : 'BubuDesuWho';
-    document.title = `${brand} - ${getSongTitle(state.song)}`;
-  }
+  if (state.song) document.title = songPageTitle(state.song);
   revealLyrics();
+  changed();
 }
 
 // ─── Lyrics Reveal ──────────────────────────────────────────────────
@@ -635,7 +714,7 @@ function revealForMapping(mapping: MappingEntry): Reveal {
 }
 
 /** Apply reveal coloring for the given mapping, or clear it if not yet revealed. */
-function applyRevealClasses(element: HTMLElement, mapping: MappingEntry): void {
+export function applyRevealClasses(element: HTMLElement, mapping: MappingEntry): void {
   applyClasses(element, revealForMapping(mapping));
 }
 
@@ -732,13 +811,33 @@ export function restoreChoices(): void {
   }
 }
 
+/** Mark the lines whose picks were already checked on an earlier visit. A pick
+ *  that's been changed since, or never checked, stays unmarked. */
+export function restoreMarks(): void {
+  if (!state.song || state.editMode) return;
+  const checked = loadCheckedForSong(state.song.id);
+  let any = false;
+  for (const slot of state.slots) {
+    if (slot.state !== SlotState.Idle || !slot.choices.length) continue;
+    if (!arrayEqual(checked[hashSlot(slot)] ?? [], slot.choices)) continue;
+    slot.state = slotState(slot.choices, slot.ans);
+    applySlotClasses(slot);
+    any = true;
+  }
+  if (!any) return;
+  _prevAllCorrect = true;   // cleared before, so not a full combo now
+  revealLyrics();
+  updateMeter();
+  changed();
+}
+
 // What storeChoices last wrote, so the autosave tick can skip the storage
 // round trip when no pick has changed since.
 let lastStoredPicks: string | null = null;
 
-function storeChoices(): void {
+export function storeChoices(): void {
   if (!state.song || state.editMode || !state.recordProgress) return;
-  const picks = JSON.stringify([state.song.id, state.slots.map((s) => [hashSlot(s), s.choices])]);
+  const picks = JSON.stringify([state.song.id, state.slots.map((s) => [hashSlot(s), s.choices, s.state])]);
   if (picks === lastStoredPicks) return;
   // Merge into the song's existing selections rather than replacing them.
   // The play page holds every slot in state.slots, so this rewrites the whole
@@ -751,7 +850,23 @@ function storeChoices(): void {
     mapped[hashSlot(slot)] = slot.choices;
   }
   // A failed write (quota) leaves the marker alone so the next tick retries.
-  if (saveChoicesForSong(state.song.id, mapped)) lastStoredPicks = picks;
+  if (saveChoicesForSong(state.song.id, mapped) && storeChecked(state.song.id)) lastStoredPicks = picks;
+}
+
+function storeChecked(songId: string): boolean {
+  if (state.oneLineBoard) return true;
+  const before = loadCheckedForSong(songId);
+  const checked: Record<string, number[]> = {};
+  for (const slot of state.slots) {
+    const key = hashSlot(slot);
+    // Classic leaves a mark up after the pick under it changes, so a mark only
+    // counts if it still fits. An unmarked line keeps what's known of its pick.
+    const known = slot.state === SlotState.Idle
+      ? arrayEqual(before[key] ?? [], slot.choices)
+      : slot.state === slotState(slot.choices, slot.ans);
+    if (known && slot.choices.length) checked[key] = slot.choices;
+  }
+  return saveCheckedForSong(songId, checked);
 }
 
 function hashSlot(slot: Slot): string {
@@ -766,21 +881,44 @@ export function songLineIndex(song: Pick<Song, 'slotsBase'>, slot: Pick<Slot, 'r
     .findIndex(({ mapping }) => mapping.range[0] === slot.range[0] && mapping.range[1] === slot.range[1]);
 }
 
+/** One go at a song, from opening it or clearing its picks. Checking line by
+ *  line is still one play, so each check updates the run's record. Levels ask
+ *  different lines and keep a best each, so each gets its own. */
+interface Run { board: Slot[]; records: Map<number, HistRecord>; done: HistRecord[] }
+let run: Run | null = null;
+
+/** What this run has put in the history so far. */
+export function runRecords(): HistRecord[] {
+  return run?.board === state.slots ? [...run.done, ...run.records.values()] : [];
+}
+
 function saveHist(): void {
   if (!state.song || !state.recordProgress) return;
-  const record: [number[], number[]][] = [];
-  for (const slot of state.slots) {
-    // Bubudle quizzes hard lines whatever the play page is set to.
-    if (!state.oneLineBoard && slot.diff > state.diff) continue;
-    record.push([slot.choices, slot.ans]);
+  const about = { date: histDate(), songName: state.song.name, songId: state.song.id };
+  let saved: boolean;
+  if (state.oneLineBoard) {
+    // Bubudle quizzes hard lines whatever the play page is set to, and every
+    // answer there stands on its own.
+    const slots = state.slots.map((s): [number[], number[]] => [s.choices, s.ans]);
+    saved = saveHistory({ ...about, slots, ...(state.slots[0] ? { line: songLineIndex(state.song, state.slots[0]) } : {}) });
+  } else {
+    if (run?.board !== state.slots) run = { board: state.slots, records: new Map(), done: [] };
+    const asked = state.slots.filter((s) => s.diff <= state.diff);
+    let before = run.records.get(state.diff);
+    const slots = asked.map((s, i): [number[], number[]] => {
+      const [was] = before?.slots[i] ?? [[]];
+      // A line got right counts for the run even if it's picked over later, and
+      // a pick nobody has checked isn't an answer yet.
+      const keep = slotState(was, s.ans) === SlotState.Correct || s.state === SlotState.Idle;
+      return [keep ? was : [...s.choices], s.ans];
+    });
+    // Carrying on past midnight is play on the new day too.
+    if (before && before.date !== about.date) { run.done.push(before); before = undefined; }
+    const record = { ...about, slots };
+    saved = saveHistory(record, before);
+    if (saved) run.records.set(state.diff, record);
   }
-  if (!saveHistory({
-    date: histDate(),
-    songName: state.song.name,
-    songId: state.song.id,
-    slots: record,
-    ...(state.oneLineBoard && state.slots[0] ? { line: songLineIndex(state.song, state.slots[0]) } : {}),
-  })) console.warn('Play history not saved: browser storage is full or unavailable.');
+  if (!saved) console.warn('Play history not saved: browser storage is full or unavailable.');
 }
 
 // ─── Slide Animations (Web Animations API) ─────────────────────────

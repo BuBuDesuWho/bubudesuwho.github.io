@@ -13,6 +13,14 @@ export function keepGroupButtons(html: string, groups: string[]): string {
     (button, slug) => (groups.includes(slug) ? button : ''));
 }
 
+// Runs before the first paint: the saved view (see src/ui-mode.ts) decides which
+// half of the page is visible, so waiting for the bundle would flash the other.
+const VIEW_BOOT = `<script>(function(){var d=document.documentElement,c=false;try{c=localStorage.getItem('ui')==='classic'}catch(e){}if(!c)d.classList.add('nx')})()</script>`;
+
+export function addViewBoot(html: string): string {
+  return html.replace('</head>', `${VIEW_BOOT}\n</head>`);
+}
+
 export function htmlPartialsPlugin(): Plugin {
   let config: ResolvedConfig;
   const root = resolve(__dirname, '..');
@@ -25,7 +33,7 @@ export function htmlPartialsPlugin(): Plugin {
       handler(html) {
         const mode = config.mode === 'kpop' || config.env.VITE_APP_MODE === 'kpop' ? 'kpop' : 'anime';
         const { groups } = JSON.parse(readFileSync(resolve(root, `songs/groups.${mode}.json`), 'utf-8')) as { groups: string[] };
-        return html.replace(/<!--\s*@include\s+(\S+)\s*-->/g, (_match, partialPath) =>
+        return addViewBoot(html).replace(/<!--\s*@include\s+(\S+)\s*-->/g, (_match, partialPath) =>
           keepGroupButtons(readFileSync(resolve(root, partialPath), 'utf-8'), groups));
       },
     },

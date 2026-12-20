@@ -182,6 +182,10 @@ export interface MenuSong {
   group: GroupName;
   menu?: GroupName;
   hidden?: boolean;
+  /** On a hidden second copy: the id of the listed song its saved plays count for. */
+  sameAs?: string;
+  /** An id this song once shared with another; see playResolver. */
+  formerId?: string;
   note?: 'unsynced';
   subunit?: string;
   album?: string;

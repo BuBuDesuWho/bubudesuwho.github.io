@@ -12,6 +12,11 @@ export function getSongTitle(song: { name: string; name_jp?: string }): string {
   return song.name;
 }
 
+/** The browser tab's title while a song is open. */
+export function songPageTitle(song: { name: string; name_jp?: string }): string {
+  return `${import.meta.env.VITE_APP_MODE === 'kpop' ? 'Whoranghae' : 'BubuDesuWho'} - ${getSongTitle(song)}`;
+}
+
 // ─── Active pool ────────────────────────────────────────────────────
 // The members in play for the current mode (CONTEXT.md §Active pool). It is
 // reset wholesale on each (re)load — the play page sets it from the song

@@ -57,10 +57,11 @@ describe('twitter/bubudle_daily.mjs draws the same daily as the site', () => {
         return !isExcludedFrom(menu, 'bubudle') && (scope.kind === 'mode' || menu === scope.group);
       };
       const site = eligibleCandidates(poolCandidates(pool, include), FILTERS);
+      const mirrorPool = mirror.buildPool(scope.kind === 'group' ? scope.group : null);
       let spotDays = 0;
       for (let date = FIRST; date <= LAST; date = shiftDate(date, 1)) {
         const s = pickDailyLine(site, keyOf, scope, date, false, TRAITS);
-        const m = mirror.computeDaily(date, scope);
+        const m = mirror.computeDaily(date, scope, mirrorPool);
         expect(`${m.songId}|${m.range[0]}|${m.range[1]}`, `${raw} ${date}`).toBe(keyOf(s));
         if (m.spotlight && TRAITS.isSpot(s)) spotDays++;
       }
