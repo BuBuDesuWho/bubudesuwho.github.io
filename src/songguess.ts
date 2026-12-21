@@ -3,13 +3,14 @@ import { buildMenu, menuGroups } from './ui-menu';
 import { initThemeToggle } from './ui-about';
 import { audioSources } from './game';
 import * as player from './player';
-import { setCoverSrc } from './thumbs';
-import { rankSongs, SearchFields } from './menu-discovery';
+import { coverThumbUrl, setCoverSrc } from './thumbs';
+import { SearchFields } from './menu-discovery';
+import { GroupWord, groupWords, searchGuesses } from './songguess-search';
 import { currentDateEst, formatDailyDate, formatHms, msUntilNextEstMidnight, rolloverFor, shiftDate } from './bubudle-daily';
 import { getStorage, setStorage } from './storage';
 import { announce } from './notice';
 import { trackSongGuessFinish, trackSongGuessStart } from './events';
-import { groupLabel, parentGroupOf } from './groups';
+import { getAllGroups, groupLabel, menuSectionLabel, parentGroupOf } from './groups';
 import { penlightWave, clearPenlights } from './penlights';
 import { shake } from './bubudle-reveal';
 import { reducedMotion } from './motion';
@@ -56,11 +57,19 @@ let boardToken = 0;
 let strip: Strip;
 
 const fieldCache = new Map<string, SearchFields>();
+let searchWords: GroupWord[] = [];
 let selected: GuessSong | null = null;
 let active = -1;
 let shown: GuessSong[] = [];
 
 const topGroup = (slug: string): string => parentGroupOf(slug) ?? slug;
+
+/** Who sings it: the subunit when the song has one ("QU4RTZ"), with the group for a class year. */
+function singers(s: GuessSong): string {
+  if (!s.subunit) return groupLabel(s.group);
+  const unit = menuSectionLabel(s.group, s.subunit);
+  return /years$/.test(s.subunit) ? `${groupLabel(s.group)} ${unit}` : unit;
+}
 const isEndless = () => board?.tab === 'endless';
 
 // ─── Round start and finish ─────────────────────────────────────
@@ -122,6 +131,7 @@ export async function initSongGuessPage(): Promise<void> {
   const [index, pool, pins] = await Promise.all([loadIndex(), loadBubudlePool(), loadManifest()]);
   songs = guessSongs(index, pool);
   byId = new Map(songs.map((s) => [s.id, s]));
+  searchWords = groupWords(getAllGroups());
   manifest = pins;
   buildMenu(index);
   runFilter = loadRunFilter();
@@ -199,6 +209,11 @@ async function showBoard(next: Board, autoplay = false): Promise<void> {
   $('sg-endless-bar').hidden = next.tab !== 'endless';
   $('sg-stats').hidden = next.tab === 'endless';
   strip.draw(next.wave);
+  // Drop the last song's cover, and fetch this one's now, so the reveal flips to the right art without a wait.
+  const cover = $<HTMLImageElement>('sg-cover');
+  cover.removeAttribute('src');
+  cover.hidden = false;
+  if (next.song.cover) new Image().src = coverThumbUrl(next.song.cover);
   resetInput();
   render(false);
   startRound(next);
@@ -266,6 +281,20 @@ async function showRunSong(autoplay = false): Promise<void> {
   const r = run!;
   const song = byId.get(r.round.songId)!;
   await showBoard({ tab: 'endless', kind: r.kind, date: currentDateEst(), song, start: r.start, round: r.round, wave: `endless|${Math.random()}` }, autoplay);
+  prepareUpcoming(r);
+}
+
+/** Warm the next song's clip, as Bubudle's Infinite does, so Next song starts without a wait. */
+function prepareUpcoming(r: RunState): void {
+  const up = r.upcoming;
+  if (!up) return;
+  const cover = byId.get(up.songId)?.cover;
+  if (cover) new Image().src = coverThumbUrl(cover);
+  void loadSongById(up.songId).then((full) => {
+    if (!full || run?.upcoming?.songId !== up.songId || !isEndless()) return;
+    const src = audioSources(full);
+    player.prepare([{ ogg: src.ogg, m4a: src.m4a, at: up.start }]);
+  });
 }
 
 function advanceEndless(): void {
@@ -345,7 +374,7 @@ function render(justEnded: boolean): void {
     name.textContent = guess?.name ?? id;
     const sub = document.createElement('span');
     sub.className = 'sg-try-sub';
-    sub.textContent = guess ? groupLabel(guess.group) : '';
+    sub.textContent = guess ? singers(guess) : '';
     words.append(name, sub);
     const badge = document.createElement('span');
     badge.className = 'sg-badge';
@@ -375,7 +404,7 @@ function showAnswer(b: Board, status: RoundStatus, animate: boolean): void {
   $('sg-verdict').textContent = verdict;
   $('sg-song').textContent = b.song.name;
   $('sg-song-jp').textContent = b.song.name_jp ?? '';
-  $('sg-group').textContent = [groupLabel(b.song.group), b.song.album].filter(Boolean).join(' · ');
+  $('sg-group').textContent = [singers(b.song), b.song.album].filter(Boolean).join(' · ');
   $<HTMLAnchorElement>('sg-open').href = `play.html#${b.song.id}`;
   $('sg-again').hidden = !endless;
   $('sg-again').textContent = lost ? 'New run' : 'Next song';
@@ -604,7 +633,7 @@ function closeOptions(): void {
 
 function openOptions(query: string): void {
   const made = board?.round.guesses ?? [];
-  shown = rankSongs(songs, query, undefined, fieldCache).map((r) => r.song as GuessSong).filter((s) => !made.includes(s.id)).slice(0, 8);
+  shown = searchGuesses(songs, query, { words: searchWords, topGroup, fieldCache }).filter((s) => !made.includes(s.id));
   const list = $('sg-options');
   list.replaceChildren(...shown.map((s, i) => {
     const li = document.createElement('li');
@@ -633,7 +662,7 @@ function openOptions(query: string): void {
     list.hidden = false;
     const none = document.createElement('li');
     none.className = 'sg-opt-none';
-    none.textContent = 'No song by that name in the game';
+    none.textContent = 'No song matches that in the game';
     list.append(none);
   }
 }

@@ -25,6 +25,8 @@ export interface RunState extends RunSettings {
   start: number;
   /** Songs asked since the pool last ran out, the current one included. */
   used: string[];
+  /** The song after this one, drawn ahead so its clip can load in the background. */
+  upcoming?: { songId: string; start: number };
 }
 
 export type Rng = () => number;
@@ -52,22 +54,41 @@ function draw(pool: GuessSong[], used: string[], rng: Rng, avoid?: string): { so
   return { song, used: [...used, song.id] };
 }
 
+/** The song after `used`'s last, by the same no-repeat rule, without marking it used yet. */
+function drawUpcoming(kind: GuessKind, pool: GuessSong[], used: string[], rng: Rng): RunState['upcoming'] {
+  const { song } = draw(pool, used, rng, used[used.length - 1]);
+  return { songId: song.id, start: clipStart(kind, song, rng) };
+}
+
 export function newRun(settings: RunSettings, pool: GuessSong[], rng: Rng = Math.random): RunState | null {
   if (pool.length === 0) return null;
   const { song, used } = draw(pool, [], rng);
-  return { ...settings, solved: [], round: { songId: song.id, guesses: [], gaveUp: false }, start: clipStart(settings.kind, song, rng), used };
+  const start = clipStart(settings.kind, song, rng);
+  return { ...settings, solved: [], round: { songId: song.id, guesses: [], gaveUp: false }, start, used, upcoming: drawUpcoming(settings.kind, pool, used, rng) };
 }
 
 /** On to the next song after the current one was named; unchanged unless it was. */
 export function nextSong(run: RunState, pool: GuessSong[], rng: Rng = Math.random): RunState {
   if (roundStatus(run.round) !== 'won' || pool.length === 0) return run;
-  const { song, used } = draw(pool, run.used, rng, run.round.songId);
+  // The song drawn ahead, unless the pool changed under it since.
+  const ahead = run.upcoming && pool.find((s) => s.id === run.upcoming!.songId);
+  let song: GuessSong, used: string[], start: number;
+  if (ahead && ahead.id !== run.round.songId) {
+    song = ahead;
+    start = run.upcoming!.start;
+    // Drawn as the pool ran out, it starts the next pass.
+    used = pool.every((s) => run.used.includes(s.id)) ? [song.id] : [...run.used, song.id];
+  } else {
+    ({ song, used } = draw(pool, run.used, rng, run.round.songId));
+    start = clipStart(run.kind, song, rng);
+  }
   return {
     ...run,
     solved: [...run.solved, run.round.guesses.length],
     round: { songId: song.id, guesses: [], gaveUp: false },
-    start: clipStart(run.kind, song, rng),
+    start,
     used,
+    upcoming: drawUpcoming(run.kind, pool, used, rng),
   };
 }
 
@@ -95,7 +116,9 @@ export function loadRun(songIds: Set<string>): RunState | null {
     const r = JSON.parse(raw) as RunState;
     if (!r?.round || !songIds.has(r.round.songId) || !Array.isArray(r.solved) || !Array.isArray(r.used) || !Array.isArray(r.round.guesses)) return null;
     if (r.kind !== 'intro' && r.kind !== 'place') return null;
-    return { ...r, group: typeof r.group === 'string' ? r.group : 'all', start: Number(r.start) || 0 };
+    const upcoming = r.upcoming && typeof r.upcoming.songId === 'string' && songIds.has(r.upcoming.songId)
+      ? { songId: r.upcoming.songId, start: Number(r.upcoming.start) || 0 } : undefined;
+    return { ...r, group: typeof r.group === 'string' ? r.group : 'all', start: Number(r.start) || 0, upcoming };
   } catch { return null; }
 }
 

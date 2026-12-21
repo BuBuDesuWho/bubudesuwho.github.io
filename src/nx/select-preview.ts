@@ -20,6 +20,9 @@ function fade(): void {
   audio.volume = player.getVolume() * Math.max(0.05, level);
 }
 
+/** A song's ready-cut preview: the same clip, as its own small file (scripts/make-previews.mjs). */
+export const previewFile = (path: string): string => path.replace(/\.(ogg|m4a)$/, '.preview.$1');
+
 export function playPreview(song: Song): void {
   if (!audio) {
     audio = new Audio();
@@ -27,16 +30,26 @@ export function playPreview(song: Song): void {
   }
   const clip = audio;
   const { ogg, m4a } = audioSources(song);
-  from = previewStart(song);
-  clip.src = clip.canPlayType('audio/ogg; codecs="opus"') ? ogg : m4a;
-  clip.volume = player.getVolume() * 0.05;
-  clip.onloadedmetadata = () => { clip.currentTime = from; };
-  // Refused before the first tap, or the file is missing: select works without sound.
-  clip.play().catch(() => {});
+  const full = clip.canPlayType('audio/ogg; codecs="opus"') ? ogg : m4a;
+  // The cut file starts at the preview point; without one, seek into the full song.
+  const play = (src: string, at: number) => {
+    from = at;
+    clip.src = src;
+    clip.volume = player.getVolume() * 0.05;
+    clip.onloadedmetadata = at ? () => { clip.currentTime = at; } : null;
+    // Refused before the first tap, or the file is missing: select works without sound.
+    clip.play().catch(() => {});
+  };
+  clip.onerror = () => {
+    clip.onerror = null;
+    if (clip.src.endsWith(previewFile(full).split('/').pop()!)) play(full, previewStart(song));
+  };
+  play(previewFile(full), 0);
 }
 
 export function stopPreview(): void {
   if (!audio) return;
   audio.onloadedmetadata = null;
+  audio.onerror = null;
   audio.pause();
 }

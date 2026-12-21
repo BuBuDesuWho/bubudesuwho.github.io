@@ -58,6 +58,23 @@ describe('a run', () => {
     expect(run.used).toEqual([asked[3]]);
   });
 
+  it('draws the next song ahead, so its clip can load, and moves on to that song', () => {
+    let run = newRun({ kind: 'place', group: 'all' }, pool, first)!;
+    expect(run.upcoming).toEqual({ songId: 'b', start: 30 });
+    const ahead = { songId: 'c', start: 61 };
+    run = nextSong(nameIt({ ...run, upcoming: ahead }), pool, first);
+    expect(run.round.songId).toBe('c');
+    expect(run.start).toBe(61);
+    expect(run.used).toEqual(['a', 'c']);
+    expect(run.upcoming?.songId).toBe('b');
+  });
+
+  it('draws afresh when the song drawn ahead left the pool', () => {
+    const run = newRun({ kind: 'intro', group: 'all' }, pool, first)!;
+    const next = nextSong(nameIt({ ...run, upcoming: { songId: 'gone', start: 0 } }), pool, first);
+    expect(next.round.songId).toBe('b');
+  });
+
   it('ends when a song gets away, by tries or by giving up', () => {
     const run = newRun({ kind: 'intro', group: 'all' }, pool, first)!;
     let r = run.round;
