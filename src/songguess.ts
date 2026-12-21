@@ -5,12 +5,12 @@ import { audioSources } from './game';
 import * as player from './player';
 import { coverThumbUrl, setCoverSrc } from './thumbs';
 import { SearchFields } from './menu-discovery';
-import { GroupWord, groupWords, searchGuesses } from './songguess-search';
+import { guessFields, searchGuesses } from './songguess-search';
 import { currentDateEst, formatDailyDate, formatHms, msUntilNextEstMidnight, rolloverFor, shiftDate } from './bubudle-daily';
 import { getStorage, setStorage } from './storage';
 import { announce } from './notice';
 import { trackSongGuessFinish, trackSongGuessStart } from './events';
-import { getAllGroups, groupLabel, menuSectionLabel, parentGroupOf } from './groups';
+import { groupLabel, labelForAns, memberName, menuSectionLabel, parentGroupOf } from './groups';
 import { penlightWave, clearPenlights } from './penlights';
 import { shake } from './bubudle-reveal';
 import { reducedMotion } from './motion';
@@ -57,18 +57,36 @@ let boardToken = 0;
 let strip: Strip;
 
 const fieldCache = new Map<string, SearchFields>();
-let searchWords: GroupWord[] = [];
 let selected: GuessSong | null = null;
 let active = -1;
 let shown: GuessSong[] = [];
 
 const topGroup = (slug: string): string => parentGroupOf(slug) ?? slug;
 
-/** Who sings it: the subunit when the song has one ("QU4RTZ"), with the group for a class year. */
+/** Who sings it: the subunit ("QU4RTZ"), the singer of a solo, two or three names, or the group. */
 function singers(s: GuessSong): string {
-  if (!s.subunit) return groupLabel(s.group);
-  const unit = menuSectionLabel(s.group, s.subunit);
-  return /years$/.test(s.subunit) ? `${groupLabel(s.group)} ${unit}` : unit;
+  // A few groups tag their songs with their own slug ("aqours-miku").
+  if (s.subunit && s.subunit !== s.group) {
+    const unit = menuSectionLabel(s.group, s.subunit);
+    return /years$/i.test(s.subunit) ? `${groupLabel(s.group)} ${unit}` : unit;
+  }
+  const who = s.singers ?? [];
+  const unit = who.length ? labelForAns(s.group, who) : null;
+  if (unit) return /years$/i.test(unit) ? `${groupLabel(s.group)} ${unit}` : unit;
+  const names = who.map((id) => memberName(s.group, id)).filter((n): n is string => !!n);
+  if (names.length && names.length === who.length && names.length <= 3) return names.join(' & ');
+  return groupLabel(s.group);
+}
+
+const NICKNAMES: Record<string, string[]> = { muse: ['muse'], nijigasaki: ['niji', 'nijigaku'], 'saint-aqours-snow': ['saint snow'] };
+
+/** The words a song can also be found by in the guess box: who sings it, and their groups. */
+function searchWho(s: GuessSong): string[] {
+  const top = topGroup(s.group);
+  const words = [singers(s), groupLabel(s.group), groupLabel(top), ...(NICKNAMES[s.group] ?? []), ...(NICKNAMES[top] ?? [])];
+  if (s.subunit && s.subunit !== s.group) words.push(menuSectionLabel(s.group, s.subunit));
+  for (const id of s.singers ?? []) { const n = memberName(s.group, id); if (n) words.push(n); }
+  return words;
 }
 const isEndless = () => board?.tab === 'endless';
 
@@ -131,7 +149,7 @@ export async function initSongGuessPage(): Promise<void> {
   const [index, pool, pins] = await Promise.all([loadIndex(), loadBubudlePool(), loadManifest()]);
   songs = guessSongs(index, pool);
   byId = new Map(songs.map((s) => [s.id, s]));
-  searchWords = groupWords(getAllGroups());
+  for (const s of songs) fieldCache.set(s.id, guessFields(s, searchWho(s)));
   manifest = pins;
   buildMenu(index);
   runFilter = loadRunFilter();
@@ -633,7 +651,7 @@ function closeOptions(): void {
 
 function openOptions(query: string): void {
   const made = board?.round.guesses ?? [];
-  shown = searchGuesses(songs, query, { words: searchWords, topGroup, fieldCache }).filter((s) => !made.includes(s.id));
+  shown = searchGuesses(songs, query, fieldCache).filter((s) => !made.includes(s.id));
   const list = $('sg-options');
   list.replaceChildren(...shown.map((s, i) => {
     const li = document.createElement('li');

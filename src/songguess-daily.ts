@@ -25,6 +25,8 @@ export interface GuessSong {
   album?: string;
   subunit?: string;
   released?: string;
+  /** Member ids of who sings it, from the pool. */
+  singers?: number[];
   cover?: string;
   /** [start, end] of each timed line, for picking a random place. */
   lines: [number, number][];
@@ -55,9 +57,10 @@ export interface GuessPick {
  */
 export function guessSongs(index: MenuSong[], pool: PoolSong[]): GuessSong[] {
   const lines = new Map(pool.map((p) => [p.id, p.lines.map((l): [number, number] => [l[0], l[1]])]));
+  const singers = new Map(pool.map((p) => [p.id, p.singers]));
   return index
     .filter((s) => !s.hidden && !s.sameAs && lines.has(s.id))
-    .map((s) => ({ id: s.id, name: s.name, name_jp: s.name_jp, group: s.group, album: s.album, subunit: s.subunit, released: s.released, cover: s.cover, lines: lines.get(s.id)! }))
+    .map((s) => ({ id: s.id, name: s.name, name_jp: s.name_jp, group: s.group, album: s.album, subunit: s.subunit, released: s.released, singers: singers.get(s.id), cover: s.cover, lines: lines.get(s.id)! }))
     .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
 
