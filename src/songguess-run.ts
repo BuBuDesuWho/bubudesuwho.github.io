@@ -60,10 +60,26 @@ function drawUpcoming(kind: GuessKind, pool: GuessSong[], used: string[], rng: R
   return { songId: song.id, start: clipStart(kind, song, rng) };
 }
 
-export function newRun(settings: RunSettings, pool: GuessSong[], rng: Rng = Math.random): RunState | null {
+/**
+ * A fresh run. `after` is the run before it: its songs stay asked, so a new run
+ * doesn't bring them back before the rest of the pool, and its song drawn ahead
+ * (already loaded) opens this one.
+ */
+export function newRun(settings: RunSettings, pool: GuessSong[], rng: Rng = Math.random, after?: RunState | null): RunState | null {
   if (pool.length === 0) return null;
-  const { song, used } = draw(pool, [], rng);
-  const start = clipStart(settings.kind, song, rng);
+  const ids = new Set(pool.map((s) => s.id));
+  let used = (after?.used ?? []).filter((id) => ids.has(id));
+  if (used.length >= pool.length) used = [];
+  const ahead = after?.upcoming && after.kind === settings.kind && pool.find((s) => s.id === after.upcoming!.songId && !used.includes(s.id));
+  let song: GuessSong, start: number;
+  if (ahead) {
+    song = ahead;
+    start = after!.upcoming!.start;
+    used = [...used, song.id];
+  } else {
+    ({ song, used } = draw(pool, used, rng, after?.round.songId));
+    start = clipStart(settings.kind, song, rng);
+  }
   return { ...settings, solved: [], round: { songId: song.id, guesses: [], gaveUp: false }, start, used, upcoming: drawUpcoming(settings.kind, pool, used, rng) };
 }
 

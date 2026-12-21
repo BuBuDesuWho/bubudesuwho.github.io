@@ -279,7 +279,7 @@ async function openEndless(): Promise<void> {
   const pool = currentPool();
   // A run with a filter that no longer matches the chips starts over.
   if (!run || run.kind !== runFilter.kind || run.group !== runFilter.group || !pool.some((s) => s.id === run!.round.songId)) {
-    run = newRun(runFilter, pool);
+    run = newRun(runFilter, pool, Math.random, run);
     saveRun(run);
   }
   renderRunBar();
@@ -318,7 +318,7 @@ function prepareUpcoming(r: RunState): void {
 function advanceEndless(): void {
   if (!run) return;
   if (runOver(run)) {
-    run = newRun(runFilter, currentPool());
+    run = newRun(runFilter, currentPool(), Math.random, run);
   } else {
     run = nextSong(run, currentPool());
   }

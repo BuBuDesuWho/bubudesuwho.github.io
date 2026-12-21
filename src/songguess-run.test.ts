@@ -69,6 +69,20 @@ describe('a run', () => {
     expect(run.upcoming?.songId).toBe('b');
   });
 
+  it('keeps a lost run\'s songs asked, so the next run starts on new ones, with the song drawn ahead', () => {
+    const big = ['a', 'b', 'c', 'd', 'e'].map((id) => song(id));
+    const settings = { kind: 'intro' as const, group: 'all' };
+    const lost = { ...newRun(settings, big, first)!, used: ['a', 'b'], round: { songId: 'b', guesses: [], gaveUp: true }, upcoming: { songId: 'd', start: 0 } };
+    const next = newRun(settings, big, first, lost)!;
+    expect(next.round.songId).toBe('d');
+    expect(next.used).toEqual(['a', 'b', 'd']);
+    expect(next.solved).toEqual([]);
+    expect(next.upcoming?.songId).toBe('c');
+    // Once every song is asked, the cycle starts over.
+    const spent = newRun(settings, big, first, { ...lost, used: ['a', 'b', 'c', 'd', 'e'], upcoming: undefined })!;
+    expect(spent.used).toHaveLength(1);
+  });
+
   it('draws afresh when the song drawn ahead left the pool', () => {
     const run = newRun({ kind: 'intro', group: 'all' }, pool, first)!;
     const next = nextSong(nameIt({ ...run, upcoming: { songId: 'gone', start: 0 } }), pool, first);
