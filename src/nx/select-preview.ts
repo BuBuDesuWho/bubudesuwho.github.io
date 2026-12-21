@@ -21,7 +21,7 @@ function fade(): void {
 }
 
 /** A song's ready-cut preview: the same clip, as its own small file (scripts/make-previews.mjs). */
-export const previewFile = (path: string): string => path.replace(/\.(ogg|m4a)$/, '.preview.$1');
+export const previewFile = (path: string): string => path.replace(/\.(ogg|m4a)$/, '.pv2.$1');
 
 export function playPreview(song: Song): void {
   if (!audio) {
