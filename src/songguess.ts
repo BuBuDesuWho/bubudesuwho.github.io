@@ -179,8 +179,8 @@ function clampDate(raw: string | null): string {
 
 // ─── Boards ─────────────────────────────────────────────────────
 
-/** Show a song on the board and load its audio. */
-async function showBoard(next: Board): Promise<void> {
+/** Show a song on the board and load its audio; `autoplay` starts the clip once it's loaded. */
+async function showBoard(next: Board, autoplay = false): Promise<void> {
   const token = ++boardToken;
   player.stop();
   clipStop = null;
@@ -210,6 +210,7 @@ async function showBoard(next: Board): Promise<void> {
   const src = audioSources(full);
   player.loadSong(src.ogg, src.m4a, src.fallback);
   showProgress(next.start);
+  if (autoplay && roundStatus(next.round) === 'playing') togglePlay();
 }
 
 async function openDaily(kind: GuessKind, date: string): Promise<void> {
@@ -261,10 +262,10 @@ function currentPool(): GuessSong[] {
   return runPool(songs, runFilter.group, topGroup);
 }
 
-async function showRunSong(): Promise<void> {
+async function showRunSong(autoplay = false): Promise<void> {
   const r = run!;
   const song = byId.get(r.round.songId)!;
-  await showBoard({ tab: 'endless', kind: r.kind, date: currentDateEst(), song, start: r.start, round: r.round, wave: `endless|${Math.random()}` });
+  await showBoard({ tab: 'endless', kind: r.kind, date: currentDateEst(), song, start: r.start, round: r.round, wave: `endless|${Math.random()}` }, autoplay);
 }
 
 function advanceEndless(): void {
@@ -276,7 +277,8 @@ function advanceEndless(): void {
   }
   saveRun(run);
   renderRunBar();
-  if (run) void showRunSong().then(() => $('sg-input').focus());
+  // Next song / New run is a click, so the browser lets the next clip start on its own.
+  if (run) void showRunSong(true).then(() => $('sg-input').focus());
 }
 
 function renderRunBar(): void {
@@ -416,8 +418,8 @@ function update(next: RoundState): void {
   render(before === 'playing' && after !== 'playing');
   renderStreak();
   if (before === 'playing' && after !== 'playing') {
-    player.stop();
-    setPlaying(false);
+    // The answer is out, so the song plays on past the clip instead of cutting off.
+    clipStop = null;
     announce(after === 'won' ? `Correct: ${b.song.name}` : `The song was ${b.song.name}`);
     finishRound(b, after);
   } else if (after === 'playing') {
@@ -443,16 +445,22 @@ function setPlaying(on: boolean): void {
 function togglePlay(): void {
   if (!board) return;
   if (player.isPlaying()) { player.pause(); clipStop = null; setPlaying(false); return; }
-  clipStop = clipEnd(board.start);
+  // A finished round plays the song from the clip on, with nothing left to hide.
+  clipStop = roundStatus(board.round) === 'playing' ? clipEnd(board.start) : null;
   player.play(board.start);
   setPlaying(true);
 }
+
+const clock = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 
 function showProgress(time: number): void {
   if (!board) return;
   const into = Math.min(CLIP_SECONDS, Math.max(0, time - board.start));
   strip.progress(into / CLIP_SECONDS);
-  $('sg-time').textContent = `0:${String(Math.floor(into)).padStart(2, '0')} / 0:${String(CLIP_SECONDS).padStart(2, '0')}`;
+  // Past the clip (the round is over and the song plays on), the clock shows the song's own time.
+  $('sg-time').textContent = time - board.start > CLIP_SECONDS
+    ? `${clock(time)} / ${clock(player.getDuration())}`
+    : `0:${String(Math.floor(into)).padStart(2, '0')} / 0:${String(CLIP_SECONDS).padStart(2, '0')}`;
 }
 
 /** Space plays and pauses the clip, and Enter goes on to the next endless song, when no field has focus. */
