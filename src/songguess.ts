@@ -651,7 +651,9 @@ function closeOptions(): void {
 
 function openOptions(query: string): void {
   const made = board?.round.guesses ?? [];
-  shown = searchGuesses(songs, query, fieldCache).filter((s) => !made.includes(s.id));
+  // Endless with a group picked only asks that group's songs, so only those are offered.
+  const offered = isEndless() ? currentPool() : songs;
+  shown = searchGuesses(offered, query, fieldCache).filter((s) => !made.includes(s.id));
   const list = $('sg-options');
   list.replaceChildren(...shown.map((s, i) => {
     const li = document.createElement('li');
