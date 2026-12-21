@@ -181,3 +181,17 @@ html.dark-mode .sg-dialog { background: var(--panel, #2a2a33); color: var(--ink,
 }
 
 .sg-result[hidden], .sg-form[hidden], .sg-cover[hidden], .sg-clip[hidden], .sg-tabs[hidden], .sg-tools[hidden] { display: none; }
+
+/* ─── Cover wall: the picked group's covers behind the page (songguess-wall.ts) ─── */
+.sg-wall { position: fixed; inset: -25% -20%; z-index: -2; overflow: hidden; transform: rotate(-8deg); pointer-events: none; }
+.sg-wall-track { display: grid; grid-template-columns: repeat(10, 1fr); gap: 14px; animation: sg-drift 120s linear infinite; }
+.sg-wall-track.sg-still { animation: none; }
+.sg-wall img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; opacity: .22; filter: saturate(1.15) blur(1.5px); background: transparent; }
+html:not(.dark-mode) .sg-wall img { opacity: .16; }
+.sg-wall-shade { position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(ellipse 60% 85% at 50% 42%, color-mix(in oklab, var(--ground, #fff) 90%, transparent), color-mix(in oklab, var(--ground, #fff) 50%, transparent)); }
+@keyframes sg-drift { to { transform: translateY(calc(-50% - 7px)); } }
+/* The board and controls frost over the wall. */
+html.nx .sg-board, html.nx .sg-tabs { backdrop-filter: blur(14px); }
+/* The body's own background would paint over the wall; the page colour comes from html. */
+body:has(.sg-page) { background: transparent !important; }

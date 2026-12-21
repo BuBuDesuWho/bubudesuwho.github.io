@@ -45,13 +45,27 @@ export function colourVars(id: string): string {
 }
 
 let wanted: string | null = null;
+let base: SongColours | null = null;
 
-/** Colour the whole page for a song; null, or the Themed setting being off, goes plain. */
+/** A group's colours as a page tint: the accent made readable, and a light wash of it for the paper. */
+export function groupColours(hex: string): SongColours {
+  const rgb = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const wash = rgb.map((v) => Math.round(v * 0.3 + 255 * 0.7).toString(16).padStart(2, '0')).join('');
+  return { ac: readableAccent(hex), ti: `#${wash}` };
+}
+
+/** The colours the page goes back to between songs (a page's own theme), in place of plain. Takes effect on the next tintPage. */
+export function setPageBase(colours: SongColours | null): void {
+  base = colours;
+}
+
+/** Colour the whole page for a song; null goes back to the page's base (else plain), and the Themed setting being off goes plain. */
 export function tintPage(id: string | null): void {
   wanted = id;
   whenThemesReady(() => {
     if (wanted !== id) return;
-    const { ac, ti } = id && prefs.themed.get() ? songColours(id) : PLAIN;
+    const themed = prefs.themed.get();
+    const { ac, ti } = !themed ? PLAIN : id ? songColours(id) : base ?? PLAIN;
     const root = document.documentElement.style;
     root.setProperty('--ac', ac);
     root.setProperty('--ti', ti);
