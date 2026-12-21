@@ -155,6 +155,8 @@
   font-variant-numeric: tabular-nums;
 }
 .bbs-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+.bbs-cross { margin: 12px 0 0; font-size: 14px; text-align: center; }
+.bbs-cross a { font-weight: 700; }
 
 .bubudle-daily-stats-btn {
   margin-left: 8px;

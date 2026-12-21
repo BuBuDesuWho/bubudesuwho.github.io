@@ -140,6 +140,11 @@ export function mountHome(all: MenuSong[]): void {
   const daily = el('a', 'nx-pill', "Today's Bubudle");
   daily.href = 'bubudle.html?mode=daily';
   acts.append(pick, daily);
+  if (!KPOP) {
+    const songGuess = el('a', 'nx-pill', "Today's Utadle");
+    songGuess.href = 'utadle.html';
+    acts.append(songGuess);
+  }
   hero.append(words, acts);
 
   const shelf = el('div', 'shelf');

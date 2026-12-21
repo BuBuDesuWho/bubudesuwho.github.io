@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { buildShareText, gradeGuess, loadRound, roundStatus, saveRound, streak, withGuess, RoundState } from './songguess-round';
+import { buildShareText, dailyStats, finishedRounds, gradeGuess, loadRound, roundStatus, saveRound, withGuess, RoundState } from './songguess-round';
 import { MAX_ATTEMPTS } from './songguess-config';
 
 const fresh = (): RoundState => ({ songId: 'ans', guesses: [], gaveUp: false });
@@ -64,6 +64,8 @@ describe('saved rounds and streak', () => {
       getItem: (k: string) => data.get(k) ?? null,
       setItem: (k: string, v: string) => { data.set(k, v); },
       removeItem: (k: string) => { data.delete(k); },
+      key: (i: number) => [...data.keys()][i] ?? null,
+      get length() { return data.size; },
     });
   });
   afterEach(() => { vi.unstubAllGlobals(); });
@@ -80,16 +82,34 @@ describe('saved rounds and streak', () => {
     expect(loadRound('intro', '2026-12-20', 'ans')).toEqual(fresh());
   });
 
+  it('keeps the archive flag of a round played after its day', () => {
+    saveRound('intro', '2026-12-18', { songId: 'ans', guesses: ['ans'], gaveUp: false, archive: true });
+    expect(loadRound('intro', '2026-12-18', 'ans').archive).toBe(true);
+    expect(loadRound('intro', '2026-12-18', 'ans').guesses).toEqual(['ans']);
+  });
+
   it('counts consecutive won days ending today or yesterday', () => {
-    const rounds: Record<string, RoundState> = {
-      '2026-12-18': { songId: 'x', guesses: ['x'], gaveUp: false },
-      '2026-12-19': { songId: 'x', guesses: ['x'], gaveUp: false },
-      '2026-12-20': { songId: 'x', guesses: [], gaveUp: false },
-    };
-    const load = (d: string) => rounds[d] ?? null;
-    expect(streak('intro', '2026-12-20', load)).toBe(2);
-    rounds['2026-12-20'] = { songId: 'x', guesses: ['a', 'x'], gaveUp: false };
-    expect(streak('intro', '2026-12-20', load)).toBe(3);
-    expect(streak('intro', '2026-12-22', load)).toBe(0);
+    const won = (date: string, guesses = ['x']) => saveRound('intro', date, { songId: 'x', guesses, gaveUp: false });
+    won('2026-12-18');
+    won('2026-12-19');
+    saveRound('intro', '2026-12-20', { songId: 'x', guesses: [], gaveUp: false });
+    expect(dailyStats('intro', '2026-12-20').currentStreak).toBe(2);
+    won('2026-12-20', ['a', 'x']);
+    expect(dailyStats('intro', '2026-12-20').currentStreak).toBe(3);
+    expect(dailyStats('intro', '2026-12-22').currentStreak).toBe(0);
+    expect(dailyStats('place', '2026-12-20').played).toBe(0);
+  });
+
+  it('reads only finished rounds of the one daily, and keeps archive days out of the numbers', () => {
+    saveRound('intro', '2026-12-19', { songId: 'x', guesses: ['a', 'b', 'x'], gaveUp: false });
+    saveRound('intro', '2026-12-20', { songId: 'x', guesses: ['a'], gaveUp: false });
+    saveRound('intro', '2026-12-10', { songId: 'x', guesses: ['a'], gaveUp: true, archive: true });
+    saveRound('place', '2026-12-20', { songId: 'x', guesses: ['x'], gaveUp: false });
+    localStorage.setItem('songguess-intro-junk', '{}');
+    localStorage.setItem('songguess-run', '{}');
+    expect(finishedRounds('intro').map((r) => r.date).sort()).toEqual(['2026-12-10', '2026-12-19']);
+    const stats = dailyStats('intro', '2026-12-20');
+    expect(stats).toMatchObject({ played: 1, wins: 1, winPct: 100, archivePlayed: 1 });
+    expect(stats.distribution).toEqual([0, 0, 1, 0]);
   });
 });

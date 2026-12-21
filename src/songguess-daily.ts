@@ -62,12 +62,17 @@ export function guessSongs(index: MenuSong[], pool: PoolSong[]): GuessSong[] {
 /** Lines starting before this are the intro's ground; the random place leaves them out when it can. */
 const PLACE_MIN_START = 20;
 
+/** Where a random-place clip may start: the song's timed lines, past the intro when it has any there. */
+export function placeStarts(song: GuessSong): number[] {
+  const later = song.lines.filter((l) => l[0] >= PLACE_MIN_START);
+  return (later.length ? later : song.lines).map((l) => l[0]);
+}
+
 /** Where the random-place clip starts: a timed line of the song, fixed by the date. */
 export function placeStart(song: GuessSong, date: string): number {
-  const later = song.lines.filter((l) => l[0] >= PLACE_MIN_START);
-  const from = later.length ? later : song.lines;
+  const from = placeStarts(song);
   if (from.length === 0) return 0;
-  return from[seedFromString(`songguess-place|${song.id}|${date}`) % from.length][0];
+  return from[seedFromString(`songguess-place|${song.id}|${date}`) % from.length];
 }
 
 const scopeOf = (kind: GuessKind) => `songguess:${kind}`;

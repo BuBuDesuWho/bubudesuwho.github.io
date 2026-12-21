@@ -37,10 +37,10 @@ initUiMode();
 // Favorite-member buddy portrait (every page, no-op when no favorite set).
 initBuddy();
 
-// The Voice Guide only has Love-Live dossiers, so hide its nav link on the
-// kpop build (the sidebar partial is shared by both modes).
+// The Voice Guide only has Love-Live dossiers and Utadle is Love Live only, so
+// hide their nav links on the kpop build (the sidebar partial is shared by both modes).
 if (import.meta.env.VITE_APP_MODE === 'kpop') {
-  document.querySelectorAll('.guide-nav-link').forEach(el => {
+  document.querySelectorAll('.guide-nav-link, .anime-only-nav-link').forEach(el => {
     (el.closest('li') ?? el).remove();
   });
 }

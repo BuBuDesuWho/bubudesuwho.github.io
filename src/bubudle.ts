@@ -1482,6 +1482,8 @@ function showDailyStats(animate = false): void {
     // while the finished daily is the one on screen.
     onShare: stored && checked && dailyResultCorrect !== null ? (btn) => shareDailyResult(btn) : undefined,
     onPractice: () => switchMode('infinite'),
+    // Utadle is Love Live only for now.
+    crossLink: import.meta.env.VITE_APP_MODE === 'kpop' ? undefined : { text: 'Name the song from a clip in Utadle', href: 'utadle.html' },
   });
 }
 

@@ -10,14 +10,19 @@
 <script>try{if(localStorage.getItem('theme')==='dark')document.documentElement.classList.add('dark-mode')}catch(e){}</script>
 
 <title>Utadle – Daily Song Puzzle | BubuDesuWho</title>
-<meta name="description" content="Hear a short clip from a Love Live song and name it in four tries. Two dailies: the intro, and a clip from somewhere inside the song.">
+<meta name="description" content="Hear a short clip from a Love Live song and name it in four tries. Two dailies, the intro and a clip from inside the song, plus an endless mode.">
 <link rel="canonical" href="https://bubudesuwho.vercel.app/utadle.html">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="BubuDesuWho">
 <meta property="og:title" content="Utadle – Daily Song Puzzle | BubuDesuWho">
-<meta property="og:description" content="Hear a short clip from a Love Live song and name it in four tries. Two dailies: the intro, and a clip from somewhere inside the song.">
+<meta property="og:description" content="Hear a short clip from a Love Live song and name it in four tries. Two dailies, the intro and a clip from inside the song, plus an endless mode.">
 <meta property="og:url" content="https://bubudesuwho.vercel.app/utadle.html">
-<meta name="twitter:card" content="summary">
+<meta property="og:image" content="https://bubudesuwho.vercel.app/css/images/og/utadle.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Utadle: name the Love Live! song from a ten-second clip">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://bubudesuwho.vercel.app/css/images/og/utadle.jpg">
 
 <link rel="icon" type="image/png" href="favicon-32x32.png" sizes="32x32">
 <link rel="icon" type="image/png" href="favicon-16x16.png" sizes="16x16">
@@ -46,13 +51,42 @@
 
   <div class="container"><div class="row"><div class="col-xs-12 sg-page">
 
-    <div id="sg-tabs" class="sg-tabs" role="tablist" aria-label="Which daily"></div>
-    <p class="sg-date"><span id="sg-label"></span> · <span id="sg-date"></span> · Next in <span id="sg-countdown">--:--:--</span> · <span id="sg-streak"></span></p>
+    <div class="sg-hero">
+      <p class="sg-tag">Name the Love Live! song from a ten-second clip.</p>
+      <div class="sg-tools">
+        <button id="sg-help" type="button" class="sg-tool" aria-haspopup="dialog" title="How to play">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17.2v.1"/></svg>
+          <span>How to play</span>
+        </button>
+        <button id="sg-stats" type="button" class="sg-tool" aria-haspopup="dialog" title="Stats">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V5M19 20v-6"/></svg>
+          <span>Stats</span>
+        </button>
+      </div>
+    </div>
+
+    <div id="sg-tabs" class="sg-tabs" role="tablist" aria-label="Game"></div>
+
+    <div id="sg-daily-bar" class="sg-meta">
+      <div class="sg-stepper">
+        <button id="sg-prev" type="button" class="sg-step" aria-label="Previous day">&#8249;</button>
+        <span id="sg-date" class="sg-day"></span>
+        <button id="sg-next" type="button" class="sg-step" aria-label="Next day">&#8250;</button>
+        <button id="sg-today" type="button" class="sg-today" hidden>Back to today</button>
+      </div>
+      <p class="sg-facts"><span id="sg-archive" class="sg-archive" hidden>Archive · doesn't count toward streaks</span><span id="sg-next-in">Next in <span id="sg-countdown">--:--:--</span></span><span id="sg-streak"></span></p>
+    </div>
+
+    <div id="sg-endless-bar" class="sg-meta" hidden>
+      <div id="sg-groups" class="sg-chips" role="group" aria-label="Group"></div>
+      <div id="sg-kinds" class="sg-seg" role="group" aria-label="Clip"></div>
+      <p class="sg-score"><span>Score <b id="sg-run-score">0</b></span><span>Best <b id="sg-run-best">0</b></span></p>
+    </div>
 
     <section id="sg-board" class="sg-board" aria-live="polite">
       <div class="sg-clip">
         <button id="sg-play" type="button" class="sg-play" aria-label="Play the clip"><span aria-hidden="true">&#9654;</span></button>
-        <div class="sg-bar"><div id="sg-fill" class="sg-fill"></div></div>
+        <div id="sg-wave" class="sg-wave"></div>
         <span id="sg-time" class="sg-time">0:00 / 0:10</span>
       </div>
       <p id="sg-notice" class="sg-notice" role="status" hidden></p>
@@ -70,17 +104,39 @@
       </form>
 
       <div id="sg-result" class="sg-result" hidden>
-        <img id="sg-cover" class="sg-cover" alt="" width="160" height="160">
+        <div class="sg-sleeve"><img id="sg-cover" class="sg-cover" alt="" width="180" height="180"></div>
         <div class="sg-answer">
           <p id="sg-verdict" class="sg-verdict"></p>
           <h2 id="sg-song" class="sg-song"></h2>
           <p id="sg-song-jp" class="sg-song-jp"></p>
-          <p class="sg-links"><a id="sg-open" href="#">Play it in the singer quiz</a></p>
-          <button id="sg-share" type="button" class="btn btn-primary sg-main">Share</button>
-          <span id="sg-copied" class="sg-copied" role="status"></span>
+          <p id="sg-group" class="sg-group"></p>
+          <div class="sg-actions">
+            <button id="sg-again" type="button" class="btn btn-primary sg-main" hidden>Next song</button>
+            <button id="sg-share" type="button" class="btn btn-primary sg-main">Share</button>
+            <button id="sg-show-stats" type="button" class="btn btn-default sg-quiet">Stats</button>
+          </div>
+          <p class="sg-links"><a id="sg-open" href="#">Play it in the singer quiz</a><span id="sg-copied" class="sg-copied" role="status"></span></p>
         </div>
       </div>
     </section>
+
+    <dialog id="sg-howto" class="sg-dialog" aria-labelledby="sg-howto-title">
+      <button type="button" class="sg-dialog-x" aria-label="Close">&times;</button>
+      <h2 id="sg-howto-title">How to play</h2>
+      <ol>
+        <li>Press play to hear ten seconds of a Love Live! song.</li>
+        <li>Search for the song's name and pick it from the list. You get four tries.</li>
+        <li>A wrong guess from the same group as the answer turns amber.</li>
+      </ol>
+      <h3>Three ways to play</h3>
+      <dl>
+        <dt>Intro</dt><dd>The first ten seconds. One song a day.</dd>
+        <dt>Random place</dt><dd>Ten seconds from somewhere inside the song. One song a day.</dd>
+        <dt>Endless</dt><dd>Songs back to back until one gets away. Pick a group and a clip type, and beat your best run.</dd>
+      </dl>
+      <p>A new daily song comes at midnight New York time. Use the arrows by the date to play days you missed.</p>
+      <button type="button" class="btn btn-primary sg-main sg-dialog-ok">Play</button>
+    </dialog>
 
   </div></div></div>
 </div>

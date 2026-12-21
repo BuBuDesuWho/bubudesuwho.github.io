@@ -29,6 +29,10 @@ export interface StatsModalOptions {
   animate?: boolean;
   onShare?: (btn: HTMLButtonElement) => void;
   onPractice?: () => void;
+  /** The practice button's text; Bubudle's names its Infinite mode. */
+  practiceLabel?: string;
+  /** A link to the site's other daily game, under the buttons. */
+  crossLink?: { text: string; href: string };
 }
 
 let root: HTMLElement | null = null;
@@ -212,7 +216,7 @@ export function openStatsModal(opts: StatsModalOptions): void {
     actions.appendChild(share);
   }
   if (opts.onPractice) {
-    const practice = el('button', 'btn btn-default bbs-practice', 'Keep playing (Infinite)');
+    const practice = el('button', 'btn btn-default bbs-practice', opts.practiceLabel ?? 'Keep playing (Infinite)');
     practice.type = 'button';
     practice.title = 'Random clips that never touch your daily stats';
     practice.addEventListener('click', () => { closeStatsModal(); opts.onPractice!(); });
@@ -220,6 +224,13 @@ export function openStatsModal(opts: StatsModalOptions): void {
   }
   footer.appendChild(actions);
   dialog.appendChild(footer);
+  if (opts.crossLink) {
+    const p = el('p', 'bbs-cross');
+    const a = el('a', '', opts.crossLink.text);
+    a.href = opts.crossLink.href;
+    p.appendChild(a);
+    dialog.appendChild(p);
+  }
 
   host.replaceChildren(dialog);
   host.hidden = false;

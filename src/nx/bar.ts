@@ -7,6 +7,7 @@ const KPOP = import.meta.env.VITE_APP_MODE === 'kpop';
 const LINKS: [label: string, href: string][] = [
   ['Songs', 'play.html'],
   ['Bubudle', 'bubudle.html?mode=daily'],
+  ...(KPOP ? [] : [['Utadle', 'utadle.html'] as [string, string]]),
   ['Stats', 'stats.html'],
   ...(KPOP ? [] : [['Voice guide', 'guide.html'] as [string, string]]),
   ['Changelog', 'changelog.html'],
@@ -14,7 +15,7 @@ const LINKS: [label: string, href: string][] = [
   ['About', 'index.html#about'],
 ];
 /** Links with room in the bar itself on a wide screen; the menu lists all of them. */
-const IN_BAR = 2;
+const IN_BAR = KPOP ? 2 : 3;
 
 let middle: HTMLElement | null = null;
 

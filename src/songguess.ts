@@ -1,55 +1,94 @@
 import { loadIndex, loadBubudlePool, loadSongById, contentUrl } from './config';
-import { buildMenu } from './ui-menu';
+import { buildMenu, menuGroups } from './ui-menu';
 import { initThemeToggle } from './ui-about';
 import { audioSources } from './game';
 import * as player from './player';
 import { setCoverSrc } from './thumbs';
 import { rankSongs, SearchFields } from './menu-discovery';
-import { currentDateEst, formatHms, msUntilNextEstMidnight, rolloverFor } from './bubudle-daily';
+import { currentDateEst, formatDailyDate, formatHms, msUntilNextEstMidnight, rolloverFor, shiftDate } from './bubudle-daily';
 import { getStorage, setStorage } from './storage';
 import { announce } from './notice';
 import { trackSongGuessFinish, trackSongGuessStart } from './events';
-import { CLIP_SECONDS, GAME_NAME, GAME_PAGE, GuessKind, KINDS, MAX_ATTEMPTS, parseKind } from './songguess-config';
-import { GuessManifest, GuessSong, clipEnd, guessSongs, pickGuess } from './songguess-daily';
-import { RoundState, RoundStatus, buildShareText, gradeGuess, loadRound, roundStatus, saveRound, streak, withGuess } from './songguess-round';
+import { groupLabel, parentGroupOf } from './groups';
+import { penlightWave, clearPenlights } from './penlights';
+import { shake } from './bubudle-reveal';
+import { reducedMotion } from './motion';
+import { songColours, tintPage } from './nx/tint';
+import { openStatsModal } from './bubudle-stats-modal';
+import { CLIP_SECONDS, GAME_NAME, GAME_PAGE, GuessKind, KINDS, MAX_ATTEMPTS, TABS, Tab, parseKind, parseTab } from './songguess-config';
+import { GUESS_START, GuessManifest, GuessSong, clipEnd, guessSongs, pickGuess } from './songguess-daily';
+import { RoundState, RoundStatus, buildShareText, dailyStats, gradeGuess, loadRound, roundStatus, saveRound, withGuess } from './songguess-round';
+import {
+  RunSettings, RunState, buildRunShareText, loadBest, loadRun, newRun, nextSong, recordBest, runOver, runPool, runScore, saveRun,
+} from './songguess-run';
+import { Strip, mountStrip } from './songguess-viz';
 import './songguess.css';
 
-// The guess-the-song page: two dailies (the intro, and a clip from somewhere
-// in the song) answered from a search box that only takes songs in the game.
+// Utadle: two dailies (the intro, and a clip from somewhere in the song) and
+// an endless run, all answered from a search box that only takes songs in the
+// game.
 
-const KIND_KEY = 'songguess-kind';
+const TAB_KEY = 'songguess-kind';
+const RUN_FILTER_KEY = 'songguess-run-filter';
+const HOWTO_KEY = 'songguess-howto-seen';
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
 interface Board {
+  tab: Tab;
   kind: GuessKind;
+  /** The daily's date; today for an endless song. */
   date: string;
   song: GuessSong;
   start: number;
   round: RoundState;
+  /** Seed of the clip strip's shape. */
+  wave: string;
 }
 
 let songs: GuessSong[] = [];
+let byId = new Map<string, GuessSong>();
 let manifest: GuessManifest = { intro: {}, place: {} };
 let board: Board | null = null;
+let run: RunState | null = null;
+let runFilter: RunSettings = { kind: 'intro', group: 'all' };
 let clipStop: number | null = null;
 let boardToken = 0;
+let strip: Strip;
 
 const fieldCache = new Map<string, SearchFields>();
 let selected: GuessSong | null = null;
 let active = -1;
 let shown: GuessSong[] = [];
 
+const topGroup = (slug: string): string => parentGroupOf(slug) ?? slug;
+const isEndless = () => board?.tab === 'endless';
+
 // ─── Round start and finish ─────────────────────────────────────
 // Everything that should happen when a round opens or ends goes in these two.
 
-/** A daily's board is up, possibly with guesses already saved or the round already over. */
+/** Endless songs report under their own scope, so they don't mix with the dailies. */
+const eventScope = (b: Board) => (b.tab === 'endless' ? `endless-${b.kind}` : b.kind);
+
+/** A board is up, possibly with guesses already saved or the round already over. */
 function startRound(b: Board): void {
-  if (roundStatus(b.round) === 'playing') trackSongGuessStart(b.kind, b.date);
+  if (roundStatus(b.round) === 'playing') trackSongGuessStart(eventScope(b), b.date);
 }
 
-/** The round just ended (won, or lost by tries or giving up). Not called when a finished daily is only reopened. */
+/** The round just ended (won, or lost by tries or giving up). Not called when a finished round is only reopened. */
 function finishRound(b: Board, status: RoundStatus): void {
-  trackSongGuessFinish(b.kind, status === 'won', b.round.guesses.length);
+  trackSongGuessFinish(eventScope(b), status === 'won', b.round.guesses.length);
+  if (status === 'won') {
+    // The song's own accent, the colour the page has just turned.
+    penlightWave([songColours(b.song.id).ac], { firstTry: b.round.guesses.length === 1 });
+  }
+  if (b.tab !== 'endless') {
+    // The stats follow the reveal, like Bubudle's, once the cover has turned over.
+    const token = boardToken;
+    if (b.date === currentDateEst()) setTimeout(() => { if (token === boardToken) showStats(true); }, reducedMotion() ? 300 : 1500);
+    return;
+  }
+  if (run && runOver(run)) recordBest(run, runScore(run));
+  renderRunBar();
 }
 
 // ─── Page ───────────────────────────────────────────────────────
@@ -58,10 +97,11 @@ export async function initSongGuessPage(): Promise<void> {
   document.title = `${GAME_NAME} – Daily Song Puzzle | BubuDesuWho`;
   $('sg-title').textContent = GAME_NAME;
   initThemeToggle();
+  strip = mountStrip($('sg-wave'));
 
   if (import.meta.env.VITE_APP_MODE === 'kpop') {
     notice('This game is Love Live only for now.');
-    $('sg-board').querySelectorAll('.sg-clip, .sg-form').forEach((el) => ((el as HTMLElement).hidden = true));
+    document.querySelectorAll<HTMLElement>('.sg-clip, .sg-form, .sg-tabs, .sg-meta, .sg-tools').forEach((el) => (el.hidden = true));
     return;
   }
 
@@ -81,13 +121,26 @@ export async function initSongGuessPage(): Promise<void> {
 
   const [index, pool, pins] = await Promise.all([loadIndex(), loadBubudlePool(), loadManifest()]);
   songs = guessSongs(index, pool);
+  byId = new Map(songs.map((s) => [s.id, s]));
   manifest = pins;
   buildMenu(index);
+  runFilter = loadRunFilter();
+  run = loadRun(new Set(byId.keys()));
+  if (run) runFilter = { kind: run.kind, group: run.group };
 
   buildTabs();
+  buildRunFilters();
   wireForm();
+  wireHowTo();
   $('sg-play').addEventListener('click', togglePlay);
-  $('sg-share').addEventListener('click', () => void share());
+  $('sg-share').addEventListener('click', () => void share().then((said) => { if (said) $('sg-copied').textContent = said; }));
+  $('sg-again').addEventListener('click', advanceEndless);
+  $('sg-stats').addEventListener('click', () => showStats(false));
+  $('sg-show-stats').addEventListener('click', () => showStats(false));
+  $('sg-prev').addEventListener('click', () => stepDay(-1));
+  $('sg-next').addEventListener('click', () => stepDay(1));
+  $('sg-today').addEventListener('click', () => { if (board) void openDaily(board.kind, currentDateEst()); });
+  document.addEventListener('keydown', onKey);
   const cover = $<HTMLImageElement>('sg-cover');
   cover.addEventListener('error', () => {
     cover.dataset.fails = String(Number(cover.dataset.fails ?? 0) + 1);
@@ -96,7 +149,12 @@ export async function initSongGuessPage(): Promise<void> {
   tick();
   setInterval(tick, 1000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
-  await openBoard(parseKind(new URLSearchParams(location.search).get('daily') ?? getStorage(KIND_KEY)), currentDateEst());
+
+  const params = new URLSearchParams(location.search);
+  const tab = parseTab(params.get('mode') === 'endless' ? 'endless' : params.get('daily') ?? getStorage(TAB_KEY));
+  if (tab === 'endless') await openEndless();
+  else await openDaily(tab, clampDate(params.get('date')));
+  if (!getStorage(HOWTO_KEY)) openHowTo();
 }
 
 async function loadManifest(): Promise<GuessManifest> {
@@ -113,75 +171,214 @@ function notice(text: string): void {
   el.hidden = !text;
 }
 
-// ─── Board ──────────────────────────────────────────────────────
+function clampDate(raw: string | null): string {
+  const today = currentDateEst();
+  if (!raw || !/^\d{4}-\d{2}-\d{2}$/.test(raw)) return today;
+  return raw < GUESS_START ? GUESS_START : raw > today ? today : raw;
+}
 
-async function openBoard(kind: GuessKind, date: string): Promise<void> {
+// ─── Boards ─────────────────────────────────────────────────────
+
+/** Show a song on the board and load its audio. */
+async function showBoard(next: Board): Promise<void> {
   const token = ++boardToken;
   player.stop();
   clipStop = null;
-  setStorage(KIND_KEY, kind);
+  setPlaying(false);
+  clearPenlights();
+  tintPage(null);
   notice('');
-  const pick = pickGuess(kind, date, songs, manifest);
-  const label = KINDS.find((k) => k.kind === kind)!;
-  $('sg-label').textContent = label.label;
-  $('sg-date').textContent = date;
-  document.querySelectorAll<HTMLElement>('#sg-tabs [role=tab]').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.kind === kind)));
-  if (!pick) { notice('No song to ask about today.'); return; }
-
-  const round = loadRound(kind, date, pick.song.id);
-  board = { kind, date, song: pick.song, start: pick.start, round };
-  $('sg-streak').textContent = streakText(kind, date);
+  board = next;
+  setStorage(TAB_KEY, next.tab);
+  document.querySelectorAll<HTMLElement>('#sg-tabs [role=tab]').forEach((t) => {
+    const on = t.dataset.tab === next.tab;
+    t.setAttribute('aria-selected', String(on));
+    t.tabIndex = on ? 0 : -1;
+  });
+  $('sg-daily-bar').hidden = next.tab === 'endless';
+  $('sg-endless-bar').hidden = next.tab !== 'endless';
+  $('sg-stats').hidden = next.tab === 'endless';
+  strip.draw(next.wave);
   resetInput();
-  render();
-  startRound(board);
+  render(false);
+  startRound(next);
 
   // The answer's song file gives the audio path; it isn't read for anything else.
-  const full = await loadSongById(pick.song.id);
+  const full = await loadSongById(next.song.id);
   if (token !== boardToken) return;
   if (!full) { notice("Couldn't load this song. Reload to try again."); return; }
   const src = audioSources(full);
   player.loadSong(src.ogg, src.m4a, src.fallback);
-  showProgress(board.start);
+  showProgress(next.start);
 }
 
-function streakText(kind: GuessKind, date: string): string {
-  const n = streak(kind, date);
-  return n > 0 ? `Streak ${n}` : 'No streak yet';
+async function openDaily(kind: GuessKind, date: string): Promise<void> {
+  const pick = pickGuess(kind, date, songs, manifest);
+  const today = currentDateEst();
+  $('sg-date').textContent = formatDailyDate(date);
+  $('sg-prev').toggleAttribute('disabled', date <= GUESS_START);
+  $('sg-next').toggleAttribute('disabled', date >= today);
+  $('sg-today').hidden = date === today;
+  $('sg-archive').hidden = date === today;
+  $('sg-next-in').hidden = date !== today;
+  history.replaceState(null, '', `?daily=${kind}${date === today ? '' : `&date=${date}`}`);
+  if (!pick) { notice('No song to ask about on this day.'); return; }
+  await showBoard({ tab: kind, kind, date, song: pick.song, start: pick.start, round: loadRound(kind, date, pick.song.id), wave: `${kind}|${date}` });
+  renderStreak();
 }
 
-function render(): void {
+function stepDay(by: number): void {
+  if (!board || isEndless()) return;
+  const date = shiftDate(board.date, by);
+  if (date < GUESS_START || date > currentDateEst()) return;
+  void openDaily(board.kind, date);
+}
+
+function renderStreak(): void {
+  if (!board || isEndless()) return;
+  const n = dailyStats(board.kind, currentDateEst()).currentStreak;
+  $('sg-streak').textContent = n > 0 ? `Streak ${n}` : 'No streak yet';
+}
+
+async function openEndless(): Promise<void> {
+  history.replaceState(null, '', '?mode=endless');
+  const pool = currentPool();
+  // A run with a filter that no longer matches the chips starts over.
+  if (!run || run.kind !== runFilter.kind || run.group !== runFilter.group || !pool.some((s) => s.id === run!.round.songId)) {
+    run = newRun(runFilter, pool);
+    saveRun(run);
+  }
+  renderRunBar();
+  if (!run) {
+    board = null;
+    notice('No songs in the game for this group yet.');
+    return;
+  }
+  await showRunSong();
+}
+
+function currentPool(): GuessSong[] {
+  return runPool(songs, runFilter.group, topGroup);
+}
+
+async function showRunSong(): Promise<void> {
+  const r = run!;
+  const song = byId.get(r.round.songId)!;
+  await showBoard({ tab: 'endless', kind: r.kind, date: currentDateEst(), song, start: r.start, round: r.round, wave: `endless|${Math.random()}` });
+}
+
+function advanceEndless(): void {
+  if (!run) return;
+  if (runOver(run)) {
+    run = newRun(runFilter, currentPool());
+  } else {
+    run = nextSong(run, currentPool());
+  }
+  saveRun(run);
+  renderRunBar();
+  if (run) void showRunSong().then(() => $('sg-input').focus());
+}
+
+function renderRunBar(): void {
+  const score = run ? runScore(run) : 0;
+  $('sg-run-score').textContent = String(score);
+  // A run past the saved best is the best already, before it's over and saved.
+  $('sg-run-best').textContent = String(Math.max(score, loadBest(runFilter)));
+  document.querySelectorAll<HTMLElement>('#sg-groups button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.group === runFilter.group)));
+  document.querySelectorAll<HTMLElement>('#sg-kinds button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.kind === runFilter.kind)));
+}
+
+function loadRunFilter(): RunSettings {
+  try {
+    const raw = JSON.parse(getStorage(RUN_FILTER_KEY) ?? '{}') as Partial<RunSettings>;
+    return { kind: parseKind(raw.kind ?? null), group: typeof raw.group === 'string' ? raw.group : 'all' };
+  } catch { return { kind: 'intro', group: 'all' }; }
+}
+
+function setRunFilter(change: Partial<RunSettings>): void {
+  const next = { ...runFilter, ...change };
+  if (next.kind === runFilter.kind && next.group === runFilter.group) return;
+  // Leaving a run part way still counts it toward the best.
+  if (run) recordBest(run, runScore(run));
+  runFilter = next;
+  setStorage(RUN_FILTER_KEY, JSON.stringify(next));
+  run = null;
+  void openEndless();
+}
+
+// ─── Drawing the board ──────────────────────────────────────────
+
+function render(justEnded: boolean): void {
   const b = board!;
   const status = roundStatus(b.round);
-  const byId = new Map(songs.map((s) => [s.id, s]));
+  const answerGroup = topGroup(b.song.group);
 
-  const tries = $('sg-tries');
-  tries.replaceChildren(...Array.from({ length: MAX_ATTEMPTS }, (_, i) => {
+  $('sg-tries').replaceChildren(...Array.from({ length: MAX_ATTEMPTS }, (_, i) => {
     const li = document.createElement('li');
     const id = b.round.guesses[i];
-    if (id) {
-      const mark = gradeGuess(b.song.id, id);
-      li.className = `sg-try sg-${mark}`;
-      li.textContent = `${mark === 'hit' ? '✓' : '✗'} ${byId.get(id)?.name ?? id}`;
-    } else {
-      li.className = 'sg-try sg-empty';
-      li.textContent = `Try ${i + 1}`;
+    if (!id) {
+      const gaveUp = b.round.gaveUp && i === b.round.guesses.length;
+      li.className = `sg-try sg-empty${gaveUp ? ' sg-gaveup' : ''}`;
+      li.textContent = gaveUp ? 'Gave up' : `Try ${i + 1}`;
+      return li;
     }
+    const guess = byId.get(id);
+    const hit = gradeGuess(b.song.id, id) === 'hit';
+    const close = !hit && !!guess && topGroup(guess.group) === answerGroup;
+    li.className = `sg-try ${hit ? 'sg-hit' : close ? 'sg-close' : 'sg-miss'}`;
+    const thumb = document.createElement('img');
+    thumb.className = 'sg-thumb';
+    thumb.alt = '';
+    thumb.width = thumb.height = 40;
+    thumb.loading = 'lazy';
+    // Both the thumbnail and the full cover missing would leave a broken icon.
+    let fails = 0;
+    thumb.addEventListener('error', () => { if (++fails >= 2) thumb.hidden = true; });
+    if (guess?.cover) setCoverSrc(thumb, guess.cover);
+    else thumb.hidden = true;
+    const words = document.createElement('span');
+    words.className = 'sg-try-words';
+    const name = document.createElement('span');
+    name.className = 'sg-try-name';
+    name.textContent = guess?.name ?? id;
+    const sub = document.createElement('span');
+    sub.className = 'sg-try-sub';
+    sub.textContent = guess ? groupLabel(guess.group) : '';
+    words.append(name, sub);
+    const badge = document.createElement('span');
+    badge.className = 'sg-badge';
+    badge.textContent = hit ? 'Correct' : close ? 'Same group' : 'Wrong';
+    li.append(thumb, words, badge);
     return li;
   }));
 
   const over = status !== 'playing';
   $<HTMLFormElement>('sg-form').hidden = over;
   $('sg-result').hidden = !over;
-  if (over) showAnswer(b, status);
+  if (over) showAnswer(b, status, justEnded);
 }
 
-function showAnswer(b: Board, status: RoundStatus): void {
-  $('sg-verdict').textContent = status === 'won'
-    ? `Got it in ${b.round.guesses.length} of ${MAX_ATTEMPTS}.`
-    : 'Not this time. It was:';
+function showAnswer(b: Board, status: RoundStatus, animate: boolean): void {
+  const endless = b.tab === 'endless';
+  const lost = endless && status === 'lost';
+  const tries = b.round.guesses.length;
+  let verdict: string;
+  if (endless && status === 'won') verdict = `Named it${tries === 1 ? ' first try' : ''}. ${runScore(run!)} in a row.`;
+  else if (lost) {
+    const score = runScore(run!);
+    const best = loadBest(run!);
+    verdict = score === 0 ? 'That one got away. It was:'
+      : `Run over: ${score} in a row.${score > best ? ' A new best!' : ` Best ${best}.`} It was:`;
+  } else verdict = status === 'won' ? (tries === 1 ? 'First try!' : `Got it in ${tries} of ${MAX_ATTEMPTS}.`) : 'Not this time. It was:';
+  $('sg-verdict').textContent = verdict;
   $('sg-song').textContent = b.song.name;
   $('sg-song-jp').textContent = b.song.name_jp ?? '';
+  $('sg-group').textContent = [groupLabel(b.song.group), b.song.album].filter(Boolean).join(' · ');
   $<HTMLAnchorElement>('sg-open').href = `play.html#${b.song.id}`;
+  $('sg-again').hidden = !endless;
+  $('sg-again').textContent = lost ? 'New run' : 'Next song';
+  $('sg-share').hidden = endless && !lost;
+  $('sg-show-stats').hidden = endless;
   const cover = $<HTMLImageElement>('sg-cover');
   cover.hidden = !b.song.cover;
   if (b.song.cover) {
@@ -190,26 +387,46 @@ function showAnswer(b: Board, status: RoundStatus): void {
     setCoverSrc(cover, b.song.cover);
   }
   $('sg-copied').textContent = '';
+  tintPage(b.song.id);
+  const result = $('sg-result');
+  result.classList.remove('sg-reveal', 'sg-won');
+  if (status === 'won') result.classList.add('sg-won');
+  if (animate && !reducedMotion()) {
+    void result.offsetWidth; // restart the animation on a board that's revealed twice in a row
+    result.classList.add('sg-reveal');
+  }
+  if (animate && endless) setTimeout(() => $('sg-again').focus({ preventScroll: true }), 50);
 }
 
 /** Apply a change to the round, save it, redraw, and report the end of the round once. */
 function update(next: RoundState): void {
   const b = board!;
   if (next === b.round) return;
+  // A daily first played after its day is an archive play.
+  if (b.tab !== 'endless' && b.date < currentDateEst() && b.round.guesses.length === 0 && !b.round.gaveUp) next = { ...next, archive: true };
   const before = roundStatus(b.round);
   b.round = next;
-  saveRound(b.kind, b.date, next);
+  if (b.tab === 'endless') {
+    run = { ...run!, round: next };
+    saveRun(run);
+  } else {
+    saveRound(b.kind, b.date, next);
+  }
   const after = roundStatus(next);
-  render();
-  $('sg-streak').textContent = streakText(b.kind, b.date);
+  render(before === 'playing' && after !== 'playing');
+  renderStreak();
   if (before === 'playing' && after !== 'playing') {
     player.stop();
     setPlaying(false);
     announce(after === 'won' ? `Correct: ${b.song.name}` : `The song was ${b.song.name}`);
     finishRound(b, after);
   } else if (after === 'playing') {
-    const last = gradeGuess(b.song.id, next.guesses[next.guesses.length - 1]);
-    announce(last === 'hit' ? 'Correct' : `Wrong. ${MAX_ATTEMPTS - next.guesses.length} tries left`);
+    const last = next.guesses[next.guesses.length - 1];
+    const lastRow = $('sg-tries').children[next.guesses.length - 1] as HTMLElement | undefined;
+    if (lastRow) shake(lastRow);
+    const close = byId.get(last) && topGroup(byId.get(last)!.group) === topGroup(b.song.group);
+    const left = MAX_ATTEMPTS - next.guesses.length;
+    announce(`Wrong${close ? ', but the same group' : ''}. ${left} ${left === 1 ? 'try' : 'tries'} left`);
   }
 }
 
@@ -219,6 +436,8 @@ function setPlaying(on: boolean): void {
   const btn = $('sg-play');
   btn.setAttribute('aria-label', on ? 'Pause the clip' : 'Play the clip');
   btn.firstElementChild!.textContent = on ? '❚❚' : '▶';
+  btn.classList.toggle('sg-playing', on);
+  strip?.playing(on);
 }
 
 function togglePlay(): void {
@@ -232,32 +451,124 @@ function togglePlay(): void {
 function showProgress(time: number): void {
   if (!board) return;
   const into = Math.min(CLIP_SECONDS, Math.max(0, time - board.start));
-  $('sg-fill').style.width = `${(into / CLIP_SECONDS) * 100}%`;
+  strip.progress(into / CLIP_SECONDS);
   $('sg-time').textContent = `0:${String(Math.floor(into)).padStart(2, '0')} / 0:${String(CLIP_SECONDS).padStart(2, '0')}`;
 }
 
-// ─── Tabs and countdown ─────────────────────────────────────────
+/** Space plays and pauses the clip, and Enter goes on to the next endless song, when no field has focus. */
+function onKey(e: KeyboardEvent): void {
+  const t = e.target as HTMLElement;
+  if (t.closest('input, textarea, select, button, a, dialog[open]') || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === ' ') { e.preventDefault(); togglePlay(); }
+  else if (e.key === 'Enter' && isEndless() && !$('sg-result').hidden) { e.preventDefault(); advanceEndless(); }
+}
+
+// ─── Tabs, filters and countdown ────────────────────────────────
 
 function buildTabs(): void {
   const tabs = $('sg-tabs');
-  for (const { kind, label, blurb } of KINDS) {
+  for (const { tab, label, sub } of TABS) {
     const b = document.createElement('button');
     b.type = 'button';
     b.setAttribute('role', 'tab');
+    b.dataset.tab = tab;
+    b.title = tab === 'endless' ? 'Songs back to back until one gets away' : KINDS.find((k) => k.kind === tab)!.blurb;
+    const big = document.createElement('span');
+    big.className = 'sg-tab-label';
+    big.textContent = label;
+    const small = document.createElement('span');
+    small.className = 'sg-tab-sub';
+    small.textContent = sub;
+    b.append(big, small);
+    b.addEventListener('click', () => void (tab === 'endless' ? openEndless() : openDaily(tab, currentDateEst())));
+    tabs.append(b);
+  }
+  tabs.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    const all = [...tabs.querySelectorAll<HTMLElement>('[role=tab]')];
+    const at = all.indexOf(document.activeElement as HTMLElement);
+    if (at < 0) return;
+    const to = all[(at + (e.key === 'ArrowRight' ? 1 : all.length - 1)) % all.length];
+    to.focus();
+    to.click();
+  });
+}
+
+function buildRunFilters(): void {
+  const groups = $('sg-groups');
+  const chip = (slug: string, name: string, icon?: string) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'sg-chip';
+    b.dataset.group = slug;
+    b.title = slug === 'all' ? 'Every group' : name;
+    if (icon) {
+      const img = document.createElement('img');
+      img.src = icon;
+      img.alt = name;
+      b.append(img);
+    } else b.textContent = name;
+    b.addEventListener('click', () => setRunFilter({ group: slug }));
+    return b;
+  };
+  const shownGroups = menuGroups().filter((g) => songs.some((s) => topGroup(s.group) === g.slug));
+  groups.replaceChildren(chip('all', 'All'), ...shownGroups.map((g) => chip(g.slug, g.name, g.icon)));
+  if (runFilter.group !== 'all' && !shownGroups.some((g) => g.slug === runFilter.group)) runFilter = { ...runFilter, group: 'all' };
+
+  $('sg-kinds').replaceChildren(...KINDS.map(({ kind, label, blurb }) => {
+    const b = document.createElement('button');
+    b.type = 'button';
     b.dataset.kind = kind;
     b.title = blurb;
     b.textContent = label;
-    b.addEventListener('click', () => void openBoard(kind, currentDateEst()));
-    tabs.append(b);
-  }
+    b.addEventListener('click', () => setRunFilter({ kind }));
+    return b;
+  }));
+  renderRunBar();
 }
 
 function tick(): void {
   $('sg-countdown').textContent = formatHms(msUntilNextEstMidnight());
-  if (!board) return;
+  if (!board || isEndless()) return;
   const today = currentDateEst();
-  const move = rolloverFor({ shown: board.date, today, pinned: false, guessed: board.round.guesses.length > 0 });
-  if (move === 'roll') void openBoard(board.kind, today);
+  const pinned = !$('sg-today').hidden;
+  const move = rolloverFor({ shown: board.date, today, pinned, guessed: board.round.guesses.length > 0 });
+  if (move === 'roll') void openDaily(board.kind, today);
+}
+
+// ─── Stats and how to play ──────────────────────────────────────
+
+function showStats(animate: boolean): void {
+  if (!board || isEndless()) return;
+  const b = board;
+  const today = currentDateEst();
+  const status = roundStatus(b.round);
+  const label = KINDS.find((k) => k.kind === b.kind)!.label;
+  openStatsModal({
+    title: `${GAME_NAME} · ${label}`,
+    stats: dailyStats(b.kind, today),
+    outcome: status === 'won' ? b.round.guesses.length : status === 'lost' ? 'X' : null,
+    showCountdown: b.date === today,
+    animate,
+    onShare: status === 'playing' ? undefined : (btn) => void share().then((said) => { if (said) btn.textContent = said.startsWith('Copied') ? 'Copied' : 'Copy failed'; }),
+    onPractice: () => void openEndless(),
+    practiceLabel: 'Keep playing (Endless)',
+    crossLink: { text: "Who sings it? Play today's Bubudle", href: 'bubudle.html?mode=daily' },
+  });
+}
+
+function openHowTo(): void {
+  const d = $<HTMLDialogElement>('sg-howto');
+  if (!d.open) d.showModal();
+}
+
+function wireHowTo(): void {
+  const d = $<HTMLDialogElement>('sg-howto');
+  $('sg-help').addEventListener('click', openHowTo);
+  d.addEventListener('close', () => setStorage(HOWTO_KEY, '1'));
+  d.querySelectorAll('.sg-dialog-x, .sg-dialog-ok').forEach((b) => b.addEventListener('click', () => d.close()));
+  // A press on the backdrop lands on the dialog itself.
+  d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
 }
 
 // ─── Guessing ───────────────────────────────────────────────────
@@ -365,20 +676,30 @@ function wireForm(): void {
 
 // ─── Share ──────────────────────────────────────────────────────
 
-async function share(): Promise<void> {
-  if (!board) return;
-  const url = `${location.origin}${location.pathname.replace(/[^/]*$/, '')}${GAME_PAGE}?daily=${board.kind}`;
-  const text = buildShareText({
-    kind: board.kind, date: board.date, round: board.round, url,
-    streak: roundStatus(board.round) === 'won' ? streak(board.kind, board.date) : undefined,
-  });
+/** Shares the result, or copies it; says what happened when it was copied. */
+async function share(): Promise<string | null> {
+  if (!board) return null;
+  const page = `${location.origin}${location.pathname.replace(/[^/]*$/, '')}${GAME_PAGE}`;
+  let text: string;
+  if (board.tab === 'endless') {
+    if (!run) return null;
+    const kind = KINDS.find((k) => k.kind === run!.kind)!.label;
+    text = buildRunShareText(run, { kind, group: run.group === 'all' ? 'All groups' : groupLabel(run.group) }, `${page}?mode=endless`, loadBest(run));
+  } else {
+    const today = currentDateEst();
+    text = buildShareText({
+      kind: board.kind, date: board.date, round: board.round,
+      url: `${page}?daily=${board.kind}${board.date === today ? '' : `&date=${board.date}`}`,
+      streak: roundStatus(board.round) === 'won' && board.date === today ? dailyStats(board.kind, today).currentStreak : undefined,
+    });
+  }
   if (navigator.share && matchMedia('(pointer: coarse)').matches) {
-    try { await navigator.share({ text }); return; } catch (e) { if ((e as Error).name === 'AbortError') return; }
+    try { await navigator.share({ text }); return null; } catch (e) { if ((e as Error).name === 'AbortError') return null; }
   }
   try {
     await navigator.clipboard.writeText(text);
-    $('sg-copied').textContent = 'Copied to the clipboard';
+    return 'Copied to the clipboard';
   } catch {
-    $('sg-copied').textContent = 'Could not copy; select the result and copy it by hand';
+    return 'Could not copy the result';
   }
 }

@@ -20,3 +20,16 @@ export const KINDS: { kind: GuessKind; label: string; blurb: string }[] = [
 export function parseKind(raw: string | null): GuessKind {
   return raw === 'place' ? 'place' : 'intro';
 }
+
+/** The page's tabs: the two dailies, and the endless run. */
+export type Tab = GuessKind | 'endless';
+
+export const TABS: { tab: Tab; label: string; sub: string }[] = [
+  { tab: 'intro', label: 'Intro', sub: 'Daily' },
+  { tab: 'place', label: 'Random place', sub: 'Daily' },
+  { tab: 'endless', label: 'Endless', sub: 'No limit' },
+];
+
+export function parseTab(raw: string | null): Tab {
+  return raw === 'endless' ? 'endless' : parseKind(raw);
+}
