@@ -5,8 +5,8 @@ import { RoundState, roundStatus } from './songguess-round';
 import { getStorage, setStorage } from './storage';
 
 // Endless: random songs back to back, four tries each, until one gets away.
-// The score is how many were named in a row. Songs don't repeat within a run
-// until every song in the filter has been asked.
+// The score is how many were named in a row. A song doesn't repeat within a run,
+// and songs heard lately, in this run or earlier ones, are drawn less often.
 
 /** A top-level group slug, or 'all'. */
 export type RunGroup = string;
@@ -23,13 +23,31 @@ export interface RunState extends RunSettings {
   round: RoundState;
   /** Where its clip starts. */
   start: number;
-  /** Songs asked since the pool last ran out, the current one included. */
-  used: string[];
+  /** This run's songs, the current one included. None of them comes back within the run. */
+  asked: string[];
+  /** Songs heard lately, across runs, most recent last; they're less likely to be drawn again soon. */
+  heard: string[];
   /** The song after this one, drawn ahead so its clip can load in the background. */
   upcoming?: { songId: string; start: number };
 }
 
 export type Rng = () => number;
+
+/** How far back `heard` reaches; older songs count as fresh. */
+const HEARD_MAX = 200;
+/** Songs it takes for a heard song to get most of its chance back. */
+const RECOVER = 40;
+
+/**
+ * A heard song's chance against a fresh one's 1: the last song heard about 0.05,
+ * back to two thirds about 40 songs later, nearly even by 100. Repeats happen, just rarely soon.
+ */
+export function recencyWeight(heard: string[], id: string): number {
+  const at = heard.lastIndexOf(id);
+  if (at < 0) return 1;
+  const ago = heard.length - 1 - at;
+  return 1 - 0.95 * Math.exp(-ago / RECOVER);
+}
 
 /** The songs a run with this group filter asks about. `topGroup` folds subunits into their group. */
 export function runPool(songs: GuessSong[], group: RunGroup, topGroup: (slug: string) => string = (s) => s): GuessSong[] {
@@ -42,69 +60,59 @@ function clipStart(kind: GuessKind, song: GuessSong, rng: Rng): number {
   return from.length ? from[Math.floor(rng() * from.length)] : 0;
 }
 
-/** The next song: one not asked since the pool last ran out, else the pool starts over. */
-function draw(pool: GuessSong[], used: string[], rng: Rng, avoid?: string): { song: GuessSong; used: string[] } {
-  let left = pool.filter((s) => !used.includes(s.id));
-  if (left.length === 0) {
-    used = [];
-    // Starting over shouldn't hand back the song just played.
-    left = pool.length > 1 ? pool.filter((s) => s.id !== avoid) : pool;
+/** A song not yet in this run, weighted away from ones heard lately. A run that's asked the whole pool may repeat, but not the song just played. */
+function draw(pool: GuessSong[], asked: string[], heard: string[], rng: Rng): GuessSong {
+  let left = pool.filter((s) => !asked.includes(s.id));
+  if (left.length === 0) left = pool.length > 1 ? pool.filter((s) => s.id !== asked[asked.length - 1]) : pool;
+  const weights = left.map((s) => recencyWeight(heard, s.id));
+  let r = rng() * weights.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < left.length; i++) {
+    r -= weights[i];
+    if (r < 0) return left[i];
   }
-  const song = left[Math.floor(rng() * left.length)];
-  return { song, used: [...used, song.id] };
+  return left[left.length - 1];
 }
 
-/** The song after `used`'s last, by the same no-repeat rule, without marking it used yet. */
-function drawUpcoming(kind: GuessKind, pool: GuessSong[], used: string[], rng: Rng): RunState['upcoming'] {
-  const { song } = draw(pool, used, rng, used[used.length - 1]);
+const hear = (heard: string[], id: string) => [...heard, id].slice(-HEARD_MAX);
+
+function drawUpcoming(kind: GuessKind, pool: GuessSong[], asked: string[], heard: string[], rng: Rng): RunState['upcoming'] {
+  const song = draw(pool, asked, heard, rng);
   return { songId: song.id, start: clipStart(kind, song, rng) };
 }
 
-/**
- * A fresh run. `after` is the run before it: its songs stay asked, so a new run
- * doesn't bring them back before the rest of the pool, and its song drawn ahead
- * (already loaded) opens this one.
- */
+/** The run's next song: the one drawn ahead (its clip is already loading) while it still fits, else a fresh draw. */
+function take(kind: GuessKind, pool: GuessSong[], asked: string[], heard: string[], upcoming: RunState['upcoming'], rng: Rng): { song: GuessSong; start: number } {
+  const ahead = upcoming && !asked.includes(upcoming.songId) ? pool.find((s) => s.id === upcoming.songId) : undefined;
+  if (ahead) return { song: ahead, start: upcoming!.start };
+  const song = draw(pool, asked, heard, rng);
+  return { song, start: clipStart(kind, song, rng) };
+}
+
+/** A fresh run. `after` is the run before it: what was heard there carries over, and its song drawn ahead opens this one. */
 export function newRun(settings: RunSettings, pool: GuessSong[], rng: Rng = Math.random, after?: RunState | null): RunState | null {
   if (pool.length === 0) return null;
-  const ids = new Set(pool.map((s) => s.id));
-  let used = (after?.used ?? []).filter((id) => ids.has(id));
-  if (used.length >= pool.length) used = [];
-  const ahead = after?.upcoming && after.kind === settings.kind && pool.find((s) => s.id === after.upcoming!.songId && !used.includes(s.id));
-  let song: GuessSong, start: number;
-  if (ahead) {
-    song = ahead;
-    start = after!.upcoming!.start;
-    used = [...used, song.id];
-  } else {
-    ({ song, used } = draw(pool, used, rng, after?.round.songId));
-    start = clipStart(settings.kind, song, rng);
-  }
-  return { ...settings, solved: [], round: { songId: song.id, guesses: [], gaveUp: false }, start, used, upcoming: drawUpcoming(settings.kind, pool, used, rng) };
+  const heard = after?.heard ?? [];
+  const upcoming = after && after.kind === settings.kind ? after.upcoming : undefined;
+  const { song, start } = take(settings.kind, pool, [], heard, upcoming, rng);
+  const asked = [song.id];
+  const nowHeard = hear(heard, song.id);
+  return { ...settings, solved: [], round: { songId: song.id, guesses: [], gaveUp: false }, start, asked, heard: nowHeard, upcoming: drawUpcoming(settings.kind, pool, asked, nowHeard, rng) };
 }
 
 /** On to the next song after the current one was named; unchanged unless it was. */
 export function nextSong(run: RunState, pool: GuessSong[], rng: Rng = Math.random): RunState {
   if (roundStatus(run.round) !== 'won' || pool.length === 0) return run;
-  // The song drawn ahead, unless the pool changed under it since.
-  const ahead = run.upcoming && pool.find((s) => s.id === run.upcoming!.songId);
-  let song: GuessSong, used: string[], start: number;
-  if (ahead && ahead.id !== run.round.songId) {
-    song = ahead;
-    start = run.upcoming!.start;
-    // Drawn as the pool ran out, it starts the next pass.
-    used = pool.every((s) => run.used.includes(s.id)) ? [song.id] : [...run.used, song.id];
-  } else {
-    ({ song, used } = draw(pool, run.used, rng, run.round.songId));
-    start = clipStart(run.kind, song, rng);
-  }
+  const { song, start } = take(run.kind, pool, run.asked, run.heard, run.upcoming, rng);
+  const asked = [...run.asked, song.id];
+  const heard = hear(run.heard, song.id);
   return {
     ...run,
     solved: [...run.solved, run.round.guesses.length],
     round: { songId: song.id, guesses: [], gaveUp: false },
     start,
-    used,
-    upcoming: drawUpcoming(run.kind, pool, used, rng),
+    asked,
+    heard,
+    upcoming: drawUpcoming(run.kind, pool, asked, heard, rng),
   };
 }
 
@@ -130,11 +138,15 @@ export function loadRun(songIds: Set<string>): RunState | null {
   if (!raw) return null;
   try {
     const r = JSON.parse(raw) as RunState;
-    if (!r?.round || !songIds.has(r.round.songId) || !Array.isArray(r.solved) || !Array.isArray(r.used) || !Array.isArray(r.round.guesses)) return null;
+    if (!r?.round || !songIds.has(r.round.songId) || !Array.isArray(r.solved) || !Array.isArray(r.round.guesses)) return null;
+    // Runs saved before songs were weighted kept one list, `used`.
+    const legacy = (r as unknown as { used?: unknown }).used;
+    const heard = Array.isArray(r.heard) ? r.heard : Array.isArray(legacy) ? legacy as string[] : [r.round.songId];
+    const asked = Array.isArray(r.asked) ? r.asked : [r.round.songId];
     if (r.kind !== 'intro' && r.kind !== 'place') return null;
     const upcoming = r.upcoming && typeof r.upcoming.songId === 'string' && songIds.has(r.upcoming.songId)
       ? { songId: r.upcoming.songId, start: Number(r.upcoming.start) || 0 } : undefined;
-    return { ...r, group: typeof r.group === 'string' ? r.group : 'all', start: Number(r.start) || 0, upcoming };
+    return { ...r, group: typeof r.group === 'string' ? r.group : 'all', start: Number(r.start) || 0, asked, heard, upcoming };
   } catch { return null; }
 }
 

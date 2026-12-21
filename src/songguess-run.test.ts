@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GuessSong } from './songguess-daily';
 import { withGuess } from './songguess-round';
-import { RunState, buildRunShareText, loadBest, loadRun, newRun, nextSong, recordBest, runOver, runPool, runScore, saveRun } from './songguess-run';
+import { RunState, buildRunShareText, recencyWeight, loadBest, loadRun, newRun, nextSong, recordBest, runOver, runPool, runScore, saveRun } from './songguess-run';
 
 const song = (id: string, group = 'aqours', lines: [number, number][] = [[2, 4], [30, 34], [61, 65]]): GuessSong =>
   ({ id, name: id, group, lines });
@@ -49,13 +49,13 @@ describe('a run', () => {
     expect(runScore(run)).toBe(1);
   });
 
-  it('asks every song once before any repeats, and not the last song first after that', () => {
+  it('asks every song once within a run before any repeats, and not the last song first after that', () => {
     let run = newRun({ kind: 'intro', group: 'all' }, pool, first)!;
     const asked = [run.round.songId];
     for (let i = 0; i < 3; i++) { run = nextSong(nameIt(run), pool, first); asked.push(run.round.songId); }
     expect(asked.slice(0, 3).sort()).toEqual(['a', 'b', 'c']);
     expect(asked[3]).not.toBe(asked[2]);
-    expect(run.used).toEqual([asked[3]]);
+    expect(run.asked).toEqual(asked);
   });
 
   it('draws the next song ahead, so its clip can load, and moves on to that song', () => {
@@ -65,22 +65,37 @@ describe('a run', () => {
     run = nextSong(nameIt({ ...run, upcoming: ahead }), pool, first);
     expect(run.round.songId).toBe('c');
     expect(run.start).toBe(61);
-    expect(run.used).toEqual(['a', 'c']);
+    expect(run.asked).toEqual(['a', 'c']);
+    expect(run.heard).toEqual(['a', 'c']);
     expect(run.upcoming?.songId).toBe('b');
   });
 
-  it('keeps a lost run\'s songs asked, so the next run starts on new ones, with the song drawn ahead', () => {
+  it('opens a new run on the song drawn ahead, carrying over what was heard', () => {
     const big = ['a', 'b', 'c', 'd', 'e'].map((id) => song(id));
     const settings = { kind: 'intro' as const, group: 'all' };
-    const lost = { ...newRun(settings, big, first)!, used: ['a', 'b'], round: { songId: 'b', guesses: [], gaveUp: true }, upcoming: { songId: 'd', start: 0 } };
+    const lost = { ...newRun(settings, big, first)!, heard: ['a', 'b'], round: { songId: 'b', guesses: [], gaveUp: true }, upcoming: { songId: 'd', start: 0 } };
     const next = newRun(settings, big, first, lost)!;
     expect(next.round.songId).toBe('d');
-    expect(next.used).toEqual(['a', 'b', 'd']);
+    expect(next.asked).toEqual(['d']);
+    expect(next.heard).toEqual(['a', 'b', 'd']);
     expect(next.solved).toEqual([]);
-    expect(next.upcoming?.songId).toBe('c');
-    // Once every song is asked, the cycle starts over.
-    const spent = newRun(settings, big, first, { ...lost, used: ['a', 'b', 'c', 'd', 'e'], upcoming: undefined })!;
-    expect(spent.used).toHaveLength(1);
+  });
+
+  it('weights songs heard lately down, without ruling them out', () => {
+    expect(recencyWeight([], 'a')).toBe(1);
+    expect(recencyWeight(['a'], 'a')).toBeCloseTo(0.05);
+    expect(recencyWeight(['a', ...Array(40).fill('x')], 'a')).toBeGreaterThan(0.6);
+    expect(recencyWeight(['a', ...Array(100).fill('x')], 'a')).toBeGreaterThan(0.9);
+
+    // Over many fresh runs, the song just heard comes up far less than one not heard, but still comes up.
+    const big = ['a', 'b', 'c', 'd'].map((id) => song(id));
+    let seed = 1;
+    const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const after = { ...newRun({ kind: 'intro', group: 'all' }, big, first)!, heard: ['a'], upcoming: undefined };
+    const count: Record<string, number> = { a: 0, b: 0, c: 0, d: 0 };
+    for (let i = 0; i < 4000; i++) count[newRun({ kind: 'intro', group: 'all' }, big, rng, after)!.round.songId]++;
+    expect(count.a).toBeGreaterThan(0);
+    expect(count.a * 5).toBeLessThan(count.b);
   });
 
   it('draws afresh when the song drawn ahead left the pool', () => {
