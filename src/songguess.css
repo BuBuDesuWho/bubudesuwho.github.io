@@ -77,8 +77,6 @@ html.nx .navbar-title-row #sg-title { margin-bottom: 0; }
 .sg-disc-q { font: 400 22px/1 var(--disp, system-ui); }
 .sg-revealed .sg-disc-q { display: none; }
 .sg-disc-label.sg-turn { animation: sg-turn .6s var(--sg-ease); }
-.sg-disc-btn { position: absolute; right: -6px; bottom: -6px; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
-  background: #fff; color: var(--sg-ac); font-size: 12px; box-shadow: 0 4px 10px -3px #0007; }
 @keyframes sg-spin { to { transform: rotate(360deg); } }
 @keyframes sg-turn { from { transform: rotateY(90deg) scale(.8); } to { transform: none; } }
 

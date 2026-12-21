@@ -516,7 +516,6 @@ function showDiscCover(cover: string | null, turn: boolean): void {
 function setPlaying(on: boolean): void {
   const btn = $('sg-play');
   btn.setAttribute('aria-label', on ? 'Pause the clip' : 'Play the clip');
-  btn.querySelector('.sg-disc-btn')!.textContent = on ? '❚❚' : '▶';
   btn.classList.toggle('sg-playing', on);
   strip?.playing(on);
 }
