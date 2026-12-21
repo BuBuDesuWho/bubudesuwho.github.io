@@ -215,3 +215,8 @@ html:not(.dark-mode) .sg-wall img { opacity: .16; }
 html.nx .sg-board, html.nx .sg-tabs { backdrop-filter: blur(14px); }
 /* The body's own background would paint over the wall; the page colour comes from html. */
 body:has(.sg-page) { background: transparent !important; }
+
+/* Unit chips: a kept unit is pressed, a left-out one struck through. */
+.sg-units { flex-basis: 100%; }
+.sg-unit { height: 34px; font-size: 14px; font-weight: 700; }
+.sg-unit.sg-out { opacity: .6; text-decoration: line-through; text-decoration-thickness: 2px; border-color: color-mix(in oklab, var(--sg-bad) 60%, transparent); }

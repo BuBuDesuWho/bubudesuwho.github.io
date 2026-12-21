@@ -4,24 +4,24 @@ import { initThemeToggle } from './ui-about';
 import { audioSources } from './game';
 import * as player from './player';
 import { coverThumbUrl, setCoverSrc } from './thumbs';
-import { SearchFields } from './menu-discovery';
+import { SearchFields, normalize } from './menu-discovery';
 import { guessFields, searchGuesses } from './songguess-search';
 import { currentDateEst, formatDailyDate, formatHms, msUntilNextEstMidnight, rolloverFor, shiftDate } from './bubudle-daily';
 import { getStorage, setStorage } from './storage';
 import { announce } from './notice';
 import { trackSongGuessFinish, trackSongGuessStart } from './events';
-import { groupLabel, labelForAns, memberName, menuSectionLabel, parentGroupOf } from './groups';
+import { getAllGroups, getGroup, groupLabel, labelForAns, memberName, menuSectionLabel, parentGroupOf } from './groups';
 import { penlightWave, clearPenlights } from './penlights';
 import { shake } from './bubudle-reveal';
 import { reducedMotion } from './motion';
 import { groupColours, setPageBase, songColours, tintPage } from './nx/tint';
 import { setWall } from './songguess-wall';
 import { openStatsModal } from './bubudle-stats-modal';
-import { CLIP_SECONDS, GAME_NAME, GAME_PAGE, GuessKind, KINDS, MAX_ATTEMPTS, TABS, Tab, parseKind, parseTab } from './songguess-config';
-import { GUESS_START, GuessManifest, GuessSong, clipEnd, guessSongs, pickGuess } from './songguess-daily';
+import { CLIP_LENGTHS, CLIP_SECONDS, GAME_NAME, GAME_PAGE, GuessKind, KINDS, MAX_ATTEMPTS, TABS, Tab, parseKind, parseLength, parseTab } from './songguess-config';
+import { GUESS_START, GuessManifest, GuessSong, guessSongs, pickGuess } from './songguess-daily';
 import { RoundState, RoundStatus, buildShareText, dailyStats, gradeGuess, loadRound, roundStatus, saveRound, withGuess } from './songguess-round';
 import {
-  RunSettings, RunState, buildRunShareText, loadBest, loadRun, newRun, nextSong, recordBest, runOver, runPool, runScore, saveRun,
+  NO_UNITS, RunSettings, RunState, buildRunShareText, cycleUnit, loadBest, loadRun, newRun, nextSong, recordBest, runOver, runPool, runScore, sameSettings, saveRun,
 } from './songguess-run';
 import { Strip, clipLevels, loadEnvelope, mountStrip } from './songguess-viz';
 import './songguess.css';
@@ -42,6 +42,8 @@ interface Board {
   date: string;
   song: GuessSong;
   start: number;
+  /** Seconds the clip plays: the dailies' ten, or the run's length. */
+  clip: number;
   round: RoundState;
   /** Seed of the clip strip's shape. */
   wave: string;
@@ -52,7 +54,9 @@ let byId = new Map<string, GuessSong>();
 let manifest: GuessManifest = { intro: {}, place: {} };
 let board: Board | null = null;
 let run: RunState | null = null;
-let runFilter: RunSettings = { kind: 'intro', group: 'all' };
+let runFilter: RunSettings = { kind: 'intro', group: 'all', length: 10, units: NO_UNITS };
+/** The unit that sings each song, for the unit filter. */
+let unitBySong = new Map<string, string | null>();
 let clipStop: number | null = null;
 let boardToken = 0;
 let strip: Strip;
@@ -139,7 +143,7 @@ export async function initSongGuessPage(): Promise<void> {
   document.title = `${GAME_NAME} – Daily Song Puzzle | BubuDesuWho`;
   $('sg-title').textContent = GAME_NAME;
   initThemeToggle();
-  strip = mountStrip($('sg-wave'), scrubTo, CLIP_SECONDS);
+  strip = mountStrip($('sg-wave'), scrubTo, () => board?.clip ?? CLIP_SECONDS);
 
   if (import.meta.env.VITE_APP_MODE === 'kpop') {
     notice('This game is Love Live only for now.');
@@ -165,11 +169,12 @@ export async function initSongGuessPage(): Promise<void> {
   songs = guessSongs(index, pool);
   byId = new Map(songs.map((s) => [s.id, s]));
   for (const s of songs) fieldCache.set(s.id, guessFields(s, searchWho(s)));
+  unitBySong = new Map(songs.map((s) => [s.id, unitOf(s)]));
   manifest = pins;
   buildMenu(index);
   runFilter = loadRunFilter();
   run = loadRun(new Set(byId.keys()));
-  if (run) runFilter = { kind: run.kind, group: run.group };
+  if (run) runFilter = { kind: run.kind, group: run.group, length: run.length, units: run.units };
 
   buildTabs();
   buildRunFilters();
@@ -244,7 +249,7 @@ async function showBoard(next: Board, autoplay = false): Promise<void> {
   $('sg-stats').hidden = next.tab === 'endless';
   strip.draw(next.wave);
   void loadEnvelope(next.song.id).then((env) => {
-    if (env && token === boardToken) strip.levels(clipLevels(env, next.start, CLIP_SECONDS));
+    if (env && token === boardToken) strip.levels(clipLevels(env, next.start, next.clip));
   });
   // Drop the last song's cover, and fetch this one's now, so the reveal flips to the right art without a wait.
   const cover = $<HTMLImageElement>('sg-cover');
@@ -277,7 +282,7 @@ async function openDaily(kind: GuessKind, date: string): Promise<void> {
   $('sg-next-in').hidden = date !== today;
   history.replaceState(null, '', `?daily=${kind}${date === today ? '' : `&date=${date}`}`);
   if (!pick) { notice('No song to ask about on this day.'); return; }
-  await showBoard({ tab: kind, kind, date, song: pick.song, start: pick.start, round: loadRound(kind, date, pick.song.id), wave: `${kind}|${date}` });
+  await showBoard({ tab: kind, kind, date, song: pick.song, start: pick.start, clip: CLIP_SECONDS, round: loadRound(kind, date, pick.song.id), wave: `${kind}|${date}` });
   renderStreak();
 }
 
@@ -298,27 +303,27 @@ async function openEndless(): Promise<void> {
   history.replaceState(null, '', '?mode=endless');
   const pool = currentPool();
   // A run with a filter that no longer matches the chips starts over.
-  if (!run || run.kind !== runFilter.kind || run.group !== runFilter.group || !pool.some((s) => s.id === run!.round.songId)) {
+  if (!run || !sameSettings(run, runFilter) || !pool.some((s) => s.id === run!.round.songId)) {
     run = newRun(runFilter, pool, Math.random, run);
     saveRun(run);
   }
   renderRunBar();
   if (!run) {
     board = null;
-    notice('No songs in the game for this group yet.');
+    notice(unitsActive() ? 'No songs match these units. Tap All to clear them.' : 'No songs in the game for this group yet.');
     return;
   }
   await showRunSong();
 }
 
 function currentPool(): GuessSong[] {
-  return runPool(songs, runFilter.group, topGroup);
+  return runPool(songs, runFilter, topGroup, (s) => unitBySong.get(s.id) ?? null);
 }
 
 async function showRunSong(autoplay = false): Promise<void> {
   const r = run!;
   const song = byId.get(r.round.songId)!;
-  await showBoard({ tab: 'endless', kind: r.kind, date: currentDateEst(), song, start: r.start, round: r.round, wave: `endless|${Math.random()}` }, autoplay);
+  await showBoard({ tab: 'endless', kind: r.kind, date: currentDateEst(), song, start: r.start, clip: r.length, round: r.round, wave: `endless|${Math.random()}` }, autoplay);
   prepareUpcoming(r);
 }
 
@@ -356,18 +361,74 @@ function renderRunBar(): void {
   $('sg-run-best').textContent = String(Math.max(score, loadBest(runFilter)));
   document.querySelectorAll<HTMLElement>('#sg-groups button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.group === runFilter.group)));
   document.querySelectorAll<HTMLElement>('#sg-kinds button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.kind === runFilter.kind)));
+  document.querySelectorAll<HTMLElement>('#sg-lengths button').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.length) === runFilter.length)));
+  renderUnits();
+}
+
+/** One spelling per unit, whichever list names it: "A·ZU·NA" and "a-zu-na" are both "azuna". */
+const unitKey = (name: string): string => normalize(name).replace(/ /g, '');
+
+const unitsActive = () => runFilter.group !== 'all' && (runFilter.units.i.length > 0 || runFilter.units.e.length > 0);
+
+/** The unit that sings a song: its subunit, a unit its singers make up, the full group ('group'), or null (a solo, a duet, a trio, a class year). */
+function unitOf(s: GuessSong): string | null {
+  if (s.subunit && s.subunit !== s.group && !/years$/i.test(s.subunit)) return unitKey(menuSectionLabel(s.group, s.subunit));
+  const who = s.singers ?? [];
+  if (!who.length) return null;
+  const label = labelForAns(s.group, who);
+  if (label && /years$/i.test(label)) return null;
+  if (label && label !== groupLabel(s.group)) return unitKey(label);
+  // The whole group as it was then: rosters grew, so a full-group song from an earlier year has fewer singers than today's group.
+  return label || who.length >= 4 ? 'group' : null;
+}
+
+/** The unit chips for the picked group: its units that sing at least one song, and the full group. */
+function renderUnits(): void {
+  const box = $('sg-units');
+  const group = runFilter.group;
+  const inGroup = group === 'all' ? [] : songs.filter((s) => topGroup(s.group) === group);
+  const found = new Set(inGroup.map((s) => unitBySong.get(s.id)).filter((u): u is string => !!u));
+  const names = new Map<string, string>();
+  for (const g of [group, ...getAllGroups().filter((g) => g.parent === group).map((g) => g.slug)]) {
+    for (const u of getGroup(g)?.subunits ?? []) if (found.has(unitKey(u.name))) names.set(unitKey(u.name), u.name);
+  }
+  if (found.has('group')) names.set('group', `All of ${groupLabel(group)}`);
+  box.hidden = names.size === 0;
+  if (box.hidden) return;
+  const chip = (label: string, title: string, onClick: () => void, state: 'on' | 'off' | 'out') => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'sg-chip sg-unit';
+    b.textContent = label;
+    b.title = title;
+    b.setAttribute('aria-pressed', String(state === 'on'));
+    b.classList.toggle('sg-out', state === 'out');
+    if (state === 'out') b.setAttribute('aria-label', `${label}, left out`);
+    b.addEventListener('click', onClick);
+    return b;
+  };
+  const { i, e } = runFilter.units;
+  box.replaceChildren(
+    chip('Every unit', 'Every song of the group', () => setRunFilter({ units: NO_UNITS }), unitsActive() ? 'off' : 'on'),
+    ...[...names].map(([key, label]) => chip(label, 'Tap: only these, again: leave out, again: clear',
+      () => setRunFilter({ units: cycleUnit(runFilter.units, key) }), i.includes(key) ? 'on' : e.includes(key) ? 'out' : 'off')),
+  );
 }
 
 function loadRunFilter(): RunSettings {
   try {
     const raw = JSON.parse(getStorage(RUN_FILTER_KEY) ?? '{}') as Partial<RunSettings>;
-    return { kind: parseKind(raw.kind ?? null), group: typeof raw.group === 'string' ? raw.group : 'all' };
-  } catch { return { kind: 'intro', group: 'all' }; }
+    const u = raw.units;
+    const units = u && Array.isArray(u.i) && Array.isArray(u.e) ? { i: u.i, e: u.e } : NO_UNITS;
+    return { kind: parseKind(raw.kind ?? null), group: typeof raw.group === 'string' ? raw.group : 'all', length: parseLength(raw.length), units };
+  } catch { return { kind: 'intro', group: 'all', length: 10, units: NO_UNITS }; }
 }
 
 function setRunFilter(change: Partial<RunSettings>): void {
   const next = { ...runFilter, ...change };
-  if (next.kind === runFilter.kind && next.group === runFilter.group) return;
+  // A unit filter belongs to its group.
+  if (change.group && change.group !== runFilter.group) next.units = NO_UNITS;
+  if (sameSettings(next, runFilter)) return;
   // Leaving a run part way still counts it toward the best.
   if (run) recordBest(run, runScore(run));
   runFilter = next;
@@ -529,7 +590,7 @@ function togglePlay(): void {
 /** Play from `time`, stopping at the clip's end while the round is on; a finished round plays the song on. */
 function playFrom(time: number): void {
   if (!board) return;
-  clipStop = roundStatus(board.round) === 'playing' ? clipEnd(board.start) : null;
+  clipStop = roundStatus(board.round) === 'playing' ? board.start + board.clip : null;
   player.play(time);
   setPlaying(true);
   showProgress(time);
@@ -537,20 +598,21 @@ function playFrom(time: number): void {
 
 /** The strip was pressed, dragged or stepped to this point of the clip. */
 function scrubTo(fraction: number): void {
-  if (board) playFrom(board.start + fraction * CLIP_SECONDS);
+  if (board) playFrom(board.start + fraction * board.clip);
 }
 
 const clock = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 
 function showProgress(time: number): void {
   if (!board) return;
-  const into = Math.min(CLIP_SECONDS, Math.max(0, time - board.start));
-  strip.progress(into / CLIP_SECONDS);
+  const clip = board.clip;
+  const into = Math.min(clip, Math.max(0, time - board.start));
+  strip.progress(into / clip);
   // Past the clip (the round is over and the song plays on), the clock shows the song's own time.
   // The song's length would be a clue, so it only shows once the answer is out.
-  $('sg-time').textContent = roundStatus(board.round) !== 'playing' && time - board.start > CLIP_SECONDS
+  $('sg-time').textContent = roundStatus(board.round) !== 'playing' && time - board.start > clip
     ? `${clock(time)} / ${clock(player.getDuration())}`
-    : `0:${String(Math.floor(into)).padStart(2, '0')} / 0:${String(CLIP_SECONDS).padStart(2, '0')}`;
+    : `0:${String(Math.floor(into)).padStart(2, '0')} / 0:${String(clip).padStart(2, '0')}`;
 }
 
 /** Space plays and pauses the clip, and Enter goes on to the next endless song, when no field has focus. */
@@ -620,6 +682,15 @@ function buildRunFilters(): void {
     b.title = blurb;
     b.textContent = label;
     b.addEventListener('click', () => setRunFilter({ kind }));
+    return b;
+  }));
+  $('sg-lengths').replaceChildren(...CLIP_LENGTHS.map(({ seconds, label, blurb }) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.length = String(seconds);
+    b.title = blurb;
+    b.textContent = label;
+    b.addEventListener('click', () => setRunFilter({ length: seconds }));
     return b;
   }));
   renderRunBar();
@@ -786,8 +857,9 @@ async function share(): Promise<string | null> {
   let text: string;
   if (board.tab === 'endless') {
     if (!run) return null;
-    const kind = KINDS.find((k) => k.kind === run!.kind)!.label;
-    text = buildRunShareText(run, { kind, group: run.group === 'all' ? 'All groups' : groupLabel(run.group) }, `${page}?mode=endless`, loadBest(run));
+    const kind = KINDS.find((k) => k.kind === run!.kind)!.label + (run.length !== CLIP_SECONDS ? ` · ${run.length} s` : '');
+    const units = run.group !== 'all' && (run.units.i.length || run.units.e.length) ? ' · some units' : '';
+    text = buildRunShareText(run, { kind, group: (run.group === 'all' ? 'All groups' : groupLabel(run.group)) + units }, `${page}?mode=endless`, loadBest(run));
   } else {
     const today = currentDateEst();
     text = buildShareText({

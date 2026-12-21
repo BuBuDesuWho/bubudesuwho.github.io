@@ -7,8 +7,20 @@ export const GAME_PAGE = 'utadle.html';
 /** Same four tries as Bubudle, and no hints. */
 export { MAX_ATTEMPTS } from './bubudle-share';
 
-/** Seconds of song a clip plays. */
+/** Seconds of song a clip plays: the dailies', and Endless's unless a shorter one is picked. */
 export const CLIP_SECONDS = 10;
+
+/** Endless's clip lengths, like Bubudle's clip difficulty. */
+export type ClipLength = 10 | 5 | 2;
+export const CLIP_LENGTHS: { seconds: ClipLength; label: string; blurb: string }[] = [
+  { seconds: 10, label: '10 s', blurb: 'Normal: ten seconds.' },
+  { seconds: 5, label: '5 s', blurb: 'Hard: five seconds.' },
+  { seconds: 2, label: '2 s', blurb: 'Insane: two seconds.' },
+];
+
+export function parseLength(raw: unknown): ClipLength {
+  return raw === 5 || raw === 2 ? raw : 10;
+}
 
 export type GuessKind = 'intro' | 'place';
 

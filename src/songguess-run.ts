@@ -1,5 +1,5 @@
-import type { GuessKind } from './songguess-config';
-import { GAME_NAME, MAX_ATTEMPTS } from './songguess-config';
+import type { ClipLength, GuessKind } from './songguess-config';
+import { GAME_NAME, MAX_ATTEMPTS, parseLength } from './songguess-config';
 import { GuessSong, placeStarts } from './songguess-daily';
 import { RoundState, roundStatus } from './songguess-round';
 import { getStorage, setStorage } from './storage';
@@ -11,9 +11,37 @@ import { getStorage, setStorage } from './storage';
 /** A top-level group slug, or 'all'. */
 export type RunGroup = string;
 
+/** Units to keep (`i`) or leave out (`e`), by unit key; both empty means every song in the group. */
+export interface UnitFilter {
+  i: string[];
+  e: string[];
+}
+
 export interface RunSettings {
   kind: GuessKind;
   group: RunGroup;
+  /** Seconds each clip plays. */
+  length: ClipLength;
+  /** Only meant for a single group; ignored on 'all'. */
+  units: UnitFilter;
+}
+
+export const NO_UNITS: UnitFilter = { i: [], e: [] };
+
+const unitsOn = (u: UnitFilter) => u.i.length > 0 || u.e.length > 0;
+
+export function sameSettings(a: RunSettings, b: RunSettings): boolean {
+  const key = (u: UnitFilter) => `${[...u.i].sort()}|${[...u.e].sort()}`;
+  return a.kind === b.kind && a.group === b.group && a.length === b.length && key(a.units) === key(b.units);
+}
+
+/** Tap a unit: off → keep only it (and others kept) → leave it out → off, as on Bubudle. */
+export function cycleUnit(u: UnitFilter, key: string): UnitFilter {
+  const i = u.i.filter((k) => k !== key);
+  const e = u.e.filter((k) => k !== key);
+  if (u.i.includes(key)) return { i, e: [...e, key] };
+  if (u.e.includes(key)) return { i, e };
+  return { i: [...i, key], e };
 }
 
 export interface RunState extends RunSettings {
@@ -49,9 +77,20 @@ export function recencyWeight(heard: string[], id: string): number {
   return 1 - 0.95 * Math.exp(-ago / RECOVER);
 }
 
-/** The songs a run with this group filter asks about. `topGroup` folds subunits into their group. */
-export function runPool(songs: GuessSong[], group: RunGroup, topGroup: (slug: string) => string = (s) => s): GuessSong[] {
-  return group === 'all' ? songs : songs.filter((s) => topGroup(s.group) === group);
+/**
+ * The songs a run asks about: the group's (`topGroup` folds child groups in), then the unit filter.
+ * `unitOf` names the unit that sings a song, or null for one no unit sings (a solo, a duet).
+ */
+export function runPool(songs: GuessSong[], settings: Pick<RunSettings, 'group' | 'units'>, topGroup: (slug: string) => string = (s) => s,
+  unitOf: (s: GuessSong) => string | null = () => null): GuessSong[] {
+  if (settings.group === 'all') return songs;
+  const { i, e } = settings.units;
+  return songs.filter((s) => {
+    if (topGroup(s.group) !== settings.group) return false;
+    const unit = unitOf(s);
+    if (i.length && !(unit && i.includes(unit))) return false;
+    return !(e.length && unit && e.includes(unit));
+  });
 }
 
 function clipStart(kind: GuessKind, song: GuessSong, rng: Rng): number {
@@ -126,7 +165,12 @@ export const runOver = (run: RunState): boolean => roundStatus(run.round) === 'l
 // ─── Saved run and best scores ──────────────────────────────────
 
 const RUN_KEY = 'songguess-run';
-const bestKey = ({ kind, group }: RunSettings) => `songguess-best-${kind}-${group}`;
+/** Best per setting. The plain settings keep the original key, so bests from before the options still count. */
+function bestKey({ kind, group, length, units }: RunSettings): string {
+  const len = length !== 10 ? `-${length}s` : '';
+  const unit = group !== 'all' && unitsOn(units) ? `-u${[...units.i].sort().join('+')}~${[...units.e].sort().join('+')}` : '';
+  return `songguess-best-${kind}-${group}${len}${unit}`;
+}
 
 export function saveRun(run: RunState | null): void {
   setStorage(RUN_KEY, run ? JSON.stringify(run) : '');
@@ -146,7 +190,9 @@ export function loadRun(songIds: Set<string>): RunState | null {
     if (r.kind !== 'intro' && r.kind !== 'place') return null;
     const upcoming = r.upcoming && typeof r.upcoming.songId === 'string' && songIds.has(r.upcoming.songId)
       ? { songId: r.upcoming.songId, start: Number(r.upcoming.start) || 0 } : undefined;
-    return { ...r, group: typeof r.group === 'string' ? r.group : 'all', start: Number(r.start) || 0, asked, heard, upcoming };
+    const u = r.units as Partial<UnitFilter> | undefined;
+    const units = { i: Array.isArray(u?.i) ? u!.i : [], e: Array.isArray(u?.e) ? u!.e : [] };
+    return { ...r, group: typeof r.group === 'string' ? r.group : 'all', length: parseLength(r.length), units, start: Number(r.start) || 0, asked, heard, upcoming };
   } catch { return null; }
 }
 

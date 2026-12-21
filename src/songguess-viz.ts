@@ -60,8 +60,8 @@ export interface Strip {
   playing(on: boolean): void;
 }
 
-/** `onSeek` gets the fraction of the clip (0–1) the player pressed, dragged or stepped to. */
-export function mountStrip(host: HTMLElement, onSeek: (fraction: number) => void, seconds: number): Strip {
+/** `onSeek` gets the fraction of the clip (0–1) the player pressed, dragged or stepped to; `clipSeconds` is the current clip's length. */
+export function mountStrip(host: HTMLElement, onSeek: (fraction: number) => void, clipSeconds: () => number): Strip {
   const bars = Array.from({ length: STRIP_BARS }, () => {
     const b = document.createElement('span');
     b.className = 'sg-wbar';
@@ -71,13 +71,14 @@ export function mountStrip(host: HTMLElement, onSeek: (fraction: number) => void
   host.setAttribute('role', 'slider');
   host.setAttribute('aria-label', 'Clip position');
   host.setAttribute('aria-valuemin', '0');
-  host.setAttribute('aria-valuemax', String(seconds));
   host.tabIndex = 0;
   let lit = -1;
   let at = 0;
 
   const show = (fraction: number) => {
+    const seconds = clipSeconds();
     at = Math.min(1, Math.max(0, fraction));
+    host.setAttribute('aria-valuemax', String(seconds));
     host.setAttribute('aria-valuenow', String(Math.round(at * seconds)));
     host.setAttribute('aria-valuetext', `${Math.round(at * seconds)} of ${seconds} seconds`);
     const upTo = Math.round(at * STRIP_BARS) - 1;
@@ -115,7 +116,7 @@ export function mountStrip(host: HTMLElement, onSeek: (fraction: number) => void
   host.addEventListener('keydown', (e) => {
     const step = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key];
     if (e.key === 'Home') onSeek(0);
-    else if (step) onSeek(Math.min(0.99, Math.max(0, at + step / seconds)));
+    else if (step) onSeek(Math.min(0.99, Math.max(0, at + step / clipSeconds())));
     else return;
     e.preventDefault();
   });
