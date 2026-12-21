@@ -63,7 +63,29 @@ html.nx .navbar-title-row #sg-title { margin-bottom: 0; }
   box-shadow: 0 8px 20px -8px var(--sg-ac); transition: transform .15s var(--sg-ease); }
 .sg-play:hover { transform: scale(1.05); }
 .sg-play:active { transform: scale(.96); }
-.sg-play.sg-playing::after { content: ''; position: absolute; inset: -6px; border-radius: 50%; border: 3px solid var(--sg-ac); animation: sg-ring 1.4s ease-out infinite; }
+.sg-play.sg-playing:not(.sg-disc)::after { content: ''; position: absolute; inset: -6px; border-radius: 50%; border: 3px solid var(--sg-ac); animation: sg-ring 1.4s ease-out infinite; }
+
+/* The play button is a CD: it spins while the clip plays, its label a "?" until the answer, then the song's cover. */
+.sg-disc { background: transparent; box-shadow: none; padding: 0; }
+.sg-disc-face { position: absolute; inset: 0; border-radius: 50%;
+  background: radial-gradient(circle, transparent 30%, #fff2 31%, transparent 33%), conic-gradient(from 20deg, #e2dcf0, #9a91b3, #f5f2fc, #a59cbf, #ece7f7, #948bad, #e2dcf0);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--sg-ac) 65%, transparent), 0 10px 24px -10px #000a;
+  animation: sg-spin 2.6s linear infinite paused; }
+.sg-disc.sg-playing .sg-disc-face { animation-play-state: running; }
+.sg-disc-label { position: absolute; inset: 25%; border-radius: 50%; display: grid; place-items: center; overflow: hidden;
+  background: var(--sg-ac) var(--cover, none) center / cover; box-shadow: inset 0 0 0 3px #fff5, 0 0 0 2px #0002; color: #fff; }
+.sg-disc-q { font: 400 22px/1 var(--disp, system-ui); }
+.sg-revealed .sg-disc-q { display: none; }
+.sg-disc-label.sg-turn { animation: sg-turn .6s var(--sg-ease); }
+.sg-disc-btn { position: absolute; right: -6px; bottom: -6px; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
+  background: #fff; color: var(--sg-ac); font-size: 12px; box-shadow: 0 4px 10px -3px #0007; }
+@keyframes sg-spin { to { transform: rotate(360deg); } }
+@keyframes sg-turn { from { transform: rotateY(90deg) scale(.8); } to { transform: none; } }
+
+/* The strip is a slider: press or drag to play from there. */
+.sg-wave { cursor: pointer; touch-action: none; border-radius: 10px; }
+.sg-wave:focus-visible { outline: 3px solid var(--sg-ac); outline-offset: 4px; }
+.sg-scrubbing .sg-wbar { transition: none; }
 @keyframes sg-ring { from { opacity: .7; transform: scale(.92); } to { opacity: 0; transform: scale(1.25); } }
 .sg-play:focus-visible, .sg-tabs [role=tab]:focus-visible, .sg-chip:focus-visible, .sg-seg button:focus-visible, .sg-step:focus-visible, .sg-tool:focus-visible { outline: 3px solid var(--sg-ac); outline-offset: 3px; }
 
@@ -73,7 +95,7 @@ html.nx .navbar-title-row #sg-title { margin-bottom: 0; }
 .sg-wave-live .sg-wbar-head { animation: sg-bounce .42s ease-in-out infinite alternate; }
 .sg-wave-live .sg-wbar-head:nth-child(2n) { animation-duration: .31s; }
 .sg-wave-live .sg-wbar-head:nth-child(3n) { animation-duration: .53s; }
-@keyframes sg-bounce { from { transform: scaleY(.55); } to { transform: scaleY(1.18); } }
+@keyframes sg-bounce { from { transform: scaleY(.85); } to { transform: scaleY(1.08); } }
 .sg-time { flex: none; font-size: 14px; font-variant-numeric: tabular-nums; color: var(--sg-ink2); min-width: 72px; text-align: right; }
 .sg-notice { margin: 12px 0 0; color: var(--sg-bad); font-weight: 700; }
 
@@ -177,7 +199,7 @@ html.dark-mode .sg-dialog { background: var(--panel, #2a2a33); color: var(--ink,
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sg-play.sg-playing::after, .sg-wave-live .sg-wbar-head, .sg-try:not(.sg-empty) { animation: none; }
+  .sg-play.sg-playing::after, .sg-disc-face, .sg-wave-live .sg-wbar-head, .sg-try:not(.sg-empty) { animation: none; }
 }
 
 .sg-result[hidden], .sg-form[hidden], .sg-cover[hidden], .sg-clip[hidden], .sg-tabs[hidden], .sg-tools[hidden] { display: none; }

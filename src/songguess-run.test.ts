@@ -171,4 +171,17 @@ describe('clip strip', () => {
     expect(Math.min(...a)).toBeGreaterThanOrEqual(0.18);
     expect(Math.max(...a)).toBeLessThanOrEqual(1);
   });
+
+  it('draws the clip\'s own loudness: its slice of the envelope, silence as stubs, past the end flat', async () => {
+    const { clipLevels } = await import('./songguess-viz');
+    // 4 s of silence, then 4 s at full, at ten readings a second.
+    const env = Uint8Array.from({ length: 80 }, (_, i) => (i < 40 ? 0 : 255));
+    expect(clipLevels(env, 0, 8, 4)).toEqual([0.08, 0.08, 1, 1]);
+    // A clip from 2 s: two bars of silence then two loud, sliced from its own start.
+    expect(clipLevels(env, 2, 4, 4)).toEqual([0.08, 0.08, 1, 1]);
+    // Past the song's end the bars sit at the floor.
+    expect(clipLevels(env, 6, 4, 4)).toEqual([1, 1, 0.08, 0.08]);
+    // A quarter-loud reading is lifted by the curve to about half height.
+    expect(clipLevels(Uint8Array.from([64]), 0, 0.1, 1)[0]).toBeCloseTo(0.54, 1);
+  });
 });

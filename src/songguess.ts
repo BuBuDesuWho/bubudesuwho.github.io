@@ -23,7 +23,7 @@ import { RoundState, RoundStatus, buildShareText, dailyStats, gradeGuess, loadRo
 import {
   RunSettings, RunState, buildRunShareText, loadBest, loadRun, newRun, nextSong, recordBest, runOver, runPool, runScore, saveRun,
 } from './songguess-run';
-import { Strip, mountStrip } from './songguess-viz';
+import { Strip, clipLevels, loadEnvelope, mountStrip } from './songguess-viz';
 import './songguess.css';
 
 // Utadle: two dailies (the intro, and a clip from somewhere in the song) and
@@ -139,7 +139,7 @@ export async function initSongGuessPage(): Promise<void> {
   document.title = `${GAME_NAME} – Daily Song Puzzle | BubuDesuWho`;
   $('sg-title').textContent = GAME_NAME;
   initThemeToggle();
-  strip = mountStrip($('sg-wave'));
+  strip = mountStrip($('sg-wave'), scrubTo, CLIP_SECONDS);
 
   if (import.meta.env.VITE_APP_MODE === 'kpop') {
     notice('This game is Love Live only for now.');
@@ -243,10 +243,14 @@ async function showBoard(next: Board, autoplay = false): Promise<void> {
   $('sg-endless-bar').hidden = next.tab !== 'endless';
   $('sg-stats').hidden = next.tab === 'endless';
   strip.draw(next.wave);
+  void loadEnvelope(next.song.id).then((env) => {
+    if (env && token === boardToken) strip.levels(clipLevels(env, next.start, CLIP_SECONDS));
+  });
   // Drop the last song's cover, and fetch this one's now, so the reveal flips to the right art without a wait.
   const cover = $<HTMLImageElement>('sg-cover');
   cover.removeAttribute('src');
   cover.hidden = false;
+  showDiscCover(null, false);
   if (next.song.cover) new Image().src = coverThumbUrl(next.song.cover);
   resetInput();
   render(false);
@@ -324,6 +328,7 @@ function prepareUpcoming(r: RunState): void {
   if (!up) return;
   const cover = byId.get(up.songId)?.cover;
   if (cover) new Image().src = coverThumbUrl(cover);
+  void loadEnvelope(up.songId);
   void loadSongById(up.songId).then((full) => {
     if (!full || run?.upcoming?.songId !== up.songId || !isEndless()) return;
     const src = audioSources(full);
@@ -452,6 +457,7 @@ function showAnswer(b: Board, status: RoundStatus, animate: boolean): void {
     setCoverSrc(cover, b.song.cover);
   }
   $('sg-copied').textContent = '';
+  showDiscCover(b.song.cover ?? null, animate);
   tintPage(b.song.id);
   const result = $('sg-result');
   result.classList.remove('sg-reveal', 'sg-won');
@@ -497,10 +503,20 @@ function update(next: RoundState): void {
 
 // ─── Clip ───────────────────────────────────────────────────────
 
+/** The disc's label: "?" while the round is on, the song's cover once it's revealed (turning over when `turn`). */
+function showDiscCover(cover: string | null, turn: boolean): void {
+  const disc = $('sg-play');
+  const label = $('sg-disc-label');
+  label.style.setProperty('--cover', cover ? `url("${coverThumbUrl(cover)}")` : 'none');
+  disc.classList.toggle('sg-revealed', !!cover);
+  label.classList.remove('sg-turn');
+  if (cover && turn && !reducedMotion()) { void label.offsetWidth; label.classList.add('sg-turn'); }
+}
+
 function setPlaying(on: boolean): void {
   const btn = $('sg-play');
   btn.setAttribute('aria-label', on ? 'Pause the clip' : 'Play the clip');
-  btn.firstElementChild!.textContent = on ? '❚❚' : '▶';
+  btn.querySelector('.sg-disc-btn')!.textContent = on ? '❚❚' : '▶';
   btn.classList.toggle('sg-playing', on);
   strip?.playing(on);
 }
@@ -508,10 +524,21 @@ function setPlaying(on: boolean): void {
 function togglePlay(): void {
   if (!board) return;
   if (player.isPlaying()) { player.pause(); clipStop = null; setPlaying(false); return; }
-  // A finished round plays the song from the clip on, with nothing left to hide.
+  playFrom(board.start);
+}
+
+/** Play from `time`, stopping at the clip's end while the round is on; a finished round plays the song on. */
+function playFrom(time: number): void {
+  if (!board) return;
   clipStop = roundStatus(board.round) === 'playing' ? clipEnd(board.start) : null;
-  player.play(board.start);
+  player.play(time);
   setPlaying(true);
+  showProgress(time);
+}
+
+/** The strip was pressed, dragged or stepped to this point of the clip. */
+function scrubTo(fraction: number): void {
+  if (board) playFrom(board.start + fraction * CLIP_SECONDS);
 }
 
 const clock = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
@@ -521,7 +548,8 @@ function showProgress(time: number): void {
   const into = Math.min(CLIP_SECONDS, Math.max(0, time - board.start));
   strip.progress(into / CLIP_SECONDS);
   // Past the clip (the round is over and the song plays on), the clock shows the song's own time.
-  $('sg-time').textContent = time - board.start > CLIP_SECONDS
+  // The song's length would be a clue, so it only shows once the answer is out.
+  $('sg-time').textContent = roundStatus(board.round) !== 'playing' && time - board.start > CLIP_SECONDS
     ? `${clock(time)} / ${clock(player.getDuration())}`
     : `0:${String(Math.floor(into)).padStart(2, '0')} / 0:${String(CLIP_SECONDS).padStart(2, '0')}`;
 }
@@ -707,8 +735,11 @@ function mark(i: number): void {
   active = i;
   shown.forEach((_, n) => $(`sg-opt-${n}`).setAttribute('aria-selected', String(n === i)));
   const input = $('sg-input');
-  if (i >= 0) input.setAttribute('aria-activedescendant', `sg-opt-${i}`);
-  else input.removeAttribute('aria-activedescendant');
+  if (i >= 0) {
+    input.setAttribute('aria-activedescendant', `sg-opt-${i}`);
+    // The list scrolls; keep the highlighted song in view as the arrows move it.
+    $(`sg-opt-${i}`).scrollIntoView({ block: 'nearest' });
+  } else input.removeAttribute('aria-activedescendant');
 }
 
 function pick(song: GuessSong): void {
