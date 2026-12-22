@@ -306,7 +306,6 @@ export const KNOWN_VIOLATIONS: Record<string, number> = {
   'muse/shocking-party.json:overlapping-lines': 2,
   'muse/super-lovesuper-live.json:overlapping-lines': 2,
   'nijigasaki/eternal-light.json:overlapping-lines': 1,
-  'nijigasaki/fashionista.json:overlapping-lines': 3,
   'nijigasaki/folklore-kanki-no-uta.json:overlapping-lines': 1,
   'nijigasaki/hurray-hurray.json:overlapping-lines': 1,
   'nijigasaki/make-up-session-abc.json:overlapping-lines': 1,
