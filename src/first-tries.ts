@@ -5,14 +5,12 @@
 import type { TryLine } from './storage';
 import type { Slot } from './types';
 import { isLineRight } from './hist';
-import { LATE_S } from './nx/follow';
 
 /** The song has to run on its own for this long before a line, or its start
  *  wasn't heard the way it comes in the song. Longer than a loop's lead-in. */
 export const LEAD_S = 0.5;
-/** A pick later than this after the line's end isn't timed. The page moves off an
- *  unanswered line at LATE_S; the rest is for a tap already on its way. */
-export const LATE_PICK_S = LATE_S + 0.3;
+/** A pick this long after its line ended has no time: by then it says little about how fast the voice was known. */
+export const LATE_PICK_S = 1.5;
 /** How far the song may slip against the clock (a pause, a stall) before a time is no good. */
 const DRIFT_S = 0.3;
 /** Frames stop in a hidden tab and while paused. */

@@ -1,6 +1,10 @@
 [
   {
     "date": "12/22/2026",
+    "change": "Play page: the highlighted line keeps up with the song instead of waiting for a late pick"
+  },
+  {
+    "date": "12/22/2026",
     "change": "Romaji cleaned up in 40+ older songs: words split properly and the right readings"
   },
   {

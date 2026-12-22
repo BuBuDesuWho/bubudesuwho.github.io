@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createFirstTries, LATE_PICK_S, type SongTick } from './first-tries';
-import { LATE_S } from './nx/follow';
 
 const line = (id: number, start: number, end: number, diff = 1) => ({ id, range: [start, end] as [number, number], diff });
 const LINES = [line(0, 5, 8), line(1, 8, 10), line(2, 15, 18), line(3, 20, 22, 2)];
@@ -48,10 +47,9 @@ describe('answer time', () => {
     expect(tries.check([{ id: 0, picks: [1, 2], ans: [1, 2], shown: false }])![0].seconds).toBeCloseTo(1, 1);
   });
 
-  it('counts a pick made just after the line, while the page still holds it', () => {
-    expect(LATE_PICK_S).toBeGreaterThan(LATE_S);
-    run(8 + LATE_S); pick(0);
-    expect(seconds(0)).toBeCloseTo(3 + LATE_S, 1);
+  it('counts a pick made just after the line, in the gap before the next', () => {
+    run(8 + 1.2); pick(0);
+    expect(seconds(0)).toBeCloseTo(3 + 1.2, 1);
   });
 
   it('leaves out a later one', () => {
