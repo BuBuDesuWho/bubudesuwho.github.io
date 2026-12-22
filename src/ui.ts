@@ -17,6 +17,7 @@ import {
 import { songPageTitle } from './game-state';
 import { slotFor } from './slot-graph';
 import { loadIndex, loadSongById } from './config';
+import { singerOfKey } from './singer-keys';
 import * as player from './player';
 import { setStorage } from './storage';
 import { actAsButton, setPressed } from './a11y';
@@ -1012,11 +1013,11 @@ function bindKeyboard(): void {
     } else if (e.key === 'c') {
       checkChoices();
       e.preventDefault();
-    } else if (/^[1-9]$/.test(e.key)) {
+    } else if (singerOfKey(e.key) !== null) {
       const activeSlot = state.slots.find((s) => s.active && s.diff <= state.diff);
       if (!activeSlot?.element) return;
       const btn = activeSlot.element.querySelector<HTMLElement>(
-        `.slot-body button.choice[data-value="${e.key}"]`,
+        `.slot-body button.choice[data-value="${singerOfKey(e.key)}"]`,
       );
       if (btn && !btn.classList.contains('disabled')) {
         toggleChoice(btn, activeSlot);

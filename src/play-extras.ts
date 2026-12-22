@@ -230,7 +230,7 @@ function overlay(id: string): HTMLElement {
 const SHORTCUTS: [string, string][] = [
   ['Space', 'Play / pause'],
   ['← / →', 'Seek back / forward 2s'],
-  ['1-9', 'Toggle a member on the current line'],
+  ['1-9 / 0 / - / = / [', 'Toggle a member on the current line; 0 is the 10th'],
   ['C', 'Check answers'],
   ['Ctrl+A', 'Reveal all singers'],
   ['S', 'Playback speed (0.5x / 0.75x / 1x)'],
@@ -244,7 +244,7 @@ const SHORTCUTS_NEW_LOOK: [string, string][] = [
   ['Space', 'Play / pause'],
   ['← / →', 'Seek back / forward 2s'],
   ['↑ / ↓', 'Previous / next line'],
-  ['1-9', 'Toggle a member on the selected line'],
+  ['1-9 / 0 / - / = / [', 'Toggle a member on the selected line; each button shows its key'],
   ['C / Enter', 'Check the selected line'],
   ['V', 'Show or hide who sings the selected line'],
   ['S', 'Playback speed (0.5x / 0.75x / 1x)'],

@@ -10,6 +10,7 @@ import * as extras from '../play-extras';
 import * as player from '../player';
 import { rateLabel } from '../play-results';
 import { prefs } from '../prefs';
+import { singerOfKey } from '../singer-keys';
 import { getStorage, setStorage } from '../storage';
 import { setCoverSrc } from '../thumbs';
 import { SlotState, type MenuSong, type Slot, type Song } from '../types';
@@ -319,7 +320,14 @@ export function mountPlay(root: HTMLElement, hooks: PlayHooks): PlayView {
     if (r.slot.state === SlotState.Correct && r.slot === sel) words.append(make('span', 'jp', mapToLabel(state.group, r.slot.ans)));
     const time = make('span', 'tm', toTimeStr(r.start));
     time.title = 'Play from here';
-    el.append(time, words, who(r.slot));
+    el.append(time, words);
+    if (r.slot === sel) {
+      const again = make('span', 'nx-again');
+      again.innerHTML = ICON.play;
+      again.title = 'Play this line';
+      el.append(again);
+    }
+    el.append(who(r.slot));
     return el;
   }
 
@@ -571,6 +579,11 @@ export function mountPlay(root: HTMLElement, hooks: PlayHooks): PlayView {
     } else {
       startAtSel = true;
     }
+  }
+
+  function playLine(slot: Slot): void {
+    goToLine(slot);
+    if (!player.isPlaying()) playFromHere();
   }
 
   function resume(): void {
@@ -857,7 +870,9 @@ export function mountPlay(root: HTMLElement, hooks: PlayHooks): PlayView {
     const key = (e.target as Element).closest<HTMLElement>('[data-k]')?.dataset.k;
     const r = rows.find((x) => x.key === key);
     if (!r) return;
-    if (player.isPlaying() && !(e.target as Element).closest('.tm')) holdLine(r.slot);
+    // The first press chooses a line; a press on the chosen one plays it.
+    if (r.slot === sel || (e.target as Element).closest('.tm')) playLine(r.slot);
+    else if (player.isPlaying()) holdLine(r.slot);
     else goToLine(r.slot);
   });
   // A line on the sheet starts the song there by itself; bring the answer along.
@@ -1070,7 +1085,7 @@ export function mountPlay(root: HTMLElement, hooks: PlayHooks): PlayView {
       else if (k === 'v') { if (sel) toggleReveal(sel); }
       else if (k === 'l') loop();
       else if (k === 's') { extras.cycleRate(); update(); }
-      else if (/^[1-9]$/.test(e.key)) pick(e.key);
+      else if (singerOfKey(e.key) !== null) pick(String(singerOfKey(e.key)));
       else return 'no';
       return 'yes';
     },

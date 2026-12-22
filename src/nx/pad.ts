@@ -3,6 +3,7 @@ import { getContentBase } from '../config';
 import { getGroupColors, state } from '../game';
 import { memberName, parentGroupOf } from '../groups';
 import type { Slot } from '../types';
+import { keyOfSinger } from '../singer-keys';
 import { inLine, seats, SMALL_CAST } from './pad-board';
 import { padColumns } from './play-rows';
 
@@ -108,6 +109,15 @@ export function buildPad(sample: Slot, onPick: (value: string) => void): Pad {
       b.title = `${nameOf(id)} (${nick})`;
     }
     b.append(memberFace(id), name);
+    const key = keyOfSinger(id);
+    if (key) {
+      const cap = document.createElement('kbd');
+      cap.className = 'nx-key';
+      cap.textContent = key;
+      cap.setAttribute('aria-hidden', 'true');
+      b.setAttribute('aria-keyshortcuts', key);
+      b.append(cap);
+    }
     pad.append(b);
     return b;
   };
