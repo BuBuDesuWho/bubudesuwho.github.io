@@ -1140,6 +1140,8 @@ function syncGroupTab(): void {
 function dressPage(): void {
   const group = scopeGroup();
   setGroupBase(group);
+  // Bubudle's CSS keeps room for this scope's tallest grid, so Check stays put between rounds.
+  document.getElementById('slots-container')!.dataset.scope = group ?? 'all';
   if (uiMode() === 'classic') return;
   const covers = menuCovers.filter((s) => group ? s.menu === group : !isExcluded(s.menu)).map((s) => s.cover);
   setWallWhenIdle(group ?? 'all', covers);
@@ -1517,6 +1519,12 @@ function showDailyStatsSoon(): void {
   }, 1400);
 }
 
+/** Play from `time`, stopping at the clip's end while the round is on; once the answer is out the song plays on. */
+function playFrom(time: number): void {
+  clipEnd = checked ? null : clipRange[1] + 0.5;
+  player.play(time);
+}
+
 function playClip(forcePlay = false): void {
   if (!current) return;
 
@@ -1525,8 +1533,7 @@ function playClip(forcePlay = false): void {
     return;
   }
 
-  clipEnd = clipRange[1] + 0.5;
-  player.play(clipRange[0]);
+  playFrom(clipRange[0]);
 }
 
 /** Give away what the latest wrong guess earns, and say what it was. `fresh` is
@@ -1665,6 +1672,7 @@ function showAnswerOnBoard(outcome: RevealOutcome, lastGuess: number[], animate:
     colors: getGroupColors(state.group), animate,
   });
   ended = outcome;
+  clipEnd = null;
   syncStage(animate);
 }
 
@@ -2158,8 +2166,7 @@ function initSeekSlider(): void {
     const clipDur = clipRange[1] - clipRange[0];
     if (clipDur > 0) {
       const t = clipRange[0] + (parseInt(slider.value, 10) / 1000) * clipDur;
-      player.play(t);
-      clipEnd = clipRange[1] + 0.5;
+      playFrom(t);
     }
   });
 }
@@ -2175,8 +2182,10 @@ function updateSeekSlider(currentTime: number): void {
     setClipProgress(relative / clipDur);
   }
   if (timeEl) {
-    const mins = Math.floor(relative / 60);
-    const secs = Math.floor(relative % 60);
+    // Past the clip (the song plays on after the answer), it's the song's own time.
+    const shown = checked && currentTime > clipRange[1] ? currentTime : relative;
+    const mins = Math.floor(shown / 60);
+    const secs = Math.floor(shown % 60);
     timeEl.textContent = `${mins}:${secs.toString().padStart(2, '0')}`;
   }
 }

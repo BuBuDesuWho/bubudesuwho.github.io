@@ -86,7 +86,6 @@ export function mountStage(): void {
     <div class="cuts" aria-hidden="true"></div>`;
 
   verdictEl = only('h2', 'nx-verdict');
-  verdictEl.hidden = true;
   triesEl = only('div', 'nx-tries');
   triesEl.setAttribute('role', 'img');
   container.append(caseEl, verdictEl, triesEl);
@@ -139,6 +138,17 @@ function drawHints(view: StageView): void {
   });
 }
 
+/** A long line is set smaller from the start of the round, so it fits its two rows. */
+function sizeLyric(): void {
+  const size = (id: string, long: number, longer: number) => {
+    const el = document.getElementById(id)!;
+    const n = el.textContent!.length;
+    el.dataset.len = n > longer ? 'longer' : n > long ? 'long' : '';
+  };
+  size('bubudle-lyric', 36, 56);
+  size('bubudle-lyric-jp', 21, 34);
+}
+
 function drawFront(view: StageView, flip: boolean): void {
   const front = caseEl.querySelector<HTMLElement>('.front')!;
   const old = front.querySelector('img');
@@ -184,14 +194,22 @@ function drawAnswer(view: StageView, live: boolean): void {
   const { answer } = view;
   const cuts = caseEl.querySelector<HTMLElement>('.cuts')!;
   const beams = caseEl.querySelector<HTMLElement>('.beams')!;
-  verdictEl.hidden = !answer;
   caseEl.dataset.end = answer?.outcome ?? '';
   caseEl.classList.toggle('live', live);
-  if (!answer) { cuts.replaceChildren(); beams.replaceChildren(); return; }
+  if (!answer) {
+    // The verdict takes this line's place, so nothing below it moves.
+    verdictEl.textContent = view.key ? 'Who sings this line?' : '';
+    verdictEl.className = 'nx-only nx-ask';
+    cuts.replaceChildren();
+    beams.replaceChildren();
+    return;
+  }
 
   const names = joinNames(answer.singers.map((s) => s.name));
   verdictEl.textContent = answer.outcome === 'win' ? `Yes, ${names}!` : `It was ${names}.`;
-  verdictEl.classList.toggle('long', answer.singers.length > 3);
+  verdictEl.className = 'nx-only';
+  const letters = verdictEl.textContent.length;
+  if (letters > 24) verdictEl.classList.add(letters > 36 ? 'longer' : 'long');
 
   const art = answer.cutouts.filter((u) => u.length).slice(0, MAX_CUTOUTS);
   cuts.dataset.n = String(art.length);
@@ -223,6 +241,7 @@ export function drawStage(view: StageView | null, animate: boolean): void {
   const move = animate && !reducedMotion();
 
   drawHints(v);
+  sizeLyric();
   drawFront(v, move);
   drawTries(v);
   drawAnswer(v, move);
