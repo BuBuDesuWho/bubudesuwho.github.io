@@ -1,6 +1,10 @@
 [
   {
     "date": "12/22/2026",
+    "change": "Missed a line? Press the up arrow, pick, and you're back with the song. It no longer jumps the song (Shift does, or turn it on in the menu)"
+  },
+  {
+    "date": "12/22/2026",
     "change": "Play page: the highlighted line keeps up with the song instead of waiting for a late pick"
   },
   {

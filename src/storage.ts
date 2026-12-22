@@ -302,7 +302,7 @@ const PROFILE_STATIC_KEYS = new Set<string>([
   'favorite-member',
   'bubudle-streak',
   // Game preferences (play.html)
-  'autoscroll', 'themed', 'hints', 'inline', 'diff', 'calls', 'callSFX', 'jpLyrics', 'lyrics',
+  'autoscroll', 'arrows-seek', 'themed', 'hints', 'inline', 'diff', 'calls', 'callSFX', 'jpLyrics', 'lyrics',
   'playbackRate',
   // App-wide preferences
   'theme', 'palette', 'volume', 'ui',

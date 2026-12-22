@@ -107,7 +107,7 @@ export function mountPlay(root: HTMLElement, hooks: PlayHooks): PlayView {
           <div class="nx-grip x song" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Lyrics width" title="Drag to resize. Double-click for the normal size"></div>
           <div class="nx-song" tabindex="-1"></div>
         </div>
-        <button type="button" class="nx-pill nx-follow" hidden>Back to the song</button>
+        <button type="button" class="nx-pill nx-follow" hidden title="Back to the song (Esc)">Back to the song</button>
       </div>
       <div class="nx-dock">
         <div class="nx-seek" role="slider" tabindex="0" aria-label="Position in the song" aria-valuemin="0"><i class="rail"></i><span class="marks"></span><i class="head"></i></div>
@@ -409,7 +409,7 @@ export function mountPlay(root: HTMLElement, hooks: PlayHooks): PlayView {
     else if (isNewcomer()) {
       const more = state.slots.length > rows.length ? ' Higher levels have more lines.' : '';
       const how = make('p', 'nx-how');
-      how.append(make('b', '', 'Play the song, pick who you hear, then check.'), ` Lines everyone sings aren't asked.${more}`);
+      how.append(make('b', '', 'Play the song, pick who you hear, then check.'), ` Lines everyone sings aren't asked.${more}`, make('span', 'keys-only', ' Missed one? Press ↑.'));
       lines.prepend(how);
     }
 
@@ -575,11 +575,18 @@ export function mountPlay(root: HTMLElement, hooks: PlayHooks): PlayView {
     if (move) center(smooth);
   }
 
-  function step(by: number): void {
+  /** `seek` takes the song along. Otherwise it plays on, and a pick brings the choice back to it. */
+  function step(by: number, seek: boolean): void {
     const list = visible();
     if (!list.length) return;
     const at = sel ? list.indexOf(sel) : -1;
-    goToLine(list[Math.max(0, Math.min(list.length - 1, at + by))]);
+    const to = list[Math.max(0, Math.min(list.length - 1, at + by))];
+    if (seek || !player.isPlaying()) { goToLine(to); return; }
+    if (to === sel) return;
+    const time = player.getCurrentTime();
+    if (following && state.autoscroll && to === lineToFollow(list, null, time)) { backToSong(); return; }
+    holdLine(to);
+    center();
   }
 
   /** Answer a line while the song plays on. It stays chosen until it has a pick. */
@@ -662,6 +669,8 @@ export function mountPlay(root: HTMLElement, hooks: PlayHooks): PlayView {
     }
     const line = sel;
     checkSlot(line);
+    // A held line that turns out right is done with, even if its pick was made earlier.
+    if (heldAt && (line.state as SlotState) === SlotState.Correct) lastPickAt = performance.now();
     if ((line.state as SlotState) !== SlotState.Correct) {
       const el = wordless ? stage : drawn.get(`s${line.id}`)?.el;
       if (el) shake(el);
@@ -802,6 +811,10 @@ export function mountPlay(root: HTMLElement, hooks: PlayHooks): PlayView {
         if (m.toggle) drawMenu();
         queueUpdate();
       }, m.toggle ? btn.getAttribute('aria-pressed') === 'true' : undefined));
+      if (m.id === 'autoscroll') {
+        const on = prefs.arrowsSeek.get();
+        items.push(item('Arrow keys move the song', () => { prefs.arrowsSeek.set(!on); drawMenu(); }, on, 'keys-only'));
+      }
       if (m.id === 'lyrics-jp-toggle' || (m.id === 'global-hints' && classic('lyrics-jp-toggle')?.style.display === 'none')) {
         const on = state.globalReveal;
         items.push(item(confirmReveal && !on ? 'Show them all? Tap again' : 'Show every singer', () => {
@@ -1096,8 +1109,10 @@ export function mountPlay(root: HTMLElement, hooks: PlayHooks): PlayView {
       // Nothing to play or answer yet, and these mustn't reach classic's board.
       if (awaited) return e.key === '?' ? 'no' : 'native';
       if (e.key === 'Escape') {
-        if (!results.isOpen()) return 'no';
-        results.close();
+        if (results.isOpen()) { results.close(); return 'yes'; }
+        // The menu and the cards over the page close first.
+        if (followBtn.hidden || menu.matches(':popover-open') || document.querySelector('.px-overlay:not([hidden])')) return 'no';
+        backToSong();
         return 'yes';
       }
       if (e.key === ' ') { playFromHere(); return 'yes'; }
@@ -1106,9 +1121,9 @@ export function mountPlay(root: HTMLElement, hooks: PlayHooks): PlayView {
       if (results.isOpen()) return k === '?' ? 'no' : 'native';
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
         seekTo(player.getCurrentTime() + (e.key === 'ArrowLeft' ? -2 : 2));
-      } else if (e.key === 'ArrowUp') step(-1);
-      else if (e.key === 'ArrowDown') step(1);
-      else if (k === 'c' || e.key === 'Enter') check();
+      } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+        step(e.key === 'ArrowUp' ? -1 : 1, e.shiftKey || prefs.arrowsSeek.get());
+      } else if (k === 'c' || e.key === 'Enter') check();
       else if (k === 'v') { if (sel) toggleReveal(sel); }
       else if (k === 'l') loop();
       else if (k === 's') { extras.cycleRate(); update(); }

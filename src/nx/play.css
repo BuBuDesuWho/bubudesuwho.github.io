@@ -99,6 +99,7 @@ html.dark-mode .nx-ln.now::after { background: var(--ink); }
 .nx-empty { text-align: center; }
 .nx-how { max-width: 1000px; margin: 0 auto !important; padding: 6px 16px 12px !important; color: var(--ink2); font-size: 14px; }
 .nx-how b { color: var(--ink); }
+@media (hover: none) { .nx-how .keys-only, #nx-play-menu .keys-only { display: none; } }
 .nx-follow { position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); box-shadow: 0 8px 24px -8px #24193f88; }
 .nx-follow[hidden] { display: none; }
 

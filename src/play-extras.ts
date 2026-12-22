@@ -243,7 +243,9 @@ const SHORTCUTS: [string, string][] = [
 const SHORTCUTS_NEW_LOOK: [string, string][] = [
   ['Space', 'Play / pause'],
   ['← / →', 'Seek back / forward 2s'],
-  ['↑ / ↓', 'Previous / next line'],
+  ['↑ / ↓', 'Previous / next line, while the song plays on'],
+  ['Shift+↑ / Shift+↓', 'Take the song to the previous / next line'],
+  ['Esc', 'Back to the line being sung'],
   ['1-9 / 0 / - / = / [', 'Toggle a member on the selected line; each button shows its key'],
   ['C / Enter', 'Check the selected line'],
   ['V', 'Show or hide who sings the selected line'],

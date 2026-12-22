@@ -52,6 +52,8 @@ export type SelectLayout = (typeof SELECT_LAYOUTS)[number];
 export const prefs = {
   // play.html toggles
   autoscroll: boolPref('autoscroll', true),
+  /** ↑ and ↓ take the song to the line, instead of only choosing it. */
+  arrowsSeek: boolPref('arrows-seek', false),
   themed: boolPref('themed', true),
   hints: boolPref('hints', false),
   inline: boolPref('inline', false),
