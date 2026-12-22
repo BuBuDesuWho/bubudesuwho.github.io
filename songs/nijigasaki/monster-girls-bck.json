@@ -29,13 +29,13 @@
       "range": [18.26, 21.82], "ans": [10]},
     "",
     {
-      "lyric": "Shuu juu现开谁 so拦 juu!",
+      "lyric": "Jiù cóng xiànzài kāishǐ shuí yě zǔlán bù zhù!",
       "lyric_jp": "就从现在开始 谁也阻拦不住！",
       "parts": [
-        {"lyric": "Shuu juu genzai kaishi... dare ya so fujuu!!!",
+        {"lyric": "Jiù cóng xiànzài kāishǐ... Shuí yě zǔ bù zhù!!!",
           "lyric_jp": "就从現在開始...　誰也阻不住！！！",
           "range": [21.82, 22.6], "ans": [12]},
-        {"lyric": "(Ji u c o ng xi a nz a i kā i kishǐ i kish... Shu i yě y zǔ y z b u zh u!!!)",
+        {"lyric": "(Jiù cóng xiànzài kāishǐ... Shuí yě zǔ bù zhù!!!)",
           "lyric_jp": "(Jiù cóng xiànzài kāishǐ... Shuí yě zǔ bù zhù!!!)",
           "range": [22.6, 26.61], "ans": [12]}
       ]
@@ -47,7 +47,7 @@
         {"lyric": "You know who it is?",
           "lyric_jp": "You know who it is?",
           "range": [26.61, 27.78], "ans": [11]},
-        {"lyric": "Ware们 (Wǒ (Wmen sh i)",
+        {"lyric": "Wǒmen shì",
           "lyric_jp": "我们是(Wǒmen shì)",
           "range": [27.08, 28.04], "ans": [10, 11, 12]}
       ]
@@ -62,7 +62,7 @@
     {"lyric": "Kono sekai wa maru de sabaibaru",
       "lyric_jp": "この世界はまるでサバイバル",
       "range": [44.67, 48.45], "ans": [10]},
-    {"lyric": "Tsugi no emono wa koko ni aru mitai",
+    {"lyric": "Shuí néng liú zài wǔtái shàng?",
       "lyric_jp": "谁能留在舞台上？",
       "range": [48.45, 49.8], "ans": [12]},
     {"lyric": "Say! Loud! Loud! Loud!",
@@ -74,7 +74,7 @@
     {"lyric": "Kikasete",
       "lyric_jp": "聞かせて",
       "range": [54.65, 55.52], "ans": [10]},
-    {"lyric": "Tsugi no emono wa koko ni aru mitai",
+    {"lyric": "Shuí néng liú zài wǔtái shàng?",
       "lyric_jp": "谁能留在舞台上？",
       "range": [55.52, 57.56], "ans": [12]},
     {"lyric": "Say! Loud! Loud! Loud!",
@@ -86,7 +86,7 @@
     {"lyric": "Furiotosarenai you ni ne?",
       "lyric_jp": "振り落とされないようにね？",
       "range": [64.18, 65.94], "ans": [10]},
-    {"lyric": "Narase!",
+    {"lyric": "Wǒmen de shídài",
       "lyric_jp": "我们的时代",
       "range": [65.94, 68.25], "ans": [12]},
     {"lyric": "Ain't nobody outstrip us, baby",
@@ -111,7 +111,7 @@
         {"lyric": "Monster girls!!",
           "lyric_jp": "Monster girls！！",
           "range": [74.47, 77.4], "ans": [10, 11, 12]},
-        {"lyric": "Saisoku de ajiwa u",
+        {"lyric": "Saisoku de ajiwau",
           "lyric_jp": "最速で味わう",
           "range": [76.7, 78.1], "ans": [10]}
       ]
@@ -135,7 +135,7 @@
         {"lyric": "Monster girls!!",
           "lyric_jp": "Monster girls！！",
           "range": [81.76, 85.45], "ans": [10, 11, 12]},
-        {"lyric": "Kun no heart mo tsukama echau",
+        {"lyric": "Kimi no heart mo tsukamaechau",
           "lyric_jp": "君のheartも捕まえちゃう",
           "range": [84.75, 87.15], "ans": [11]}
       ]
@@ -161,7 +161,7 @@
     {"lyric": "Toki ni fui o tsuku kono sutairu",
       "lyric_jp": "時に不意をつくこのスタイル",
       "range": [111.02, 114.54], "ans": [11]},
-    {"lyric": "Ware sou给惊",
+    {"lyric": "Wǒ xiǎng gěi nǐ jīngxǐ",
       "lyric_jp": "我想给你惊喜",
       "range": [114.54, 116.06], "ans": [12]},
     {"lyric": "Like a electronic flash!!",
@@ -173,7 +173,7 @@
     {"lyric": "Ikashiteru",
       "lyric_jp": "イカしてる",
       "range": [121.35, 121.93], "ans": [11]},
-    {"lyric": "Ware sou给惊",
+    {"lyric": "Wǒ xiǎng gěi nǐ jīngxǐ",
       "lyric_jp": "我想给你惊喜",
       "range": [121.93, 124.1], "ans": [12]},
     {"lyric": "Like a electronic flash!!",
@@ -182,7 +182,7 @@
     {"lyric": "Tsugi no emono wa koko ni aru mitai",
       "lyric_jp": "次の獲物はここにあるみたい",
       "range": [125.61, 130.35], "ans": [11]},
-    {"lyric": "Hold on! Hanasanai wa",
+    {"lyric": "Zài nàlǐ děng wǒ ba",
       "lyric_jp": "在那里等我吧",
       "range": [130.35, 132.41], "ans": [12]},
     {"lyric": "Hibiku sairen saa koe o kikasete baby",
@@ -195,7 +195,7 @@
         {"lyric": "We are We are the one!",
           "lyric_jp": "We are We are the one！",
           "range": [137.53, 140.75], "ans": [11]},
-        {"lyric": "Nara se!",
+        {"lyric": "Narase!",
           "lyric_jp": "鳴らせ！",
           "range": [140.06, 140.8], "ans": [10]}
       ]
@@ -207,7 +207,7 @@
         {"lyric": "Monster girls!!",
           "lyric_jp": "Monster girls！！",
           "range": [140.75, 143.84], "ans": [10, 11, 12]},
-        {"lyric": "Tsume ato ga hikaru",
+        {"lyric": "Tsumeato ga hikaru",
           "lyric_jp": "ツメ痕が光る",
           "range": [143.14, 144.51], "ans": [12]}
       ]
@@ -231,7 +231,7 @@
         {"lyric": "Monster girls!!",
           "lyric_jp": "Monster girls！！",
           "range": [148.26, 152.57], "ans": [10, 11, 12]},
-        {"lyric": "Kun o sasoo u nando datte",
+        {"lyric": "Kimi o izanaou nando datte",
           "lyric_jp": "君を誘おう何度だって",
           "range": [151.87, 153.43], "ans": [10]}
       ]
@@ -247,10 +247,10 @@
       "lyric_jp": "Can't stop the feeling",
       "range": [161.03, 164.46], "ans": [11]},
     {
-      "lyric": "谁 so拦 juu ah!",
+      "lyric": "Shuí yě zǔlán bù zhù ah!",
       "lyric_jp": "谁也阻拦不住 ah!",
       "parts": [
-        {"lyric": "Dare ya so fujuu (Shu i yě y zǔ y z b u zh u)",
+        {"lyric": "Shuí yě zǔ bù zhù",
           "lyric_jp": "誰也阻不住(Shuí yě zǔ bù zhù)",
           "range": [166.87, 167.91], "ans": [12]},
         {"lyric": "Ah..!",
@@ -271,13 +271,13 @@
       "lyric_jp": "さらにここから加速 止まれない進化",
       "range": [175.03, 178.28], "ans": [10]},
     {
-      "lyric": "Kazuki chou mai吧 (let's go)",
+      "lyric": "Yīqǐ tiàowǔ ba! (let's go)",
       "lyric_jp": "一起跳舞吧！(let's go)",
       "parts": [
-        {"lyric": "Kazuki chou mai吧 (Yī (Yqǐ (Yq ti a owǔ ow ba!)",
+        {"lyric": "Yīqǐ tiàowǔ ba!",
           "lyric_jp": "一起跳舞吧！(Yīqǐ tiàowǔ ba!)",
           "range": [178.28, 179.93], "ans": [12]},
-        {"lyric": "(Let‘ s go)",
+        {"lyric": "(Let's go)",
           "lyric_jp": "(Let‘s go)",
           "range": [179.23, 180.09], "ans": [10]}
       ]
@@ -286,7 +286,7 @@
       "lyric": "Yīqǐ chàng ba! (Right now)",
       "lyric_jp": "一起唱吧！(right now)",
       "parts": [
-        {"lyric": "Kazuki shou吧 (Yī (Yqǐ (Yq ch a ng ba)",
+        {"lyric": "Yīqǐ chàng ba",
           "lyric_jp": "一起唱吧！(Yīqǐ chàng ba)",
           "range": [180.09, 180.88], "ans": [12]},
         {"lyric": "(Right now)",
@@ -308,7 +308,7 @@
         {"lyric": "Put your hands in the air!",
           "lyric_jp": "Put your hands in the air！",
           "range": [184.69, 188.5], "ans": [10, 11, 12]},
-        {"lyric": "Ima hitotsuninaru",
+        {"lyric": "Ima hitotsu ni naru",
           "lyric_jp": "今ひとつになる",
           "range": [187.8, 188.95], "ans": [12]}
       ]
@@ -355,7 +355,7 @@
         {"lyric": "Monster girls!!",
           "lyric_jp": "Monster girls！！",
           "range": [216.41, 220.2], "ans": [10, 11, 12]},
-        {"lyric": "Kun no heart mo tsukama echau",
+        {"lyric": "Kimi no heart mo tsukamaechau",
           "lyric_jp": "君のheartも捕まえちゃう",
           "range": [219.5, 221.83], "ans": [12]}
       ]
