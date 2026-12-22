@@ -11,7 +11,7 @@ import * as player from '../player';
 import { rateLabel } from '../play-results';
 import { prefs } from '../prefs';
 import { singerOfKey } from '../singer-keys';
-import { getStorage, setStorage } from '../storage';
+import { getStorage, loadHistory, setStorage } from '../storage';
 import { setCoverSrc } from '../thumbs';
 import { SlotState, type MenuSong, type Slot, type Song } from '../types';
 import { toTimeStr } from '../utils';
@@ -51,6 +51,7 @@ export interface PlayView {
 /** A pick just made holds the line this long, so the song moving on can't send
  *  the second tap of a duet to the next line. */
 const PICK_HOLD_MS = 1500;
+const PICKED_KEY = 'nx-picked';
 /** Play gives up looking busy after this long without sound. */
 const START_WAIT_MS = 30000;
 const ADVANCE_MS = 450;
@@ -96,6 +97,7 @@ export function mountPlay(root: HTMLElement, hooks: PlayHooks): PlayView {
         <div class="nx-side-text"><h1></h1><p class="nx-note" hidden>Timing is approximate</p></div>
         <div class="nx-score-box"><div class="nx-score" aria-live="off"></div><p class="nx-waiting"></p></div>
         <div class="nx-seg" role="group" aria-label="Difficulty"></div>
+        <button type="button" class="nx-pill nx-flip">Lyrics</button>
       </aside>
       <div class="nx-sheet">
         <div class="nx-grip x side" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Cover size" title="Drag to resize. Double-click for the normal size"></div>
@@ -106,7 +108,6 @@ export function mountPlay(root: HTMLElement, hooks: PlayHooks): PlayView {
           <div class="nx-song" tabindex="-1"></div>
         </div>
         <button type="button" class="nx-pill nx-follow" hidden>Back to the song</button>
-        <button type="button" class="nx-pill nx-flip">Lyrics</button>
       </div>
       <div class="nx-dock">
         <div class="nx-seek" role="slider" tabindex="0" aria-label="Position in the song" aria-valuemin="0"><i class="rail"></i><span class="marks"></span><i class="head"></i></div>
@@ -405,12 +406,32 @@ export function mountPlay(root: HTMLElement, hooks: PlayHooks): PlayView {
     }
     lines.replaceChildren(into);
     if (!rows.length) lines.append(make('p', 'nx-empty', 'This song has no lines to guess yet.'));
+    else if (isNewcomer()) {
+      const more = state.slots.length > rows.length ? ' Higher levels have more lines.' : '';
+      const how = make('p', 'nx-how');
+      how.append(make('b', '', 'Play the song, pick who you hear, then check.'), ` Lines everyone sings aren't asked.${more}`);
+      lines.prepend(how);
+    }
 
     pad = sel ? buildPad(sel, pick) : null;
     queueMicrotask(applySizes);
     $('.nx-pad-host', root).replaceChildren(...(pad ? [pad.el] : []));
     drawSegments();
     drawMarks();
+  }
+
+  function isNewcomer(): boolean {
+    return getStorage(PICKED_KEY) === null && loadHistory().length === 0;
+  }
+
+  /** The how-to has done its job after one pick; the lines stay where they are. */
+  function dropHowTo(): void {
+    const how = lines.querySelector<HTMLElement>('.nx-how');
+    if (!how) return;
+    setStorage(PICKED_KEY, '1');
+    const by = Math.min(lines.scrollTop, how.offsetHeight);
+    how.remove();
+    lines.scrollTop -= by;
   }
 
   function drawSegments(): void {
@@ -611,6 +632,7 @@ export function mountPlay(root: HTMLElement, hooks: PlayHooks): PlayView {
     if (!twin) return;
     lastPickAt = performance.now();
     toggleChoice(twin, sel);
+    dropHowTo();
     clearMark(sel);
   }
 
@@ -764,6 +786,11 @@ export function mountPlay(root: HTMLElement, hooks: PlayHooks): PlayView {
       item('Reset my picks', () => { menu.hidePopover(); reset(); }, undefined, 'small-only'),
     ];
     for (const m of MENU) {
+      if (m.id === 'whosings-button' && import.meta.env.VITE_APP_MODE !== 'kpop') {
+        const guide = make('a', '', 'Voice guide') as HTMLAnchorElement;
+        guide.href = 'guide.html';
+        items.push(guide);
+      }
       const btn = classic(m.id);
       if (!btn || btn.style.display === 'none') continue;
       const text = typeof m.label === 'string' ? m.label : m.label();
@@ -805,7 +832,7 @@ export function mountPlay(root: HTMLElement, hooks: PlayHooks): PlayView {
     input.addEventListener('input', () => setVolume(input.value));
     items.push(volume);
     // Redrawing under the keyboard would drop focus back to the page.
-    const focusable = () => [...menu.querySelectorAll<HTMLElement>('button, input')];
+    const focusable = () => [...menu.querySelectorAll<HTMLElement>('a, button, input')];
     const at = focusable().indexOf(document.activeElement as HTMLElement);
     menu.replaceChildren(...items);
     if (at >= 0) focusable()[at]?.focus();

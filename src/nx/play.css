@@ -101,6 +101,8 @@ html.dark-mode #nx-play #lyrics .nx-cur { box-shadow: inset 0 -2px 0 var(--ti); 
 .nx-ln.now::after { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 5px; border-radius: 3px; background: var(--ac); transform-origin: top; transform: scaleY(var(--pr, 0)); }
 html.dark-mode .nx-ln.now::after { background: var(--ink); }
 .nx-empty { text-align: center; }
+.nx-how { max-width: 1000px; margin: 0 auto !important; padding: 6px 16px 12px !important; color: var(--ink2); font-size: 14px; }
+.nx-how b { color: var(--ink); }
 .nx-follow { position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); box-shadow: 0 8px 24px -8px #24193f88; }
 .nx-follow[hidden] { display: none; }
 
@@ -236,8 +238,8 @@ html.dark-mode .nx-vol input { accent-color: var(--ti); }
 .nx-gap { flex: 1; }
 #nx-play-menu { inset: 60px 20px auto auto; margin: 0; padding: 8px; border: 0; border-radius: 14px; width: 290px; max-height: calc(100dvh - 80px); overflow: auto;
   background: var(--panel); color: var(--ink); box-shadow: 0 18px 44px -14px #24193f88, 0 0 0 1px var(--line); font: 500 16px/1.45 var(--nx-body); }
-#nx-play-menu button { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px; padding: 8px 14px; border: 0; border-radius: 8px; background: none; font-weight: 700; text-align: left; }
-#nx-play-menu button:hover { background: var(--panel2); }
+#nx-play-menu :is(button, a) { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px; padding: 8px 14px; border: 0; border-radius: 8px; background: none; font-weight: 700; text-align: left; color: inherit; text-decoration: none; }
+#nx-play-menu :is(button, a):hover { background: var(--panel2); }
 #nx-play-menu button[aria-pressed]::after { content: ""; flex: none; width: 38px; height: 22px; border-radius: 11px; background: radial-gradient(circle at 11px 50%, var(--panel) 7px, #0000 8px) var(--ink2); opacity: .55; }
 #nx-play-menu button[aria-pressed=true]::after { background: radial-gradient(circle at 27px 50%, #fff 7px, #0000 8px) var(--ac); opacity: 1; }
 #nx-play-menu .nx-vol { padding: 0 14px; }
@@ -339,7 +341,7 @@ html.nx .px-keys kbd { background: var(--panel2); border-color: var(--line); col
   .nx-grip.x { display: none; }
   .nx-two { grid-template-columns: minmax(0, 1fr); }
   .nx-play:not(.reading, .wordless) .nx-song, .nx-play.reading:not(.wordless) .nx-lines { display: none; }
-  .nx-play:not(.wordless) .nx-flip { display: inline-flex; position: absolute; right: 14px; bottom: 14px; box-shadow: 0 8px 24px -8px #24193f88; }
+  .nx-play:not(.wordless) .nx-flip { display: inline-flex; justify-content: center; flex: none; min-width: 72px; height: 48px; padding: 0 12px; font-size: 14px; }
   .nx-song { margin: 0 14px 10px; }
   .nx-play:not(.wordless) .nx-toast { bottom: 68px; }
 }
@@ -368,6 +370,10 @@ html.nx .px-keys kbd { background: var(--panel2); border-color: var(--line); col
   .nx-score small { font-size: 13px; margin-left: 4px; }
   .nx-waiting { font-size: 12.5px; text-align: right; min-height: 0; }
   .nx-side .nx-seg { grid-column: 1 / -1; padding: 3px; }
+  /* One row for both, sized on its own: the score above it changes width. */
+  .nx-play:not(.wordless) .nx-side .nx-seg { grid-row: 2; margin-right: 80px; }
+  .nx-play:not(.wordless) .nx-flip { grid-area: 2 / 1 / 3 / -1; justify-self: end; width: 72px; }
+  .nx-play:not(.wordless) .nx-seg button { display: block; }
   .nx-play .nx-seg button { min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 6px; }
   .nx-seg small { font-size: 12px; }
   .nx-lines { padding: 2px 8px 64px; }
@@ -527,4 +533,22 @@ html.nx .px-keys kbd { background: var(--panel2); border-color: var(--line); col
   .nx-play .nx-mb, .nx-play .nx-pad.many .nx-mb { font-size: 12px; gap: 3px; }
   .nx-un { padding: 0 1px; font-size: 11px; }
   .nx-mb .nx-fc.bf-face { width: 26px; height: 26px; }
+}
+
+@media (max-width: 760px), (min-width: 601px) and (max-height: 500px) {
+  /* Units sit beside the last singer, not under an empty space. */
+  .fill { grid-template-columns: repeat(var(--fine), minmax(0, 1fr)); }
+  .fill :is(.nx-pad, .nx-units, .nx-unit-col) { display: contents; }
+  .nx-play .fill :is(.nx-mb, .nx-un) { grid-area: var(--fill) !important; }
+  .nx-play .fill .nx-un { height: auto; min-height: 38px; padding: 0 2px; font-size: 13px; }
+}
+@media (max-width: 760px) and (min-height: 501px) and (max-height: 740px) {
+  .nx-play .fill .nx-un { min-height: 34px; }
+}
+@media (min-width: 601px) and (max-height: 500px) {
+  .nx-play .fill .nx-un { min-height: 30px; }
+  .nx-play:not(.wordless) .nx-side .nx-seg { margin-right: 0; }
+}
+@media (max-width: 339px), (min-width: 601px) and (max-width: 740px) and (max-height: 500px) {
+  .nx-play .fill .nx-un { padding: 0; font-size: 11px; }
 }

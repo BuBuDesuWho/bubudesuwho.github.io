@@ -1,5 +1,7 @@
 /** A cast this small gets one row, and only units that are all there. */
 export const SMALL_CAST = 5;
+/** As many unit buttons as fit side by side on a phone. */
+const MOST_UNDER = 5;
 
 export interface Seat { id: number; row: number; col: number }
 
@@ -19,6 +21,27 @@ export function seats(columns: number[][], cast: number[]): Seat[] {
     out.push({ id, row: rows.length + Math.floor(i / wide), col: i % wide });
   });
   return out;
+}
+
+export interface PhoneFill { columns: number; singers: string[]; units: string[] }
+
+/** On a phone, units take the seats left at the end of the singers' last row and the
+ *  rest share one row under it. Grid areas for each, or null when that saves no row. */
+export function fillLastRow(placed: Seat[], unitCols: number[]): PhoneFill | null {
+  const cols = Math.max(0, ...placed.map((s) => s.col)) + 1;
+  const last = Math.max(0, ...placed.map((s) => s.row));
+  const free = cols - 1 - Math.max(...placed.filter((s) => s.row === last).map((s) => s.col));
+  const units = unitCols.reduce((a, b) => a + b, 0);
+  const under = units - free;
+  if (!free || unitCols.length < 2 || under < 1 || under > MOST_UNDER) return null;
+  // Fine enough to split evenly both ways: a singer spans `under` columns, a unit below spans `cols`.
+  const area = (row: number, at: number, span: number) => `${row + 1} / ${at * span + 1} / auto / span ${span}`;
+  return {
+    columns: cols * under,
+    singers: placed.map((s) => area(s.row, s.col, under)),
+    units: Array.from({ length: units }, (_, i) => (i < free
+      ? area(last, cols - free + i, under) : area(last + 1, i - free, cols))),
+  };
 }
 
 /** The same order in a single row. */

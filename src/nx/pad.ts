@@ -4,7 +4,7 @@ import { getGroupColors, state } from '../game';
 import { memberName, parentGroupOf } from '../groups';
 import type { Slot } from '../types';
 import { keyOfSinger } from '../singer-keys';
-import { inLine, seats, SMALL_CAST } from './pad-board';
+import { fillLastRow, inLine, seats, SMALL_CAST, type PhoneFill } from './pad-board';
 import { padColumns } from './play-rows';
 
 /** Members with no colour of their own (some K-pop groups). */
@@ -123,11 +123,17 @@ export function buildPad(sample: Slot, onPick: (value: string) => void): Pad {
   };
   let cols = padColumns(cast.length, false);
   let colsPhone = padColumns(cast.length, true);
+  let fill: PhoneFill | null = null;
   if (board) {
     const placed = seats(members, cast);
     cols = colsPhone = Math.max(...placed.map((s) => s.col)) + 1;
     el.classList.toggle('tall', Math.max(...placed.map((s) => s.row)) > 2);
-    for (const s of placed) add(s.id).style.gridArea = `${s.row + 1} / ${s.col + 1}`;
+    fill = fillLastRow(placed, units.map((u) => u.length));
+    placed.forEach((s, i) => {
+      const b = add(s.id);
+      b.style.gridArea = `${s.row + 1} / ${s.col + 1}`;
+      if (fill) b.style.setProperty('--fill', fill.singers[i]);
+    });
   } else {
     (members.length ? inLine(members, cast) : cast).forEach(add);
   }
@@ -138,6 +144,7 @@ export function buildPad(sample: Slot, onPick: (value: string) => void): Pad {
   if (units.length) {
     const box = document.createElement('div');
     box.className = 'nx-units';
+    let at = 0;
     for (const list of units) {
       const col = document.createElement('div');
       col.className = 'nx-unit-col';
@@ -147,12 +154,15 @@ export function buildPad(sample: Slot, onPick: (value: string) => void): Pad {
         b.className = 'nx-un';
         b.dataset.v = v;
         b.textContent = label;
+        if (fill) b.style.setProperty('--fill', fill.units[at++]);
         col.append(b);
       }
       box.append(col);
     }
     el.append(box);
   }
+  el.classList.toggle('fill', !!fill);
+  if (fill) el.style.setProperty('--fine', String(fill.columns));
   el.style.setProperty('--split', units.length ? `minmax(0, ${cols}fr) minmax(0, ${units.length}fr)` : 'minmax(0, 1fr)');
 
   el.addEventListener('click', (e) => {

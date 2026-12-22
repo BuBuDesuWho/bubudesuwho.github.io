@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { inLine, seats } from './pad-board';
+import { fillLastRow, inLine, seats } from './pad-board';
 
 const MUSE = [[1, 3, 4], [6, 5, 8], [9, 7, 2]];
 const NIJI = [[1, 4, 7, 10], [2, 5, 8, 11], [3, 6, 9, 12]];
@@ -25,5 +25,24 @@ describe('singer board', () => {
   it('lines a small cast up in the same order', () => {
     expect(inLine(MUSE, [2, 6, 9])).toEqual([6, 9, 2]);
     expect(inLine(NIJI, [2, 6, 8, 9])).toEqual([2, 6, 8, 9]);
+  });
+});
+
+describe('fillLastRow', () => {
+  const seat = (id: number) => ({ id, row: Math.floor((id - 1) / 3), col: (id - 1) % 3 });
+  const cast = (n: number) => Array.from({ length: n }, (_, i) => seat(i + 1));
+
+  it('puts units beside a lone last singer and the rest in one row', () => {
+    const fill = fillLastRow(cast(13), [4, 3])!;
+    expect(fill.columns).toBe(15);
+    expect(fill.singers[12]).toBe('5 / 1 / auto / span 5');
+    expect(fill.units.slice(0, 3)).toEqual(['5 / 6 / auto / span 5', '5 / 11 / auto / span 5', '6 / 1 / auto / span 3']);
+    expect(fill.units[6]).toBe('6 / 13 / auto / span 3');
+  });
+
+  it('leaves a board alone when no row would be saved', () => {
+    expect(fillLastRow(cast(9), [3, 3])).toBeNull();
+    expect(fillLastRow(cast(13), [4])).toBeNull();
+    expect(fillLastRow(cast(11), [4, 3])).toBeNull();
   });
 });
