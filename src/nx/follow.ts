@@ -1,7 +1,7 @@
 import { SlotState, type Slot } from '../types';
 
 /** How long an unanswered line stays chosen after its end: people name a voice a moment after hearing it. */
-const LATE_S = 1.2;
+export const LATE_S = 1.2;
 
 const unanswered = (s: Slot) => s.state !== SlotState.Correct && !s.revealed && s.choices.length === 0;
 

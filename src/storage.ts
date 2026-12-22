@@ -100,6 +100,85 @@ export function saveHistory(record: HistRecord, replaces?: HistRecord): boolean 
   return writeHistTuples(arr);
 }
 
+// ─── First tries ───────────────────────────────────────────────────
+// Kept apart from `hist`, whose record holds how each line ended up. One entry
+// per play that had a line checked.
+export interface TryLine {
+  /** Which of the song's lines, counting every level. Only good within the play. */
+  line: number;
+  /** What the first checked answer was, right or not. */
+  picks: number[];
+  ans: number[];
+  /** From the line's start to the first pick. Missing when it couldn't be timed. */
+  seconds?: number;
+  /** Wrong at first, then right later in the same play. */
+  fixed?: boolean;
+}
+export interface TryPlay { date: string; songId: string; lines: TryLine[] }
+
+/** Lines kept over all plays, about 20 characters each. */
+export const MAX_TRY_LINES = 10000;
+const TRIES_KEY = 'first-tries';
+
+// On disk a time is whole hundredths of a second, -1 for none.
+type TryLineTuple = [number, number[], number[], number] | [number, number[], number[], number, 1];
+type TryTuple = [string, string, TryLineTuple[]];
+
+function toTryTuple({ date, songId, lines }: TryPlay): TryTuple {
+  return [date, songId, lines.map(({ line, picks, ans, seconds, fixed }): TryLineTuple => {
+    const time = seconds === undefined ? -1 : Math.round(seconds * 100);
+    return fixed ? [line, picks, ans, time, 1] : [line, picks, ans, time];
+  })];
+}
+
+function isTryTuple(entry: unknown): entry is TryTuple {
+  if (!Array.isArray(entry) || entry.length !== 3) return false;
+  const [date, songId, lines] = entry;
+  return typeof date === 'string' && typeof songId === 'string' && Array.isArray(lines) && lines.every((l) =>
+    Array.isArray(l) && typeof l[0] === 'number' && isNumberArray(l[1]) && isNumberArray(l[2]) && typeof l[3] === 'number');
+}
+
+function parseTryTuples(raw: string | null): TryTuple[] {
+  if (!raw) return [];
+  try {
+    const arr: unknown = JSON.parse(raw);
+    return Array.isArray(arr) ? arr.filter(isTryTuple) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeTryTuples(arr: TryTuple[]): boolean {
+  let kept = 0;
+  let first = arr.length;
+  while (first > 0 && (kept += arr[first - 1][2].length) <= MAX_TRY_LINES) first--;
+  const fits = arr.slice(first);
+  if (setStorage(TRIES_KEY, JSON.stringify(fits))) return true;
+  // Out of quota: shed the oldest half rather than lose the line just checked.
+  return setStorage(TRIES_KEY, JSON.stringify(fits.slice(Math.floor(fits.length / 2))));
+}
+
+/** Oldest first. Never throws: corrupt storage reads as empty and malformed records are dropped. */
+export function loadTries(): TryPlay[] {
+  return parseTryTuples(getStorage(TRIES_KEY)).map(([date, songId, lines]) => ({
+    date, songId,
+    lines: lines.map(([line, picks, ans, time, fixed]) =>
+      ({ line, picks, ans, ...(time >= 0 ? { seconds: time / 100 } : {}), ...(fixed ? { fixed: true } : {}) })),
+  }));
+}
+
+/** Add a play, or put it in place of how it was last saved (`replaces`). */
+export function saveTries(play: TryPlay, replaces?: TryPlay): boolean {
+  const arr = parseTryTuples(getStorage(TRIES_KEY));
+  if (replaces) {
+    const old = JSON.stringify(toTryTuple(replaces));
+    const at = findLastIndex(arr, (t) => JSON.stringify(t) === old);
+    if (at >= 0) arr.splice(at, 1);
+  }
+  arr.push(toTryTuple(play));
+  return writeTryTuples(arr);
+}
+
 /** Never throws; entries that aren't number arrays are dropped. */
 export function loadChoicesForSong(songId: string): Record<string, number[]> {
   return readLineMap(songId + '-selections');
@@ -218,6 +297,7 @@ export function loadMasteryCache(): MasteryCacheEntry[] {
 const PROFILE_STATIC_KEYS = new Set<string>([
   // Player progress
   'hist',
+  TRIES_KEY,
   'whosings-results',
   'favorite-member',
   'bubudle-streak',
@@ -275,11 +355,13 @@ export function exportProfileDoc(mode: 'anime' | 'kpop'): ProfileExport {
 export interface ProfileImportResult {
   histAdded: number;
   histSkipped: number;
+  /** Plays whose first tries were new to this device. */
+  triesAdded: number;
   prefsReplaced: number;
   ignored: number;
 }
 
-// Restore a profile backup. `hist` is merged (dedupe by exact record); every
+// Restore a profile backup. Plays (`hist`, first tries) are merged (dedupe by exact record); every
 // other allow-listed key is replaced with the imported value. Keys absent
 // from the import are left alone. Throws on schema mismatch so the UI can
 // surface a useful error.
@@ -292,7 +374,7 @@ export function importProfileDoc(doc: unknown): ProfileImportResult {
   }
   const data = obj.data as Record<string, unknown>;
 
-  const result: ProfileImportResult = { histAdded: 0, histSkipped: 0, prefsReplaced: 0, ignored: 0 };
+  const result: ProfileImportResult = { histAdded: 0, histSkipped: 0, triesAdded: 0, prefsReplaced: 0, ignored: 0 };
   for (const [key, value] of Object.entries(data)) {
     if (typeof value !== 'string') { result.ignored++; continue; }
     if (!shouldExportKey(key)) { result.ignored++; continue; }
@@ -300,6 +382,8 @@ export function importProfileDoc(doc: unknown): ProfileImportResult {
       const merged = mergeHistRaw(value);
       result.histAdded = merged.added;
       result.histSkipped = merged.skipped;
+    } else if (key === TRIES_KEY) {
+      result.triesAdded = mergeTriesRaw(value);
     } else {
       setStorage(key, value);
       result.prefsReplaced++;
@@ -328,6 +412,17 @@ function mergeHistRaw(incomingRaw: string): { added: number; skipped: number } {
   }
   if (!writeHistTuples(existing)) throw new Error('Not enough storage space to save the imported plays.');
   return { added, skipped };
+}
+
+function mergeTriesRaw(incomingRaw: string): number {
+  const all = parseTryTuples(getStorage(TRIES_KEY));
+  const seen = new Set(all.map((t) => JSON.stringify(t)));
+  const news = parseTryTuples(incomingRaw).filter((t) => !seen.has(JSON.stringify(t)));
+  if (!news.length) return 0;
+  // Trimming and the trend over time both read the order as play order.
+  const merged = [...all, ...news].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+  if (!writeTryTuples(merged)) throw new Error('Not enough storage space to save the imported answer times.');
+  return news.length;
 }
 
 function isNumberArray(v: unknown): v is number[] {

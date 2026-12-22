@@ -58,12 +58,18 @@
 
       <div class="sg-board vs-board">
         <div id="vs-start">
-        <p class="vs-intro">You and a friend hear the same five clips. Name who's singing before they do.</p>
+        <p class="vs-intro">You and a friend, or the CPU, hear the same five clips. Name who's singing before they do.</p>
         <h2 class="vs-step">Whose songs?</h2>
         <div id="vs-scopes" class="sg-chips" role="group" aria-label="Group"></div>
         <h2 class="vs-step">Who are you playing for?</h2>
         <div id="vs-pick" class="vs-pick" role="group" aria-label="Your member"></div>
-        <button id="vs-create" type="button" class="btn btn-primary sg-main">Make a match</button>
+        <div class="vs-starts">
+          <button id="vs-create" type="button" class="btn btn-primary sg-main">Make a match</button>
+          <div class="vs-alone">
+            <button id="vs-cpu" type="button" class="btn btn-default sg-quiet">Play the CPU</button>
+            <div id="vs-levels" class="sg-seg" role="group" aria-label="CPU strength"><button type="button" data-level="easy">Easy</button><button type="button" data-level="normal">Normal</button><button type="button" data-level="hard">Hard</button></div>
+          </div>
+        </div>
         </div>
 
         <div id="vs-lobby" hidden>
@@ -88,6 +94,7 @@
           <div class="vs-clock" aria-hidden="true"><i id="vs-clock"></i></div>
           <div id="vs-tiles" class="vs-tiles slot-body" role="group" aria-label="Who's singing?"></div>
           <p id="vs-song" class="vs-song"></p>
+          <button id="vs-quit" type="button" class="btn btn-default sg-quiet">Leave match</button>
         </div>
 
         <div id="vs-over" hidden>

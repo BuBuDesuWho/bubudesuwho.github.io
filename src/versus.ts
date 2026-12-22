@@ -17,6 +17,8 @@ import type { MenuSong } from './types';
 import { buildMenu, menuGroups } from './ui-menu';
 import { initThemeToggle } from './ui-about';
 import { Ended, Room, createRoom, openRoom } from './versus-client';
+import type { Strength } from './versus-cpu';
+import type { CpuRoom } from './versus-cpu-room';
 import { ANSWER_MS, CODE_RE, Clip, Mark, MatchView, Member, PlayerView, ROUNDS, VERSUS_GROUPS, VersusGroup, VersusScope, isScope } from './versus-protocol';
 import { setWallWhenIdle } from './nx/cover-wall';
 import { setGroupBase, songColours, tintPage } from './nx/tint';
@@ -26,7 +28,8 @@ import './versus.css';
 // Versus: two people, one link, five clips. The server (workers/versus) runs
 // the match and sends it whole after every change; this page draws whatever it
 // was last sent, plays the clip, and times the answer from the moment the clip
-// is actually heard, so a slow connection doesn't cost points.
+// is actually heard, so a slow connection doesn't cost points. Against the CPU
+// the same match runs in the page (versus-cpu-room.ts) and no server is asked.
 
 const CONTENT_BASE = (import.meta.env.VITE_CONTENT_BASE || import.meta.env.BASE_URL) as string;
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -36,13 +39,18 @@ let scope: VersusScope = 'all';
 let me: Member = { group: 'muse', id: 1 };
 let code = '';
 let room: Room | null = null;
+/** The room again when the other player is the CPU, else null. */
+let cpu: CpuRoom | null = null;
+let strength: Strength = 'normal';
 let view: MatchView | null = null;
 let strip: Strip;
 
-/** The clip loaded or loading now, and when it was first heard. */
-let live: { clip: Clip; heardAt: number | null; stopAt: number | null } | null = null;
+/** The clip loaded or loading now, and when it was first heard. `ready` once its song is in the player; `silent` while a CPU match can't play it. */
+let live: { clip: Clip; heardAt: number | null; stopAt: number | null; ready: boolean; silent: boolean } | null = null;
 let startTimer: ReturnType<typeof setTimeout> | undefined;
 let clock: Animation | null = null;
+/** A CPU match waiting for its tab to be looked at again. */
+let held: { at: number; playing: boolean; restart: boolean } | null = null;
 
 // ─── Members ────────────────────────────────────────────────────
 
@@ -106,11 +114,12 @@ export async function initVersusPage(): Promise<void> {
     onTick(time) {
       if (!live) return;
       const { clip } = live;
-      if (live.heardAt === null && time >= clip.start - 0.05) live.heardAt = performance.now();
+      if ((live.heardAt === null || live.silent) && time >= clip.start - 0.05) onHeard(live);
       strip.progress((time - clip.start) / (clip.end - clip.start));
       if (live.stopAt !== null && time >= live.stopAt) { player.pause(); setPlaying(false); }
     },
     onEnd: () => setPlaying(false),
+    onError: () => onSilent(live),
   });
   strip = mountStrip($('vs-wave'), (f) => { if (live && view?.phase !== 'load') playFrom(live.clip.start + f * (live.clip.end - live.clip.start)); },
     () => (live ? Math.max(1, Math.round(live.clip.end - live.clip.start)) : 1));
@@ -134,10 +143,13 @@ function notice(text: string): void {
   $('vs-notice').hidden = !text;
 }
 
+const LEVELS: Record<Strength, string> = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
+
 const PANELS = ['vs-start', 'vs-lobby', 'vs-round', 'vs-over'] as const;
 
 function show(panel: (typeof PANELS)[number]): void {
   $('vs-match').hidden = false;
+  $('vs-match').classList.toggle('vs-solo', !!cpu);
   for (const p of PANELS) $(p).hidden = p !== panel;
 }
 
@@ -157,6 +169,8 @@ function dress(s: VersusScope): void {
 function showStart(why = ''): void {
   room?.close();
   room = null;
+  cpu = null;
+  held = null;
   view = null;
   quiet();
   code = '';
@@ -196,20 +210,30 @@ function setScope(s: VersusScope): void {
 }
 
 function wire(): void {
-  const create = $<HTMLButtonElement>('vs-create');
-  create.addEventListener('click', () => {
-    create.disabled = true;
+  const starts = [$<HTMLButtonElement>('vs-create'), $<HTMLButtonElement>('vs-cpu')];
+  const starting = (match: Promise<void>, failed: string) => {
+    starts.forEach((b) => { b.disabled = true; });
     notice('');
-    createRoom(scope)
-      .then(enter, () => notice("Couldn't reach the match server. Check your connection and try again."))
-      .finally(() => { create.disabled = false; });
-  });
+    match.catch(() => notice(failed)).finally(() => starts.forEach((b) => { b.disabled = false; }));
+  };
+  starts[0].addEventListener('click', () => starting(createRoom(scope).then(enter),
+    "Couldn't reach the match server. Check your connection and try again, or play the CPU."));
+  starts[1].addEventListener('click', () => starting(enterCpu(), "Couldn't load the clips. Check your connection and try again."));
+  const levels = $('vs-levels').querySelectorAll<HTMLElement>('button');
+  const setStrength = (s: Strength) => {
+    strength = s;
+    levels.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.level === s)));
+  };
+  levels.forEach((b) => b.addEventListener('click', () => setStrength(b.dataset.level as Strength)));
+  setStrength(strength);
+  document.addEventListener('visibilitychange', holdWhileHidden);
   $('vs-copy').addEventListener('click', () => void shareLink());
   $<HTMLInputElement>('vs-url').addEventListener('focus', (e) => (e.target as HTMLInputElement).select());
   $('vs-ready').addEventListener('click', ready);
   $('vs-again').addEventListener('click', ready);
   $('vs-share').addEventListener('click', () => void copy(resultText(), $('vs-share')));
   $('vs-leave').addEventListener('click', () => showStart());
+  $('vs-quit').addEventListener('click', () => showStart());
   $('vs-play').addEventListener('click', () => {
     if (!live || view?.phase === 'load') return;
     if (player.isPlaying()) { player.pause(); setPlaying(false); } else playFrom(live.clip.start);
@@ -225,6 +249,33 @@ function enter(c: string): void {
     onOnline: (on) => { if (view) notice(on ? '' : 'Connection lost. Reconnecting…'); },
     onEnded,
   });
+}
+
+/** Straight into the first clip: there's nobody to wait for. The clips and rules load on demand, since a friend match never needs them. */
+async function enterCpu(): Promise<void> {
+  const { openCpuRoom } = await import('./versus-cpu-room');
+  room = cpu = openCpuRoom(scope, strength, me, onMessage);
+  $('vs-match').scrollIntoView({ block: 'nearest' });
+}
+
+/** Nobody is kept waiting by a CPU match, so it stops while its tab is hidden and carries on from there. */
+function holdWhileHidden(): void {
+  if (!cpu || !live || !view) return;
+  if (document.hidden) {
+    if (held || view.phase === 'over') return;
+    const restart = view.phase === 'play' && live.heardAt === null;
+    const playing = $('vs-play').classList.contains('sg-playing');
+    held = { at: performance.now(), playing: playing && !restart, restart };
+    clearTimeout(startTimer);
+    clock?.pause();
+    if (playing) player.pause();
+    cpu.hold();
+  } else if (held) {
+    if (live.heardAt !== null) live.heardAt += performance.now() - held.at;
+    if (view.phase === 'play') clock?.play();
+    if (held.playing) player.play();
+    cpu.resume();
+  }
 }
 
 const ENDED: Record<Ended, string> = {
@@ -261,6 +312,8 @@ function ready(): void {
 function onMessage(v: MatchView): void {
   const before = view;
   view = v;
+  const restart = held?.restart;
+  held = null;
   if (!before) {
     if (isScope(v.scope)) scope = v.scope;
     // A guest arrives before knowing which group is played.
@@ -273,7 +326,7 @@ function onMessage(v: MatchView): void {
   const moved = before?.phase !== v.phase || before.round !== v.round;
 
   drawSide($('vs-you'), v.you, 'You');
-  drawSide($('vs-them'), v.them, 'Friend');
+  drawSide($('vs-them'), v.them, cpu ? `CPU (${LEVELS[strength]})` : 'Friend');
   show(v.phase === 'lobby' ? 'vs-lobby' : v.phase === 'over' ? 'vs-over' : 'vs-round');
 
   if (v.phase === 'lobby') drawLobby(v);
@@ -281,7 +334,7 @@ function onMessage(v: MatchView): void {
   else {
     if (v.clip && live?.clip.song !== v.clip.song) openClip(v.clip, v.round);
     else if (v.phase === 'load' && moved) openClip(v.clip!, v.round);
-    if (v.phase === 'play' && moved) startClip(v.startsIn);
+    if (v.phase === 'play' && (moved || restart)) startClip(v.startsIn);
     drawRound(v, moved);
     if (v.phase === 'reveal' && moved) onReveal(v);
   }
@@ -343,7 +396,7 @@ function drawLobby(v: MatchView): void {
 /** Get a clip ready to play, then tell the server. */
 function openClip(clip: Clip, round: number): void {
   quiet();
-  const mine = live = { clip, heardAt: null, stopAt: null };
+  const mine: NonNullable<typeof live> = live = { clip, heardAt: null, stopAt: null, ready: false, silent: false };
   $('vs-disc').style.setProperty('--cover', 'none');
   $('vs-play').classList.remove('sg-revealed');
   strip.draw(clip.song + clip.start);
@@ -353,12 +406,14 @@ function openClip(clip: Clip, round: number): void {
   drawTiles(clip.group);
   void loadEnvelope(clip.song).then((env) => { if (env && live === mine) strip.levels(clipLevels(env, clip.start, clip.end - clip.start)); });
   void loadSongById(clip.song).then(async (song) => {
-    if (!song || live !== mine) return;
+    if (live !== mine) return;
+    if (!song) { onSilent(mine); return; }
     const line = songLines(song)?.lines.find((l) => Math.abs(l.range[0] - clip.start) < 0.01 && Math.abs(l.range[1] - clip.end) < 0.01);
     setLyric(line?.lyric ?? '', line?.lyricJp ?? '');
     const src = audioSources(song);
     player.setPreload(true);
     player.loadSong(src.ogg, src.m4a, src.fallback);
+    mine.ready = true;
     await player.cue(clip.start);
     if (live === mine) room?.send({ t: 'loaded', round });
   });
@@ -381,6 +436,8 @@ function setPlaying(on: boolean): void {
 function playFrom(time: number): void {
   if (!live) return;
   live.stopAt = view?.phase === 'play' ? live.clip.end + 0.25 : null;
+  // Its song never arrived; the player still holds the one before.
+  if (!live.ready) return;
   player.play(time);
   setPlaying(true);
 }
@@ -394,10 +451,31 @@ function startClip(inMs: number): void {
     playFrom(live.clip.start);
     // Never heard (audio blocked or failed): time from when it should have been.
     const due = performance.now() + Math.min(0, inMs);
-    setTimeout(() => { if (live === mine && mine && mine.heardAt === null) mine.heardAt = due; }, 2500);
+    setTimeout(() => {
+      if (live !== mine || !mine || mine.heardAt !== null || held) return;
+      onSilent(mine);
+      mine.heardAt = due;
+    }, 2500);
   }, Math.max(0, inMs));
   clock?.cancel();
   clock = $('vs-clock').animate([{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }], { duration: ANSWER_MS, delay: inMs, fill: 'both' });
+}
+
+/** The clip can be heard: both answers are timed from here. */
+function onHeard(clip: NonNullable<typeof live>): void {
+  const late = clip.silent;
+  clip.heardAt = performance.now();
+  clip.silent = false;
+  cpu?.heard();
+  if (late && view?.phase === 'play') drawRound(view, false);
+}
+
+/** The clip can't be heard, so the CPU mustn't score on it. Two people sort that out between them. */
+function onSilent(clip: typeof live): void {
+  if (!cpu || !clip || clip !== live || clip.silent || clip.heardAt !== null) return;
+  clip.silent = true;
+  cpu.silent();
+  if (view?.phase === 'play') drawRound(view, false);
 }
 
 /** Stop whatever's playing or about to. */
@@ -441,8 +519,8 @@ function drawRound(v: MatchView, moved: boolean): void {
   const revealed = v.phase === 'reveal' ? v.played[v.played.length - 1] : null;
   const say = revealed ? verdict(v, revealed.answer)
     : v.phase === 'load' ? `Clip ${v.round + 1} of ${ROUNDS}`
-      : v.yourPick === null ? "Who's singing?"
-        : v.them?.online ? 'Locked in. Waiting for your friend…' : 'Locked in.';
+      : v.yourPick === null ? (live?.silent ? "No sound. CPU sits out." : "Who's singing?")
+        : cpu ? 'Locked in. CPU next…' : v.them?.online ? 'Locked in. Waiting for your friend…' : 'Locked in.';
   if ($('vs-say').textContent !== say) $('vs-say').textContent = say;
 
   const [mine, theirs] = revealed ? [last(v.you)?.pick, last(v.them)?.pick] : [v.yourPick, null];
@@ -506,11 +584,11 @@ function drawOver(v: MatchView, moved: boolean): void {
   if (!moved) return;
   const won = result(v);
   const wins = v.you.wins + (v.them?.wins ?? 0) > 1 ? ` (${v.you.wins}–${v.them?.wins ?? 0} in matches)` : '';
-  $('vs-verdict').textContent = `${won > 0 ? 'You win!' : won < 0 ? 'Your friend wins' : "It's a tie"} ${v.you.score}–${v.them?.score ?? 0}${wins}`;
+  $('vs-verdict').textContent = `${won > 0 ? 'You win!' : won < 0 ? `${cpu ? 'The CPU' : 'Your friend'} wins` : "It's a tie"} ${v.you.score}–${v.them?.score ?? 0}${wins}`;
   announce($('vs-verdict').textContent!);
   const heads = document.createElement('li');
   heads.className = 'vs-heads';
-  heads.innerHTML = '<span>You</span><span>Friend</span>';
+  heads.innerHTML = `<span>You</span><span>${cpu ? 'CPU' : 'Friend'}</span>`;
   $('vs-recap').replaceChildren(heads, ...v.played.map(({ clip, answer: id }, i) => {
     const song = index.get(clip.song);
     const row = document.createElement('li');
@@ -542,7 +620,7 @@ function resultText(): string {
   return [
     `BubuDesuWho Versus · ${what}`,
     `${row(view.you)} ${view.you.score} me (${nameOf(view.you.member)})`,
-    `${row(view.them)} ${view.them?.score ?? 0} friend${view.them ? ` (${nameOf(view.them.member)})` : ''}`,
+    `${row(view.them)} ${view.them?.score ?? 0} ${cpu ? `CPU, ${LEVELS[strength]}` : 'friend'}${view.them ? ` (${nameOf(view.them.member)})` : ''}`,
     `${location.origin}${location.pathname}`,
   ].join('\n');
 }

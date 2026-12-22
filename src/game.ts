@@ -7,7 +7,7 @@ import { slotState, applySlotClasses } from './answer';
 import { prefs } from './prefs';
 import {
   getStorage, setStorage, saveHistory, loadChoicesForSong, saveChoicesForSong,
-  loadCheckedForSong, saveCheckedForSong, type HistRecord,
+  loadCheckedForSong, saveCheckedForSong, saveTries, type HistRecord, type TryLine, type TryPlay,
 } from './storage';
 import * as player from './player';
 import { state, songPageTitle, getActivePool, setActivePool } from './game-state';
@@ -18,6 +18,7 @@ import { histDate } from './hist';
 import { setPressed } from './a11y';
 import { announce } from './notice';
 import { inkOn } from './motion';
+import { createFirstTries } from './first-tries';
 import { arrayEqual, toTimeStr } from './utils';
 
 // Re-exported so existing imports (`import { state } from './game'`) keep
@@ -112,6 +113,7 @@ export function loadSong(song: Song): void {
   setActivePool(song.singers);
   state.assObjectURL = '';
   state.slots = makeSlotsFromBase(song.slotsBase);
+  tries.open(state.slots);
   state.lyrics = makeLyricsFromBase(song.lyricsBase);
 
   // default to lowest available diff
@@ -363,6 +365,7 @@ export function checkSlot(slot: Slot): void {
   revealLyrics();
   updateMeter();
   saveHist();
+  recordTries([slot]);
   const result = { [SlotState.Correct]: 'right', [SlotState.Wrong]: 'wrong', [SlotState.Idle]: 'nothing picked' }[slot.state];
   announce(`Line at ${toTimeStr(slot.range[0], 1, 0.7)}: ${result}`);
   changed();
@@ -383,6 +386,7 @@ export function clearMark(slot: Slot): void {
 export function snapshotPicks(): () => void {
   const songId = state.song?.id;
   const ofRun = run;
+  const ofTries = tries.save();
   const saved = state.slots.map((s) => ({ choices: [...s.choices], mark: s.state, revealed: s.revealed }));
   return () => {
     if (state.song?.id !== songId || state.slots.length !== saved.length) return;
@@ -397,6 +401,7 @@ export function snapshotPicks(): () => void {
       if (saved[i].revealed) toggleReveal(slot, true);
     });
     run = ofRun;
+    tries.restore(ofTries);
     revealLyrics();
     updateMeter();
     storeChoices();
@@ -422,6 +427,7 @@ export function checkChoices(): void {
   revealLyrics();
   updateMeter();
   saveHist();
+  recordTries(state.slots.filter((s) => s.diff <= state.diff));
   announce(`${getNumCorrectSlots()} of ${getNumSlotsDiff(state.diff)} lines right`);
   changed();
 }
@@ -439,11 +445,21 @@ export function resetChoices(): void {
     );
   }
   run = null;
+  tries.clear();
   resetFullComboTracking();
   revealLyrics();
   updateMeter();
   storeChoices();
   changed();
+}
+
+/** A singer pressed by the player, as opposed to picks being put back. */
+export function pickSinger(button: HTMLElement, slot: Slot): void {
+  if (countsTries()) {
+    tries.pick(slot.id, { time: player.getCurrentTime(), now: performance.now() },
+      player.isPlaying() && !slot.choices.length && !slot.revealed);
+  }
+  toggleChoice(button, slot);
 }
 
 export function toggleChoice(button: HTMLElement, slot: Slot): void {
@@ -495,6 +511,7 @@ export function toggleChoice(button: HTMLElement, slot: Slot): void {
 
 export function toggleReveal(slot: Slot, val?: boolean): void {
   slot.revealed = val ?? !slot.revealed;
+  if (slot.revealed && countsTries()) tries.show(slot.id);
   if (!slot.element) return;
 
   const revealBtn = slot.element.querySelector<HTMLElement>('.reveal-button');
@@ -810,6 +827,7 @@ export function restoreChoices(): void {
       );
       if (btn) toggleChoice(btn, slot);
     }
+    if (slot.choices.length && countsTries()) tries.restored(slot.id);
   }
 }
 
@@ -921,6 +939,37 @@ function saveHist(): void {
     if (saved) run.records.set(state.diff, record);
   }
   if (!saved) console.warn('Play history not saved: browser storage is full or unavailable.');
+}
+
+// ─── First tries ────────────────────────────────────────────────────
+const tries = createFirstTries();
+/** What each play's first tries were last saved as. */
+const savedTries = new WeakMap<TryLine[], TryPlay>();
+
+function countsTries(): boolean {
+  if (!state.song || !state.recordProgress || state.oneLineBoard || state.editMode) return false;
+  // Same song, new lines: the timing editor was open, and it shows every answer.
+  if (!tries.isFor(state.slots)) tries.open(state.slots, true);
+  return true;
+}
+
+/** Follow the song for answer times. `answers`: something else on the page is
+ *  naming the singers. */
+export function followTries(time: number, seek: boolean, answers: boolean): void {
+  if (!countsTries()) return;
+  tries.tick({
+    time, seek, answers, now: performance.now(), rate: player.getRate(), level: state.diff, hidden: document.hidden,
+  });
+}
+
+function recordTries(slots: Slot[]): void {
+  if (!state.song || !countsTries()) return;
+  const lines = tries.check(slots.map((s) => ({ id: s.id, picks: s.choices, ans: s.ans, shown: s.revealed })));
+  if (!lines) return;
+  const before = savedTries.get(lines);
+  const play: TryPlay = { date: before?.date ?? histDate(), songId: state.song.id, lines: lines.map((l) => ({ ...l })) };
+  if (saveTries(play, before)) savedTries.set(lines, play);
+  else console.warn('First tries not saved: browser storage is full or unavailable.');
 }
 
 // ─── Slide Animations (Web Animations API) ─────────────────────────

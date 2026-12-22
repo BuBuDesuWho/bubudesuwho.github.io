@@ -31,6 +31,20 @@ export function parentGroupOf(slug: string): string | undefined {
   return registry.get(slug)?.parent;
 }
 
+/** Some groups extend an existing roster (aqours-miku adds Miku to Aqours;
+ *  saint-aqours-snow adds Saint Snow's two members to Aqours). Members shared
+ *  between an extension and its base ARE the same person — collapse them under
+ *  the base group so Member Mastery shows one Riko, not three. */
+export function canonicalMember(group: string, id: number): { group: string; id: number } {
+  const parent = parentGroupOf(group);
+  if (!parent) return { group, id };
+  const p = getGroup(parent);
+  if (p && p.members.some(m => m.id === id)) {
+    return canonicalMember(parent, id);
+  }
+  return { group, id };
+}
+
 export function isExcludedFrom(slug: string | undefined, feature: 'stats' | 'bubudle'): boolean {
   return !!slug && !!registry.get(slug)?.excludeFrom?.includes(feature);
 }

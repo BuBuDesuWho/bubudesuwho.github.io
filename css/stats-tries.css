@@ -1,0 +1,56 @@
+/* Stats page: answer speed and first tries. Imported from src/stats-tries.ts so
+   it only ships with the stats chunk. Rows and small headings are the ones in
+   stats-progress.css. */
+
+.tries-note { color: var(--text-muted); margin: 0; }
+#tries-body > .stats-ribbon + .tries-note { text-align: center; }
+#tries-body > .ach-category { margin-top: 28px; }
+.tries-trend { margin: 0 0 14px; }
+
+.tries-chart-box { max-width: 520px; }
+.tries-chart {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  height: 110px;
+}
+.tries-chart .col {
+  flex: 1;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  text-align: center;
+  font-size: 0.85em;
+  font-variant-numeric: tabular-nums;
+}
+.tries-chart .col > span { line-height: 20px; }
+/* A full bar leaves the number its line, so heights stay in proportion. */
+.tries-chart .col > i {
+  height: calc((100% - 20px) * var(--share));
+  border-radius: 3px 3px 0 0;
+  background: var(--accent);
+}
+.tries-ends {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border);
+  font-size: 0.85em;
+  color: var(--text-muted);
+}
+
+.tries-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+  gap: 0 36px;
+  margin-top: 28px;
+}
+.tries-block { margin-bottom: 20px; }
+.tries-block .ach-category { margin-top: 0; }
+.tries-block .group-row { grid-template-columns: 82px 1fr auto; }
+
+.mixups { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.mixups li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.mixups .group-row-count { flex: none; }

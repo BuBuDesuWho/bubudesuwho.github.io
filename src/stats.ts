@@ -2,12 +2,13 @@ import { loadIndex, contentUrl } from './config';
 import { buildMenu } from './ui-menu';
 import { initThemeToggle } from './ui-about';
 import { loadHistory, HistRecord, saveMasteryCache, masteryPct, exportProfileDoc, importProfileDoc, loadWhosingsResults, WhosingsResults, WhosingsRun } from './storage';
-import { getGroup, isExcludedFrom, parentGroupOf } from './groups';
+import { canonicalMember, getGroup, isExcludedFrom } from './groups';
 import { getGroupColor } from './labels';
 import { MenuSong, GroupName } from './types';
 import { getFavorite, setFavorite, clearFavorite } from './favorite';
 import { resetBuddy } from './buddy';
 import { drawDials, renderProgress } from './stats-progress';
+import { renderTries } from './stats-tries';
 import { playResolver, PlayResolver, gradePlay, isLineRight, isPerfectPlay, linePosition, formatHistDate } from './hist';
 
 // Catalog-wide stats baked at deploy time by scripts/build-index.js.
@@ -76,6 +77,7 @@ export async function initStatsPage(): Promise<void> {
 
     renderRibbon(plays, catalogTotals);
     renderMastery(members);
+    renderTries(songs);
     renderSetlist(plays);
     renderUntried(songs, plays);
     wireResetBuddy();
@@ -140,6 +142,7 @@ function wireProfileIO(): void {
 
       const parts: string[] = [];
       if (result.histAdded > 0) parts.push(`${result.histAdded} new plays`);
+      if (result.triesAdded > 0) parts.push(`answer times from ${result.triesAdded} play${result.triesAdded === 1 ? '' : 's'}`);
       if (result.prefsReplaced > 0) parts.push(`${result.prefsReplaced} setting${result.prefsReplaced === 1 ? '' : 's'}`);
       const histTail = result.histSkipped > 0 ? ` (${result.histSkipped} duplicate plays skipped)` : '';
 
@@ -168,20 +171,6 @@ function wireResetBuddy(): void {
 }
 
 // ─── Aggregation ────────────────────────────────────────────────────
-
-// Some groups extend an existing roster (aqours-miku adds Miku to Aqours;
-// saint-aqours-snow adds Saint Snow's two members to Aqours). Members shared
-// between an extension and its base ARE the same person — collapse them under
-// the base group so Member Mastery shows one Riko, not three.
-function canonicalMember(group: GroupName, id: number): { group: GroupName; id: number } {
-  const parent = parentGroupOf(group);
-  if (!parent) return { group, id };
-  const p = getGroup(parent);
-  if (p && p.members.some(m => m.id === id)) {
-    return canonicalMember(parent, id);
-  }
-  return { group, id };
-}
 
 function buildPlay(resolve: PlayResolver<MenuSong>) {
   return (entry: HistRecord): PlayAggregate => {

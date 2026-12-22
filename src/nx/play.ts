@@ -1,8 +1,8 @@
 import './play.css';
 import { shake } from '../bubudle-reveal';
 import {
-  applyRevealClasses, checkChoices, checkSlot, clearMark, getDiffLabel, getSongTitle, onGameChange, resetChoices,
-  restoreMarks, snapshotPicks, state, toggleChoice, toggleReveal,
+  applyRevealClasses, checkChoices, checkSlot, clearMark, getDiffLabel, getSongTitle, onGameChange, pickSinger, resetChoices,
+  restoreMarks, snapshotPicks, state, toggleReveal,
 } from '../game';
 import { mapToLabel } from '../labels';
 import { announce } from '../notice';
@@ -317,7 +317,7 @@ export function mountPlay(root: HTMLElement, hooks: PlayHooks): PlayView {
       // The space is where the row may wrap.
       words.append(tx, ' ');
     }
-    if (r.slot === sel && under.length) words.append(make('span', 'jp', under.join(' ')));
+    if (r.slot === sel && under.length) words.append(make('span', 'jp', under.join('\n')));
     if (r.slot.state === SlotState.Correct && r.slot === sel) words.append(make('span', 'jp', mapToLabel(state.group, r.slot.ans)));
     const time = make('span', 'tm', toTimeStr(r.start));
     time.title = 'Play from here';
@@ -631,7 +631,7 @@ export function mountPlay(root: HTMLElement, hooks: PlayHooks): PlayView {
     const twin = sel.element.querySelector<HTMLElement>(`.slot-body button[data-value="${value}"]:not(.disabled)`);
     if (!twin) return;
     lastPickAt = performance.now();
-    toggleChoice(twin, sel);
+    pickSinger(twin, sel);
     dropHowTo();
     clearMark(sel);
   }

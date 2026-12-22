@@ -3,7 +3,7 @@ import { toTimeStr, parseURLParams } from './utils';
 import { getGroup } from './groups';
 import { mapToLabel } from './labels';
 import {
-  state, toggleChoice, toggleReveal, toggleDiff, toggleAutoscroll,
+  state, toggleChoice, pickSinger, followTries, toggleReveal, toggleDiff, toggleAutoscroll,
   toggleThemed, cycleLyricsMode, setLyricsMode, toggleCalls, toggleCallSFX,
   toggleJpLyrics, hasJpLyrics, getSongTitle, storeChoices,
   toggleGlobalReveal, toggleHints, toggleInline, checkChoices, checkSlot, resetChoices, loadSong,
@@ -44,6 +44,7 @@ export async function initPlayPage(): Promise<void> {
   player.initPlayer({
     onTick(currentTime, duration, didSeek) {
       tick(currentTime, didSeek);
+      followTries(currentTime, didSeek, document.querySelector('.whosings') !== null);
       updateProgressDisplay(currentTime, duration);
       extras.onTick(currentTime, didSeek);
       nxTick(currentTime, duration);
@@ -651,11 +652,11 @@ export function createSlotElement(slot: Slot, group: GroupName): HTMLElement {
       btn.classList.add('disabled');
       btn.setAttribute('aria-disabled', 'true');
     } else if (members.length === 1) {
-      btn.addEventListener('click', () => toggleChoice(btn, slot));
+      btn.addEventListener('click', () => pickSinger(btn, slot));
     } else {
       if (present.length < members.length) btn.dataset.partial = '';
       btn.dataset.value = present.join(',');
-      btn.addEventListener('click', () => toggleChoice(btn, slot));
+      btn.addEventListener('click', () => pickSinger(btn, slot));
     }
     btn.addEventListener('mouseup', () => btn.blur());
   });
@@ -1020,7 +1021,7 @@ function bindKeyboard(): void {
         `.slot-body button.choice[data-value="${singerOfKey(e.key)}"]`,
       );
       if (btn && !btn.classList.contains('disabled')) {
-        toggleChoice(btn, activeSlot);
+        pickSinger(btn, activeSlot);
         e.preventDefault();
       }
     }
