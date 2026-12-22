@@ -15,6 +15,7 @@ import { setCoverSrc } from '../thumbs';
 import { SlotState, type MenuSong, type Slot, type Song } from '../types';
 import { toTimeStr } from '../utils';
 import { setBarContent } from './bar';
+import { lineToFollow } from './follow';
 import { ICON } from './icons';
 import { buildPad, colorOf, memberFace, type Pad } from './pad';
 import { fitSize, isNormal, NORMAL, parseSizes, stepSize, type Sizes } from './play-size';
@@ -49,6 +50,8 @@ export interface PlayView {
 /** A pick just made holds the line this long, so the song moving on can't send
  *  the second tap of a duet to the next line. */
 const PICK_HOLD_MS = 1500;
+/** Play gives up looking busy after this long without sound. */
+const START_WAIT_MS = 30000;
 const ADVANCE_MS = 450;
 const UNDO_MS = 8000;
 const DIFFS = [1, 2, 3];
@@ -156,6 +159,8 @@ export function mountPlay(root: HTMLElement, hooks: PlayHooks): PlayView {
   let second = -1;
   let confirmReveal = false;
   let awaited: MenuSong | null = null;
+  /** Set while Play has been pressed and no sound has come yet. */
+  let starting = 0;
 
   const visible = () => rows.map((r) => r.slot);
   const rowOf = (slot: Slot | null) => rows.find((r) => r.slot === slot);
@@ -481,7 +486,7 @@ export function mountPlay(root: HTMLElement, hooks: PlayHooks): PlayView {
     const p = progressOf(visible());
     const score = $('.nx-score', root);
     score.textContent = String(p.cleared);
-    score.append(make('small', '', `of ${p.total} lines`));
+    score.append(make('small', '', `of ${p.total} ${p.total === 1 ? 'line' : 'lines'}`));
     $('.nx-waiting', root).textContent = p.waiting ? `${p.waiting} picked, not checked` : '';
     const cleared = sel?.state === SlotState.Correct;
     pad?.show(sel, cleared);
@@ -654,7 +659,16 @@ export function mountPlay(root: HTMLElement, hooks: PlayHooks): PlayView {
   }
 
   // ─── Playback ─────────────────────────────────────────────────────
+  function setStarting(on: boolean): void {
+    clearTimeout(starting);
+    starting = on ? window.setTimeout(() => setStarting(false), START_WAIT_MS) : 0;
+    const b = $('.nx-pp', dock);
+    b.classList.toggle('starting', on);
+    b.setAttribute('aria-label', on ? 'Loading' : playing ? 'Pause' : 'Play');
+  }
+
   function setPlaying(on: boolean): void {
+    if (starting && (on || player.hasFailed())) setStarting(false);
     if (on === playing) return;
     playing = on;
     const b = $('.nx-pp', dock);
@@ -670,12 +684,14 @@ export function mountPlay(root: HTMLElement, hooks: PlayHooks): PlayView {
   }
 
   function playFromHere(): void {
-    if (awaited) return;
+    if (awaited || starting) return;
     const from = startAtSel && sel ? sel.range[0] : undefined;
     startAtSel = false;
     if (!player.isPlaying()) resume();
+    const wanted = !player.isPlaying();
     hooks.togglePlay(from);
     setPlaying(player.isPlaying());
+    if (wanted && !playing) setStarting(true);
   }
 
   function drawClock(time: number, duration: number): void {
@@ -918,6 +934,7 @@ export function mountPlay(root: HTMLElement, hooks: PlayHooks): PlayView {
 
   function onSong(song: Song): void {
     awaited = null;
+    setStarting(false);
     setReady(true);
     sel = null;
     structure = '';
@@ -1010,8 +1027,8 @@ export function mountPlay(root: HTMLElement, hooks: PlayHooks): PlayView {
       drawClock(time, duration);
       if (!following || !state.autoscroll) return;
       const loopSlot = extras.loopedSlot();
-      const active = visible().filter((s) => time >= s.range[0] && time < s.range[1]).pop();
       if (heldAt && lastPickAt < heldAt) return;
+      const active = lineToFollow(visible(), sel === lastActive ? lastActive : null, time);
       if (!active || (active === lastActive && !heldAt) || (loopSlot && active !== loopSlot)) return;
       if (performance.now() - lastPickAt < PICK_HOLD_MS) return;
       if (heldAt) resume();

@@ -91,10 +91,12 @@ let autosaveTimer: ReturnType<typeof setInterval> | null = null;
 export function initGameState(): void {
   loadPlaySettings();
   autosaveTimer = setInterval(storeChoices, AUTOSAVE_INTERVAL);
+  addEventListener('pagehide', storeChoices);
 }
 
 export function destroyGameState(): void {
   if (autosaveTimer) clearInterval(autosaveTimer);
+  removeEventListener('pagehide', storeChoices);
 }
 
 // ─── Song Loading ───────────────────────────────────────────────────

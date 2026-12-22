@@ -272,6 +272,11 @@ export function isPlaying(): boolean {
   return howl?.playing() ?? false;
 }
 
+/** The track couldn't be loaded, from either source. */
+export function hasFailed(): boolean {
+  return _failed;
+}
+
 export function getCurrentTime(): number {
   if (!howl) return 0;
   const t = howl.seek();
