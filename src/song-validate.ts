@@ -209,6 +209,45 @@ export function validateSong(cfg: SongConfig, roster: Group | undefined, sf: Son
   return violations;
 }
 
+const slugOf = (s: string) => s.toLowerCase().replace(/[!'’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+/** Signs that an importer lost a singer. An empty `ans` means "everyone sings",
+ *  so a singer it couldn't read leaves no trace in the line itself: what shows is
+ *  a member who never sings, or a song with nobody to guess.
+ *
+ *  Warnings only (the gate prints them, nothing fails): a member can really sit
+ *  out a song. For a whole-group song it needs an unasked line the missing member
+ *  could be hiding in, and at least half the roster singing, so ballads by a few
+ *  members stay quiet. */
+export function singerWarnings(cfg: SongConfig, roster: Group | undefined): string[] {
+  const asked = collectRanges({ ...cfg, calls: [] }).map(({ ans }) => (Array.isArray(ans) ? (ans as number[]) : []));
+  if (asked.length === 0) return [];
+  const sings = new Set(asked.flat());
+  if (sings.size === 0) return [`no line has a singer, so there is nothing to guess (${asked.length} lines)`];
+  if (!roster) return [];
+
+  const everyone = asked.filter((ans) => ans.length === 0 || ans.includes(0)).length;
+  const unit = roster.subunits?.find((u) => cfg.subunit && (u.slug ?? slugOf(u.name)) === slugOf(cfg.subunit));
+  const names = (ids: number[]) => ids.map((id) => roster.members.find((m) => m.id === id)?.name ?? `id ${id}`).join(', ');
+  const lines = everyone === 1 ? '1 line says' : `${everyone} lines say`;
+
+  if (unit) {
+    const missing = unit.memberIds.filter((id) => !sings.has(id));
+    if (missing.length) return [`${names(missing)} of ${unit.name} never named on a line (${lines} everyone sings)`];
+    const solo = new Set(asked.filter((ans) => ans.length === 1).flat());
+    const noSolo = unit.memberIds.filter((id) => !solo.has(id));
+    if (everyone && solo.size && noSolo.length) {
+      return [`${names(noSolo)} of ${unit.name} has no solo line while the others do (${lines} everyone sings)`];
+    }
+    return [];
+  }
+  const missing = roster.members.map((m) => m.id).filter((id) => !sings.has(id));
+  if (everyone && missing.length && missing.length < roster.members.length / 2) {
+    return [`${names(missing)} never named on a line (${lines} everyone sings)`];
+  }
+  return [];
+}
+
 // Known-bad configs that predate a rule: tracked, not fixed here (songs/ is
 // curated by hand). src/song-data.test.ts pins the counts; the gate treats a
 // match as a warning instead of a failure.
@@ -271,7 +310,6 @@ export const KNOWN_VIOLATIONS: Record<string, number> = {
   'nijigasaki/folklore-kanki-no-uta.json:overlapping-lines': 1,
   'nijigasaki/hurray-hurray.json:overlapping-lines': 1,
   'nijigasaki/make-up-session-abc.json:overlapping-lines': 1,
-  'nijigasaki/ryouran-victory-road.json:overlapping-lines': 1,
   'nijigasaki/twinkle-town.json:overlapping-lines': 1,
   'seventeen/chuck.json:overlapping-lines': 1,
   'seventeen/if-i.json:overlapping-lines': 1,
