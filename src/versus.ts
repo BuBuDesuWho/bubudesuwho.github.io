@@ -50,7 +50,7 @@ const nameOf = (m: Member) => memberName(m.group, m.id) ?? `#${m.id}`;
 const colourOf = (m: Member) => MEMBER_COLORS[m.group]?.[m.id];
 const faceOf = (m: Member): FaceInfo => ({ name: nameOf(m), color: colourOf(m), urls: portraitUrls(CONTENT_BASE, [m.group], m.id) });
 
-/** The group's singers in the site's usual order, across the three columns. Yu sings none of Nijigasaki's lines. */
+/** The group's singers in the site's usual order, across the three columns. Yu sings alone in one song only, so she has no button. */
 function roster(group: VersusGroup): number[] {
   const cols = MEMBER_COLUMNS[group];
   const rows = Math.max(...cols.map((c) => c.length));
