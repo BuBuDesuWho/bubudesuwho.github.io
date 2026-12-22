@@ -20,7 +20,8 @@ html.nx .bubudle-page #slots-container::before { content: ""; grid-row: verdict-
   margin: -20px -22px -22px; border-radius: 22px; background: var(--board); backdrop-filter: blur(14px);
   box-shadow: 0 18px 40px -28px color-mix(in oklab, var(--ac) 70%, #000); }
 
-html.nx .bubudle-page .main { background: none; padding: 0; color: var(--ink); min-height: calc(100dvh - var(--nx-bar-h)); }
+/* A revealed song's dark theme paints .main, which would cover the wall. */
+html.nx .bubudle-page .main { background: none !important; padding: 0; color: var(--ink); min-height: calc(100dvh - var(--nx-bar-h)); }
 html.nx .bubudle-page #game-area { padding: 0; height: auto; background: none !important; }
 html.nx .bubudle-page #game-area > .row { margin: 0; }
 html.nx .bubudle-page .main button { font-family: inherit; }
