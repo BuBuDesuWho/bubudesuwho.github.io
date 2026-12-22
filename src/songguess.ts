@@ -14,8 +14,8 @@ import { getAllGroups, getGroup, groupLabel, labelForAns, memberName, menuSectio
 import { penlightWave, clearPenlights } from './penlights';
 import { shake } from './bubudle-reveal';
 import { reducedMotion } from './motion';
-import { groupColours, setPageBase, songColours, tintPage } from './nx/tint';
-import { setWall } from './songguess-wall';
+import { setGroupBase, songColours, tintPage } from './nx/tint';
+import { setWallWhenIdle } from './nx/cover-wall';
 import { openStatsModal } from './bubudle-stats-modal';
 import { CLIP_LENGTHS, CLIP_SECONDS, GAME_NAME, GAME_PAGE, GuessKind, KINDS, MAX_ATTEMPTS, TABS, Tab, parseKind, parseLength, parseTab } from './songguess-config';
 import { GUESS_START, GuessManifest, GuessSong, guessSongs, pickGuess } from './songguess-daily';
@@ -68,18 +68,13 @@ let shown: GuessSong[] = [];
 
 const topGroup = (slug: string): string => parentGroupOf(slug) ?? slug;
 
-/** Each group's own colour, which the page takes while Endless is filtered to it. */
-const GROUP_HEX: Record<string, string> = { muse: '#e4007f', aqours: '#009fe8', nijigasaki: '#f39800', liella: '#a74fc4', wug: '#e8383d' };
-
 /** The page's look for this board: the group's colours in a filtered Endless, and a wall of the covers it could ask. */
 function dressPage(b: Board): void {
   const group = b.tab === 'endless' && runFilter.group !== 'all' ? runFilter.group : null;
-  setPageBase(group && GROUP_HEX[group] ? groupColours(GROUP_HEX[group]) : null);
+  setGroupBase(group);
   const pool = b.tab === 'endless' ? currentPool() : songs;
   const covers = pool.map((s) => s.cover).filter((c): c is string => !!c);
-  // After the clip has had the network to itself.
-  const later = window.requestIdleCallback ?? ((f: () => void) => setTimeout(f, 800));
-  later(() => setWall(group ?? 'all', covers));
+  setWallWhenIdle(group ?? 'all', covers);
 }
 
 /** Who sings it: the subunit ("QU4RTZ"), the singer of a solo, two or three names, or the group. */

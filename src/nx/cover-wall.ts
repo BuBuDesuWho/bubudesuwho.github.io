@@ -1,9 +1,10 @@
-import { coverThumbUrl } from './thumbs';
-import { reducedMotion } from './motion';
+import './cover-wall.css';
+import { coverThumbUrl } from '../thumbs';
+import { reducedMotion } from '../motion';
 
-// The cover wall behind Utadle: the picked group's covers (every group's on All and
-// the dailies), blurred and dimmed, drifting slowly upward. It's the whole pool, so
-// it never points at the answer.
+// The cover wall behind Utadle and Bubudle: the picked group's covers (every group's
+// on All), blurred and dimmed, drifting slowly upward. It's drawn from everything the
+// page could ask, so it never points at the answer.
 
 /** Covers fetched per wall; they repeat to fill the screen, so this is what it costs. */
 const UNIQUE = 30;
@@ -23,15 +24,15 @@ function shuffled<T>(list: T[]): T[] {
 }
 
 /** Show these covers on the wall; the same set again (same key) leaves it alone. */
-export function setWall(key: string, covers: string[]): void {
+function setWall(key: string, covers: string[]): void {
   if (key === shownKey) return;
   shownKey = key;
   if (!wall) {
     wall = document.createElement('div');
-    wall.className = 'sg-wall';
+    wall.className = 'nx-wall';
     wall.setAttribute('aria-hidden', 'true');
     const shade = document.createElement('div');
-    shade.className = 'sg-wall-shade';
+    shade.className = 'nx-wall-shade';
     document.body.prepend(wall, shade);
   }
   const picks = shuffled([...new Set(covers)]).slice(0, UNIQUE);
@@ -39,8 +40,8 @@ export function setWall(key: string, covers: string[]): void {
   // Two copies of the same tiles stacked, so drifting up by one copy loops without a seam.
   const tiles = Array.from({ length: COLUMNS * ROWS }, (_, i) => picks[(i * 7) % picks.length]);
   const track = document.createElement('div');
-  track.className = 'sg-wall-track';
-  if (reducedMotion()) track.classList.add('sg-still');
+  track.className = 'nx-wall-track';
+  if (reducedMotion()) track.classList.add('nx-still');
   for (const copy of [0, 1]) {
     for (const cover of tiles) {
       const img = document.createElement('img');
@@ -52,4 +53,12 @@ export function setWall(key: string, covers: string[]): void {
     }
   }
   wall.replaceChildren(track);
+}
+
+/** setWall once the page is idle, so the clip has the network to itself first. */
+export function setWallWhenIdle(key: string, covers: string[]): void {
+  const draw = () => setWall(key, covers);
+  // A busy phone may never go idle, so it's only waited for so long.
+  if (window.requestIdleCallback) window.requestIdleCallback(draw, { timeout: 3000 });
+  else setTimeout(draw, 800);
 }

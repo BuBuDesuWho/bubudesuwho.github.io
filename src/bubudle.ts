@@ -26,7 +26,7 @@ import {
 } from './bubudle-config';
 import { eligibleCandidates as filterEligible, CandidateFilters, PoolCandidate, poolCandidates, resolvePoolLine } from './candidate-pool';
 import type { PoolSong, SongLine } from './bubudle-lines';
-import { bubudleGridLayout } from './bubudle-grid';
+import { bubudleGridLayout, singingMembers } from './bubudle-grid';
 import { appendToLog, renderLog, hasLogEntries } from './bubudle-log';
 import {
   AppMode, DailyScope, dailyNeighbors,
@@ -44,6 +44,9 @@ import { karaokeReset, karaokeUpdate } from './bubudle-karaoke';
 import { clearPenlights, penlightWave } from './penlights';
 import { EASE, reducedMotion } from './motion';
 import { drawStage, markGroupTab, mountGroupTabs, mountStage, setClipProgress, type StageSinger } from './nx/bubudle-stage';
+import { setWallWhenIdle } from './nx/cover-wall';
+import { setGroupBase } from './nx/tint';
+import { onUiMode, uiMode } from './ui-mode';
 import { coverThumbUrl, setCoverSrc } from './thumbs';
 import { lineKey } from './bubudle-rotation';
 import { MAX_ATTEMPTS, classifyGuess, describeMarks, parseGuessKey, buildShareText, dailyShareUrl, modeFromUrl, type BubudleMode } from './bubudle-share';
@@ -320,6 +323,7 @@ let dailyDate: string = currentDateEst();
 let dailyUnavailable = false;
 let infiniteAll = false;
 let poolSongs: PoolSong[] = [];
+let menuCovers: { menu: GroupName; cover: string }[] = [];
 let countdownTimer: number | null = null;
 let lastInfiniteGroup: GroupName = 'aqours';
 
@@ -457,6 +461,8 @@ export async function initBubudlePage(): Promise<void> {
   const [menuSongs, pool] = await Promise.all([loadIndex(), loadBubudlePool()]);
   if (menuSongs.length === 0) return;
   poolSongs = pool;
+  menuCovers = menuSongs.flatMap((s) => s.cover && !s.hidden ? [{ menu: s.menu ?? s.group, cover: s.cover }] : []);
+  onUiMode(dressPage);
 
   // Build sidebar menu (links go to play.html#song)
   buildMenu(menuSongs);
@@ -965,7 +971,7 @@ function renderCandidate(c: LyricCandidate, answered: boolean, initial = false):
   loadSong(c.song);
 
   songSingers = c.allSingers;
-  const baseIds = Object.keys(MEMBER_MAPPING[bubudleGroup]).map(Number).sort((a, b) => a - b);
+  const baseIds = singingMembers(Object.keys(MEMBER_MAPPING[bubudleGroup]).map(Number), poolSongs, bubudleGroup).sort((a, b) => a - b);
   const extras = c.allSingers.filter(s => !baseIds.includes(s));
   setActivePool([...baseIds, ...extras]);
   state.group = c.song.group;
@@ -1119,9 +1125,24 @@ function applyModeUI(): void {
   }
 }
 
+/** The group the puzzles come from; null when it's every group. */
+function scopeGroup(): GroupName | null {
+  if (isAllScope()) return null;
+  return bubudleMode === 'daily' && dailyScope.kind === 'group' ? dailyScope.group : bubudleGroup;
+}
+
 function syncGroupTab(): void {
-  if (isAllScope()) markGroupTab('');
-  else markGroupTab(bubudleMode === 'daily' && dailyScope.kind === 'group' ? dailyScope.group : bubudleGroup);
+  markGroupTab(scopeGroup() ?? '');
+  dressPage();
+}
+
+/** The new look's page for this scope: the group's colours, and a wall of the covers it could ask. */
+function dressPage(): void {
+  const group = scopeGroup();
+  setGroupBase(group);
+  if (uiMode() === 'classic') return;
+  const covers = menuCovers.filter((s) => group ? s.menu === group : !isExcluded(s.menu)).map((s) => s.cover);
+  setWallWhenIdle(group ?? 'all', covers);
 }
 
 function switchMode(mode: BubudleMode): void {

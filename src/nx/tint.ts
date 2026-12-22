@@ -54,9 +54,18 @@ export function groupColours(hex: string): SongColours {
   return { ac: readableAccent(hex), ti: `#${wash}` };
 }
 
+/** Each group's own colour, for a page that's filtered to it. */
+const GROUP_HEX: Record<string, string> = { muse: '#e4007f', aqours: '#009fe8', nijigasaki: '#f39800', liella: '#a74fc4', wug: '#e8383d' };
+
 /** The colours the page goes back to between songs (a page's own theme), in place of plain. Takes effect on the next tintPage. */
 export function setPageBase(colours: SongColours | null): void {
   base = colours;
+}
+
+/** Make a picked group's colours the page's base; null (every group) goes back to plain. */
+export function setGroupBase(group: string | null): void {
+  const hex = group && GROUP_HEX[group];
+  setPageBase(hex ? groupColours(hex) : null);
 }
 
 /** Colour the whole page for a song; null goes back to the page's base (else plain), and the Themed setting being off goes plain. */

@@ -77,14 +77,18 @@ export function decorateMemberButton(btn: HTMLButtonElement, info: FaceInfo, nic
   btn.title = nick ? `${info.name} (${nick})` : info.name;
 }
 
+/** 5yncri5e!, and the biggest school years. */
+const LARGEST_UNIT = 5;
+
 export function decorateShortcutButton(btn: HTMLButtonElement, label: string, faces: FaceInfo[]): void {
   btn.classList.add('bf-tile', 'bf-shortcut');
   btn.textContent = '';
   const stack = document.createElement('span');
   stack.className = 'bf-stack';
-  // A whole-group shortcut (e.g. "Aqours" next to guests) would be nine faces;
-  // three say "a group" just as well.
-  for (const f of faces.slice(0, 3)) stack.appendChild(face(f, 'bf-mini'));
+  // Units show everyone. A whole-group shortcut (e.g. "Aqours" next to guests)
+  // would be nine faces; three say "a group" just as well.
+  const shown = faces.length > LARGEST_UNIT ? faces.slice(0, 3) : faces;
+  for (const f of shown) stack.appendChild(face(f, 'bf-mini'));
   btn.appendChild(stack);
   const name = document.createElement('span');
   name.className = 'bf-name';

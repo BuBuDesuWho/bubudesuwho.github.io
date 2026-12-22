@@ -1,4 +1,5 @@
 import { MEMBER_COLUMNS, SHORTCUT_GROUPS, ShortcutGroup } from './bubudle-config';
+import type { PoolSong } from './bubudle-lines';
 
 // The Bubudle member-grid layout decision, lifted out of the DOM builder as
 // pure data: given the group and the singers in play, which member ids land in
@@ -56,4 +57,11 @@ export function bubudleGridLayout(group: string, singers: number[], baseIds: num
     : shortcuts.filter((g) => g.members.every((m) => m <= 9));
 
   return { memberCols, extras, leftShortcuts, rightShortcuts, hasSubunits };
+}
+
+/** The members with a line somewhere in the group's songs. Yu is on Nijigasaki's
+ *  roster but sings none of them, so her tile could never be right. */
+export function singingMembers(roster: number[], songs: Pick<PoolSong, 'group' | 'menu' | 'singers'>[], group: string): number[] {
+  const sing = new Set(songs.filter((s) => (s.menu ?? s.group) === group).flatMap((s) => s.singers));
+  return roster.filter((id) => sing.has(id));
 }

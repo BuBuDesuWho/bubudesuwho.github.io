@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bubudleGridLayout } from './bubudle-grid';
+import { bubudleGridLayout, singingMembers } from './bubudle-grid';
 
 const labels = (gs: { label: string }[]): string[] => gs.map((g) => g.label);
 const AQOURS_BASE = [1, 2, 3, 4, 5, 6, 7, 8, 9]; // the group's base roster
@@ -45,5 +45,21 @@ describe('bubudleGridLayout — extras (guest singers beyond the base roster)', 
   it('admits the Saint Snow subunit and the extra-only Aqours shortcut once extras exist', () => {
     expect(labels(layout.leftShortcuts)).toContain('Saint Snow');
     expect(labels(layout.rightShortcuts)).toContain('Aqours');
+  });
+});
+
+describe('singingMembers', () => {
+  const songs = [
+    { group: 'nijigasaki', singers: [1, 2] },
+    { group: 'aqours-miku', menu: 'aqours', singers: [1, 12] },
+    { group: 'liella', singers: [13] },
+  ];
+
+  it('leaves out a member with no line in the group\'s songs', () => {
+    expect(singingMembers([1, 2, 13], songs, 'nijigasaki')).toEqual([1, 2]);
+  });
+
+  it('counts collab songs under the group whose menu lists them', () => {
+    expect(singingMembers([1, 2, 12], songs, 'aqours')).toEqual([1, 12]);
   });
 });
