@@ -1,6 +1,10 @@
 [
   {
     "date": "12/22/2026",
+    "change": "Lyrics: every song that shows lyrics was compared with the Love Live wiki, and about 80 more wrong or missing words are fixed"
+  },
+  {
+    "date": "12/22/2026",
     "change": "Liella!: 41 lines that change singer partway through now switch at the right word, and words no longer light up twice"
   },
   {
