@@ -145,6 +145,8 @@ export function mountPlay(root: HTMLElement, hooks: PlayHooks): PlayView {
   let following = true;
   let lastActive: Slot | null = null;
   let lastPickAt = 0;
+  /** When a line was chosen to answer while the song plays on; 0 when none is. */
+  let heldAt = 0;
   let celebrated = true;
   let advance = 0;
   let queued = false;
@@ -310,7 +312,9 @@ export function mountPlay(root: HTMLElement, hooks: PlayHooks): PlayView {
     }
     if (r.slot === sel && under.length) words.append(make('span', 'jp', under.join(' ')));
     if (r.slot.state === SlotState.Correct && r.slot === sel) words.append(make('span', 'jp', mapToLabel(state.group, r.slot.ans)));
-    el.append(make('span', 'tm', toTimeStr(r.start)), words, who(r.slot));
+    const time = make('span', 'tm', toTimeStr(r.start));
+    time.title = 'Play from here';
+    el.append(time, words, who(r.slot));
     return el;
   }
 
@@ -529,12 +533,12 @@ export function mountPlay(root: HTMLElement, hooks: PlayHooks): PlayView {
   }
 
   // ─── Choosing a line ──────────────────────────────────────────────
-  function select(slot: Slot, smooth = true): void {
+  function select(slot: Slot, smooth = true, move = true): void {
     if (slot === sel) return;
     sel = slot;
     clearTimeout(advance);
     update();
-    center(smooth);
+    if (move) center(smooth);
   }
 
   function step(by: number): void {
@@ -542,6 +546,13 @@ export function mountPlay(root: HTMLElement, hooks: PlayHooks): PlayView {
     if (!list.length) return;
     const at = sel ? list.indexOf(sel) : -1;
     goToLine(list[Math.max(0, Math.min(list.length - 1, at + by))]);
+  }
+
+  /** Answer a line while the song plays on. It stays chosen until it has a pick. */
+  function holdLine(slot: Slot): void {
+    heldAt = performance.now();
+    followBtn.hidden = false;
+    select(slot, false, false);
   }
 
   /** A line chosen by hand: the song goes there too if it's playing. */
@@ -559,6 +570,7 @@ export function mountPlay(root: HTMLElement, hooks: PlayHooks): PlayView {
 
   function resume(): void {
     following = true;
+    heldAt = 0;
     followBtn.hidden = true;
   }
 
@@ -828,7 +840,9 @@ export function mountPlay(root: HTMLElement, hooks: PlayHooks): PlayView {
   lines.addEventListener('click', (e) => {
     const key = (e.target as Element).closest<HTMLElement>('[data-k]')?.dataset.k;
     const r = rows.find((x) => x.key === key);
-    if (r) goToLine(r.slot);
+    if (!r) return;
+    if (player.isPlaying() && !(e.target as Element).closest('.tm')) holdLine(r.slot);
+    else goToLine(r.slot);
   });
   // A line on the sheet starts the song there by itself; bring the answer along.
   sheetBox.addEventListener('click', (e) => {
@@ -997,8 +1011,10 @@ export function mountPlay(root: HTMLElement, hooks: PlayHooks): PlayView {
       if (!following || !state.autoscroll) return;
       const loopSlot = extras.loopedSlot();
       const active = visible().filter((s) => time >= s.range[0] && time < s.range[1]).pop();
-      if (!active || active === lastActive || (loopSlot && active !== loopSlot)) return;
+      if (heldAt && lastPickAt < heldAt) return;
+      if (!active || (active === lastActive && !heldAt) || (loopSlot && active !== loopSlot)) return;
       if (performance.now() - lastPickAt < PICK_HOLD_MS) return;
+      if (heldAt) resume();
       lastActive = active;
       startAtSel = false;
       select(active);
