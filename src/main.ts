@@ -64,6 +64,8 @@ if (path.endsWith('play.html')) {
   import('./bubudle').then(m => m.initBubudlePage()).catch(startFailed);
 } else if (path.endsWith('utadle.html')) {
   import('./songguess').then(m => m.initSongGuessPage()).catch(startFailed);
+} else if (path.endsWith('versus.html')) {
+  import('./versus').then(m => m.initVersusPage()).catch(startFailed);
 } else if (path.endsWith('submission.html')) {
   import('./submission').then(m => m.initSubmissionPage());
 } else if (path.endsWith('changelog.html')) {

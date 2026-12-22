@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en-US">
+<head>
+
+<meta charset="UTF-8">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#fb96be">
+
+<script>try{if(localStorage.getItem('theme')==='dark')document.documentElement.classList.add('dark-mode')}catch(e){}</script>
+
+<title>Versus – Play a Friend | BubuDesuWho</title>
+<meta name="description" content="Hear the same Love Live! clip as a friend, at the same moment, and name who sings it first. Five clips, one link, no sign-up.">
+<link rel="canonical" href="https://bubudesuwho.vercel.app/versus.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="BubuDesuWho">
+<meta property="og:title" content="Who knows their voices better? | BubuDesuWho Versus">
+<meta property="og:description" content="Hear the same Love Live! clip as a friend, at the same moment, and name who sings it first. Five clips, one link, no sign-up.">
+<meta property="og:url" content="https://bubudesuwho.vercel.app/versus.html">
+<meta property="og:image" content="https://bubudesuwho.vercel.app/css/images/og/versus.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Versus: who knows their voices better?">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://bubudesuwho.vercel.app/css/images/og/versus.jpg">
+
+<link rel="icon" type="image/png" href="favicon-32x32.png" sizes="32x32">
+<link rel="icon" type="image/png" href="favicon-16x16.png" sizes="16x16">
+<link type="text/css" href="css/bootstrap.min.css" rel="stylesheet" />
+<link type="text/css" href="css/styles.css?ver=20170312" rel="stylesheet" />
+<link rel="preconnect" href="%VITE_SOUND_BASE%" crossorigin>
+
+</head>
+<body>
+
+<div id="sidebar" class="sidebar-collapsed">
+  <!-- @include partials/sidebar-nav.html -->
+</div>
+
+<div class="main">
+  <span id="menu-button" class="glyphicon glyphicon-menu-hamburger" aria-hidden="true"></span>
+
+  <nav class="navbar navbar-default">
+  <div class="container">
+  <div class="row"><div class="col-xs-10 col-xs-offset-2 col-sm-11 col-sm-offset-1 navbar-title-row">
+      <h1 id="sg-title" class="dia-red">Versus</h1>
+      <button id="theme-toggle" type="button" class="btn btn-default" title="Switch to light mode">&#9790;</button>
+  </div></div>
+  </div>
+  </nav>
+
+  <div class="container"><div class="row"><div class="col-xs-12 sg-page vs-page">
+    <p id="vs-notice" class="sg-notice" role="status" hidden></p>
+
+    <section id="vs-match" class="vs-match" hidden>
+      <div id="vs-you" class="vs-side"></div>
+      <div id="vs-them" class="vs-side vs-side-them"></div>
+
+      <div class="sg-board vs-board">
+        <div id="vs-start">
+        <p class="vs-intro">You and a friend hear the same five clips. Name who's singing before they do.</p>
+        <h2 class="vs-step">Whose songs?</h2>
+        <div id="vs-scopes" class="sg-chips" role="group" aria-label="Group"></div>
+        <h2 class="vs-step">Who are you playing for?</h2>
+        <div id="vs-pick" class="vs-pick" role="group" aria-label="Your member"></div>
+        <button id="vs-create" type="button" class="btn btn-primary sg-main">Make a match</button>
+        </div>
+
+        <div id="vs-lobby" hidden>
+          <h2 id="vs-lobby-title" class="vs-title"></h2>
+          <div id="vs-invite">
+            <p>Send this link to a friend. The match starts when you're both ready.</p>
+            <div class="vs-link"><input id="vs-url" type="text" readonly aria-label="Match link"><button id="vs-copy" type="button" class="btn btn-primary sg-main">Copy link</button></div>
+          </div>
+          <p id="vs-rules">Five clips. A right answer scores 100, and up to 100 more for being quick.</p>
+          <h3 class="vs-step">You're playing for</h3>
+          <div id="vs-lobby-pick" class="vs-pick" role="group" aria-label="Your member"></div>
+          <button id="vs-ready" type="button" class="btn btn-primary sg-main"></button>
+        </div>
+
+        <div id="vs-round" hidden>
+          <p id="vs-say" class="vs-say" aria-live="polite"></p>
+          <div class="vs-line"><p id="vs-lyric" class="vs-lyric"></p><p id="vs-lyric-jp" class="vs-lyric-jp" lang="ja"></p></div>
+          <div class="sg-clip">
+            <button id="vs-play" type="button" class="sg-play sg-disc" aria-label="Play the clip again"><span class="sg-disc-face" aria-hidden="true"><span id="vs-disc" class="sg-disc-label"><span class="sg-disc-q">?</span></span></span></button>
+            <div id="vs-wave" class="sg-wave"></div>
+          </div>
+          <div class="vs-clock" aria-hidden="true"><i id="vs-clock"></i></div>
+          <div id="vs-tiles" class="vs-tiles slot-body" role="group" aria-label="Who's singing?"></div>
+          <p id="vs-song" class="vs-song"></p>
+        </div>
+
+        <div id="vs-over" hidden>
+          <h2 id="vs-verdict" class="vs-title"></h2>
+          <ol id="vs-recap" class="vs-recap"></ol>
+          <div class="sg-actions">
+            <button id="vs-again" type="button" class="btn btn-primary sg-main">Rematch</button>
+            <button id="vs-share" type="button" class="btn btn-default sg-quiet">Copy result</button>
+            <button id="vs-leave" type="button" class="btn btn-default sg-quiet">New match</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div></div></div>
+</div>
+
+<script type="module" src="/src/main.ts"></script>
+<script>
+  if (!('ontouchstart' in window) && !(navigator.msMaxTouchPoints > 0)) {
+    document.documentElement.classList.add('hoverable');
+  }
+</script>
+</body>
+</html>

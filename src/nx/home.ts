@@ -143,7 +143,9 @@ export function mountHome(all: MenuSong[]): void {
   if (!KPOP) {
     const songGuess = el('a', 'nx-pill', "Today's Utadle");
     songGuess.href = 'utadle.html';
-    acts.append(songGuess);
+    const versus = el('a', 'nx-pill', 'Play a friend');
+    versus.href = 'versus.html';
+    acts.append(songGuess, versus);
   }
   hero.append(words, acts);
 

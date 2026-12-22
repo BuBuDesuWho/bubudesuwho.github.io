@@ -201,6 +201,29 @@ function warm(t: PrepareTarget): Howl {
   return h;
 }
 
+/** Put the paused current track at `at` and resolve once it can play from there (or can't be told to: a phone that won't load audio before a tap, a failed track). */
+export function cue(at: number, giveUpMs = 5000): Promise<void> {
+  const node = (howl as unknown as { _sounds?: { _node?: HTMLMediaElement }[] } | null)?._sounds?.[0]?._node;
+  if (!node) return Promise.resolve();
+  node.preload = 'auto';
+  return new Promise((resolve) => {
+    const seek = () => { if (Math.abs(node.currentTime - at) > 0.05) node.currentTime = at; };
+    const check = () => { if (!node.seeking && Math.abs(node.currentTime - at) <= 0.05 && node.readyState >= 3) finish(); };
+    const events = ['canplay', 'seeked', 'progress'];
+    const timer = setTimeout(finish, giveUpMs);
+    function finish(): void {
+      clearTimeout(timer);
+      node!.removeEventListener('loadedmetadata', seek);
+      events.forEach((e) => node!.removeEventListener(e, check));
+      resolve();
+    }
+    events.forEach((e) => node.addEventListener(e, check));
+    if (node.readyState >= 1) seek();
+    else node.addEventListener('loadedmetadata', seek);
+    check();
+  });
+}
+
 export function play(seekTo?: number): void {
   if (!howl) return;
   // A failed element never loads by itself, so pressing play again retries.

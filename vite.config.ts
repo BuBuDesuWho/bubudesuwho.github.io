@@ -57,6 +57,7 @@ export default defineConfig(({ command }) => ({
         stats: resolve(__dirname, 'stats.html'),
         bubudle: resolve(__dirname, 'bubudle.html'),
         utadle: resolve(__dirname, 'utadle.html'),
+        versus: resolve(__dirname, 'versus.html'),
         submission: resolve(__dirname, 'submission.html'),
         guide: resolve(__dirname, 'guide.html'),
       },

@@ -1,0 +1,137 @@
+/* Versus. The tokens, chips, buttons and clip strip are Utadle's (songguess.css);
+   this is the two player cards, the member picker, the board and the results.
+   Every line of the board has its own fixed space, so nothing moves between
+   guessing and the answer. */
+
+.sg-page.vs-page { max-width: 1040px; }
+.vs-page [hidden] { display: none !important; }
+html.nx .navbar-title-row h1#sg-title { margin-bottom: 14px; }
+.vs-page > .sg-notice { margin: 0 0 14px; text-align: center; }
+.vs-step { margin: 18px 0 10px; font: 800 16px/1.2 var(--nx-body, system-ui); }
+.vs-step:first-child { margin-top: 0; }
+.vs-intro { margin: 0 0 18px; font-size: 18px; }
+.vs-title { margin: 0 0 10px; font: 400 clamp(22px, 2.6vw, 32px)/1.15 var(--disp, system-ui); }
+html:not(.nx) .vs-title { font-weight: 700; }
+html .vs-page .btn.sg-main, html .vs-page .btn.sg-quiet { height: 50px; padding: 0 24px !important; border-radius: 25px !important; font-size: 16px !important; font-weight: 800; }
+.vs-page .btn[disabled] { opacity: .6; }
+#vs-create, #vs-ready { margin-top: 20px; min-width: 220px; }
+
+/* ─── Member picker ─── */
+.vs-pick { display: flex; flex-wrap: wrap; gap: 6px; }
+.vs-face { padding: 3px; border: 0; border-radius: 50%; background: none; transition: transform .12s var(--sg-ease); }
+.vs-face .bf-face { width: 48px; height: 48px; }
+.vs-face:hover { transform: scale(1.08); }
+.vs-face[aria-pressed=true] { background: var(--sg-ac); box-shadow: 0 0 0 2px var(--sg-ac); }
+.vs-face:focus-visible { outline: 3px solid var(--sg-ac); outline-offset: 2px; }
+.vs-picked { pointer-events: none; }
+.vs-picked .vs-face[aria-pressed=false] { opacity: .35; }
+
+/* ─── The two players ─── */
+.vs-match { display: grid; grid-template: "you board them" auto / 190px minmax(0, 1fr) 190px; gap: 18px; align-items: start; }
+#vs-you { grid-area: you; }
+#vs-them { grid-area: them; }
+.vs-board { grid-area: board; min-width: 0; }
+.vs-side { position: relative; border-radius: 22px; overflow: hidden; text-align: center; transition: box-shadow .2s;
+  background: linear-gradient(180deg, color-mix(in oklab, var(--mc) 62%, var(--panel, #fff)), var(--panel, #fff) 74%);
+  box-shadow: 0 18px 40px -28px var(--mc); }
+html.dark-mode .vs-side { background: linear-gradient(180deg, color-mix(in oklab, var(--mc) 50%, var(--panel, #2a2a33)), var(--panel, #2a2a33) 74%); }
+.vs-side.vs-locked, .vs-side.vs-is-ready { box-shadow: 0 0 0 4px var(--mc); }
+.vs-art { height: 258px; display: grid; place-items: end center; overflow: hidden; font: 400 90px/1 var(--disp, system-ui); color: color-mix(in oklab, currentColor 35%, transparent); }
+.vs-art > img { height: 246px; max-width: none; filter: drop-shadow(0 6px 10px #0004); }
+.vs-side-them .vs-art > img { transform: scaleX(-1); }
+.vs-art:not(:has(*)) { place-items: center; }
+.vs-art-face { place-items: center; }
+.vs-art-face .bf-face { width: 120px; height: 120px; }
+.vs-away .vs-art { opacity: .5; }
+.vs-side-text { display: flex; flex-direction: column; align-items: center; padding: 10px 10px 16px; }
+.vs-who { font-size: 17px; line-height: 1.2; }
+.vs-for { height: 20px; font-size: 14px; line-height: 20px; color: var(--sg-ink2); white-space: nowrap; }
+.vs-score { font: 400 38px/1.15 var(--disp, system-ui); font-variant-numeric: tabular-nums; }
+.vs-pips { display: flex; gap: 6px; margin-top: 6px; }
+.vs-pips i { width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--sg-line); }
+.vs-pips .vs-hit { background: var(--sg-good); box-shadow: none; }
+.vs-pips .vs-miss { background: var(--sg-bad); box-shadow: none; }
+
+/* ─── Lobby ─── */
+.vs-link { display: flex; gap: 8px; }
+.vs-link input { flex: 1; min-width: 0; height: 50px; padding: 0 16px; border: 2px solid var(--sg-line); border-radius: 25px; background: var(--panel, #fff); color: inherit; font-size: 15px; }
+#vs-rules { margin: 14px 0 0; color: var(--sg-ink2); }
+
+/* ─── A round ─── */
+.vs-say { height: 34px; margin: 0; font: 400 24px/34px var(--disp, system-ui); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html:not(.nx) .vs-say { font-weight: 700; }
+.vs-line { height: 92px; display: flex; flex-direction: column; justify-content: center; }
+.vs-lyric { margin: 0; font-size: 24px; line-height: 1.2; font-weight: 800; }
+.vs-lyric[data-len=long] { font-size: 20px; }
+.vs-lyric[data-len=longer] { font-size: 17px; }
+.vs-lyric-jp { margin: 4px 0 0; font-size: 15px; line-height: 1.3; color: var(--sg-ink2); max-height: 2.6em; overflow: hidden; }
+.vs-clock { height: 8px; margin: 14px 0; border-radius: 4px; background: var(--sg-line); overflow: hidden; }
+.vs-clock i { display: block; height: 100%; border-radius: 4px; background: var(--sg-ac); transform-origin: left; }
+.vs-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+html #vs-tiles .btn.bf-tile { position: relative; float: none; width: 100%; margin: 0; min-height: 54px; padding: 6px 10px 6px 7px !important; border: 0; border-radius: 27px !important; text-shadow: none; overflow: visible;
+  background: var(--sg-panel2); color: inherit; cursor: default; opacity: .62; transition: opacity .15s, box-shadow .15s, background-color .15s; }
+html #vs-tiles .btn.bf-tile:not(:focus-visible) { outline: 0; }
+html #vs-tiles .btn.bf-tile:focus-visible { outline: 3px solid var(--sg-ac); outline-offset: 2px; }
+html #vs-tiles.vs-open .btn.bf-tile { opacity: 1; cursor: pointer; }
+html.hoverable #vs-tiles.vs-open .btn.bf-tile:hover { background: color-mix(in oklab, var(--mc) 32%, var(--sg-panel2)); }
+html #vs-tiles .btn.vs-mine { opacity: 1; background: color-mix(in oklab, var(--mc) 42%, var(--sg-panel2)); box-shadow: inset 0 0 0 3px var(--mc); }
+html #vs-tiles .btn.vs-answer { opacity: 1; box-shadow: inset 0 0 0 3px var(--sg-good); background: color-mix(in oklab, var(--sg-good) 26%, var(--sg-panel2)); }
+html #vs-tiles .btn.vs-wrong { opacity: 1; box-shadow: inset 0 0 0 3px var(--sg-bad); background: color-mix(in oklab, var(--sg-bad) 18%, var(--sg-panel2)); }
+.vs-shown .vs-mine::before, .vs-shown .vs-theirs::after { position: absolute; top: -7px; padding: 1px 9px; border-radius: 10px; font-size: 12px; line-height: 18px; font-weight: 800; background: var(--ink, #222); color: var(--ground, #fff); }
+.vs-shown .vs-mine::before { content: 'You'; right: 12px; }
+.vs-shown .vs-theirs::after { content: 'Friend'; right: 12px; }
+.vs-shown .vs-mine.vs-theirs::after { right: 52px; }
+.vs-song { height: 24px; margin: 14px 0 0; line-height: 24px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ─── Results ─── */
+.vs-recap { list-style: none; margin: 0 0 6px; padding: 0; }
+.vs-recap li { display: grid; grid-template-columns: 52px minmax(0, 1fr) 84px 84px; gap: 12px; align-items: center; padding: 8px 0; border-top: 2px solid var(--sg-line); }
+.vs-recap li:first-child, .vs-recap li:nth-child(2) { border-top: 0; }
+.vs-recap .vs-heads { padding: 0; font-size: 14px; font-weight: 700; text-align: center; color: var(--sg-ink2); }
+.vs-heads :first-child { grid-column: 3; }
+.vs-recap img { width: 52px; height: 52px; border-radius: 10px; object-fit: cover; background: var(--sg-line); }
+.vs-recap a { color: inherit; display: flex; flex-direction: column; line-height: 1.25; min-width: 0; }
+.vs-recap a b, .vs-recap a span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vs-recap a span { font-size: 14px; color: var(--sg-ink2); }
+.vs-points { text-align: center; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vs-points.vs-hit { color: var(--sg-good); }
+.vs-points.vs-miss { color: var(--sg-bad); font-weight: 600; }
+
+@media (max-width: 860px) {
+  .vs-match { grid-template: "you them" auto "board board" auto / 1fr 1fr; gap: 10px; }
+  .vs-side { display: flex; align-items: stretch; height: 104px; border-radius: 18px; text-align: left; }
+  .vs-side-them { flex-direction: row-reverse; text-align: right; }
+  .vs-art { flex: none; width: 74px; height: 104px; font-size: 44px; place-items: start center; }
+  .vs-art > img { height: 168px; margin-top: 4px; }
+  .vs-art-face { place-items: center; }
+  .vs-art-face .bf-face { width: 60px; height: 60px; }
+  .vs-side-text { flex: 1; min-width: 0; align-items: flex-start; justify-content: center; padding: 6px 10px 6px 4px; }
+  .vs-side-them .vs-side-text { align-items: flex-end; padding: 6px 4px 6px 10px; }
+  .vs-who { font-size: 14px; }
+  .vs-for { font-size: 13px; height: 18px; line-height: 18px; }
+  .vs-score { font-size: 26px; }
+  .vs-pips { margin-top: 4px; gap: 4px; }
+  .vs-pips i { width: 11px; height: 11px; }
+}
+@media (max-width: 560px) {
+  .vs-say { font-size: 20px; height: 28px; line-height: 28px; }
+  .vs-line { height: 82px; }
+  .vs-lyric { font-size: 20px; }
+  .vs-lyric[data-len=long] { font-size: 17px; }
+  .vs-lyric[data-len=longer] { font-size: 15px; }
+  .vs-lyric-jp { font-size: 13px; }
+  .vs-clock { margin: 10px 0; }
+  .vs-tiles { gap: 6px; }
+  html #vs-tiles .btn.bf-tile { min-height: 46px; padding: 4px 6px 4px 4px !important; gap: 5px; font-size: 13px; }
+  .vs-tiles .bf-face { width: 32px; height: 32px; border-width: 2px; }
+  .vs-tiles .bf-name { letter-spacing: -.02em; }
+  .vs-tiles .bf-nick { display: none; }
+  .vs-song { margin-top: 8px; font-size: 14px; }
+  .vs-face .bf-face { width: 44px; height: 44px; }
+  .vs-link { flex-direction: column; }
+  .vs-link input { flex: none; }
+  #vs-create, #vs-ready { width: 100%; }
+  .vs-recap li { grid-template-columns: 44px minmax(0, 1fr) 64px 64px; gap: 6px; }
+  .vs-recap img { width: 44px; height: 44px; }
+  .vs-points { font-size: 13px; letter-spacing: -.02em; }
+}
