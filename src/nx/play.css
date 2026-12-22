@@ -72,8 +72,6 @@ html.dark-mode #nx-play #lyrics { background: none !important; }
 #nx-play #lyrics .call { display: none; }
 #nx-play .nx-song.calls #lyrics .call { display: inline-block; }
 #nx-play #lyrics .lyric { max-width: 100%; }
-#nx-play #lyrics .nx-cur { box-shadow: inset 0 -2px 0 var(--ac); }
-html.dark-mode #nx-play #lyrics .nx-cur { box-shadow: inset 0 -2px 0 var(--ti); }
 /* Group pastels in styles.css outrank the duet gradient unless the song has a theme. */
 #nx-play .lyric.lyric-active.lyric-gradient { color: #fff;
   text-shadow: 0 0 4px var(--glow1), 0 0 4px var(--glow1), 0 0 8px var(--glow2), 0 0 8px var(--glow2), 0 0 12px var(--glow3), 0 0 12px var(--glow3); }
