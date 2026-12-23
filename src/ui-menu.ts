@@ -1,6 +1,7 @@
 import { MenuSong, GroupName, SortMode } from './types';
 import { state, getSongTitle } from './game-state';
 import { getAllGroups, getGroup, hasGroup, menuSectionLabel, menuSectionRank } from './groups';
+import { PLAY_PAGE } from './extra';
 import { setStorage, getStorage, hasLocalStorage, loadHistory } from './storage';
 import {
   rankSongs, buildProgress, songStatus, matchesFilter, recentSongIds, pickRandom, hasAnyPick,
@@ -353,7 +354,7 @@ function moveKb(next: number): void {
 }
 
 function openSong(id: string): void {
-  location.href = `play.html#${id}`;
+  location.href = `${PLAY_PAGE}#${id}`;
 }
 
 /** Filter chips, random picks and the "continue" strip. Lives in the
@@ -413,7 +414,7 @@ function buildDiscoveryPanel(): void {
     for (const s of recent) {
       const a = document.createElement('a');
       a.className = 'menu-recent-item';
-      a.href = `play.html#${s.id}`;
+      a.href = `${PLAY_PAGE}#${s.id}`;
       a.dataset.recentId = s.id;
       a.textContent = getSongTitle(s);
       const best = progress.get(s.id)?.best;
@@ -637,7 +638,7 @@ function makeSongItem(song: MenuSong, showGroup: boolean): HTMLLIElement {
 
   const a = document.createElement('a');
   a.dataset.songId = song.id;
-  a.href = `play.html#${song.id}`;
+  a.href = `${PLAY_PAGE}#${song.id}`;
   // Re-renders (search, filters) rebuild the list, so carry the playing
   // song's highlight over instead of relying on highlightSongInMenu.
   if (state.song?.id === song.id) a.classList.add('active');

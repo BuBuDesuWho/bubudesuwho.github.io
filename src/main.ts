@@ -4,6 +4,7 @@ import { initAboutPage, initChangelogPage } from './ui-about';
 import { initBuddy } from './buddy';
 import { showLoadError } from './notice';
 import { initUiMode } from './ui-mode';
+import { IS_EXTRA } from './extra';
 import './nx/pages.css';
 import './sw-register';
 
@@ -58,7 +59,7 @@ const path = location.pathname;
 
 // `./ui` pulls in player → howler (~36 KB). About / Changelog / Stats don't
 // need it, so play.html is the only page that statically loads it.
-if (path.endsWith('play.html')) {
+if (path.endsWith('play.html') || IS_EXTRA) {
   import('./ui').then(m => m.initPlayPage()).catch(startFailed);
 } else if (path.endsWith('bubudle.html')) {
   import('./bubudle').then(m => m.initBubudlePage()).catch(startFailed);

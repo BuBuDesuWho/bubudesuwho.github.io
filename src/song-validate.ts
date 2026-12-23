@@ -22,8 +22,10 @@ const TOP_LEVEL_SKIP = new Set([
   'daily-manifest.json',
   'groups.anime.json',
   'groups.kpop.json',
+  'groups.extra.json',
   'index.anime.json',
   'index.kpop.json',
+  'index.extra.json',
   'totals.anime.json',
   'totals.kpop.json',
   'voice-guide.anime.json',
@@ -38,10 +40,10 @@ export interface SongFile {
   path: string; // absolute path
 }
 
-/** Every group slug registered for either app mode (mirrors groups.ts's registry sources). */
+/** Every group slug registered for either app mode or the extra page (mirrors groups.ts's registry sources). */
 export function registeredGroupSlugs(): string[] {
   const slugs = new Set<string>();
-  for (const mode of ['anime', 'kpop'] as const) {
+  for (const mode of ['anime', 'kpop', 'extra'] as const) {
     const { groups } = JSON.parse(
       readFileSync(join(SONGS_ROOT, `groups.${mode}.json`), 'utf8'),
     ) as { groups: string[] };

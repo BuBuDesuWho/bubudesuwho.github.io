@@ -4,6 +4,7 @@ import {
 import { arrayEqual } from './utils';
 import { registerGroup } from './groups';
 import { poolSong, PoolSong } from './bubudle-lines';
+import { IS_EXTRA } from './extra';
 
 declare const __BUILD_VERSION__: string;
 const V = `?v=${__BUILD_VERSION__}`;
@@ -39,7 +40,7 @@ export function ensureGroups(): Promise<void> {
   return groupsPromise;
 }
 
-async function loadGroups(mode: 'anime' | 'kpop'): Promise<void> {
+async function loadGroups(mode: ListName): Promise<void> {
   const resp = await fetch(contentUrl(`songs/groups.${mode}.json`));
   if (!resp.ok) {
     console.warn(`songs/groups.${mode}.json missing (${resp.status}); registry will be empty`);
@@ -59,7 +60,10 @@ async function loadGroups(mode: 'anime' | 'kpop'): Promise<void> {
 
 type IndexEntry = string | (MenuSong & { file: string; hash?: string });
 
-function getMode(): 'anime' | 'kpop' {
+type ListName = 'anime' | 'kpop' | 'extra';
+
+function getMode(): ListName {
+  if (IS_EXTRA) return 'extra';
   return import.meta.env.VITE_APP_MODE === 'kpop' ? 'kpop' : 'anime';
 }
 

@@ -60,6 +60,7 @@ export default defineConfig(({ command }) => ({
         versus: resolve(__dirname, 'versus.html'),
         submission: resolve(__dirname, 'submission.html'),
         guide: resolve(__dirname, 'guide.html'),
+        extra: resolve(__dirname, 'extra.html'),
       },
       output: {
         manualChunks(id: string) {

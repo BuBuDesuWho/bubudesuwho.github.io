@@ -21,6 +21,13 @@ export function addViewBoot(html: string): string {
   return html.replace('</head>', `${VIEW_BOOT}\n</head>`);
 }
 
+/** extra.html is play.html without the tags that would list it anywhere. */
+export function extraPage(play: string): string {
+  return play
+    .replace(/<link rel="canonical"[^>]*>\n?|<meta (?:property="og:|name="(?:description|twitter:))[^>]*>\n?/g, '')
+    .replace(/<title>[^<]*<\/title>/, '<title>Extra | BubuDesuWho</title>\n<meta name="robots" content="noindex">');
+}
+
 export function htmlPartialsPlugin(): Plugin {
   let config: ResolvedConfig;
   const root = resolve(__dirname, '..');
@@ -30,9 +37,11 @@ export function htmlPartialsPlugin(): Plugin {
     configResolved(c) { config = c; },
     transformIndexHtml: {
       order: 'pre',
-      handler(html) {
+      handler(source, ctx) {
+        const extra = /(^|[\\/])extra\.html$/.test(ctx.filename);
+        const html = extra ? extraPage(readFileSync(resolve(root, 'play.html'), 'utf-8')) : source;
         const mode = config.mode === 'kpop' || config.env.VITE_APP_MODE === 'kpop' ? 'kpop' : 'anime';
-        const { groups } = JSON.parse(readFileSync(resolve(root, `songs/groups.${mode}.json`), 'utf-8')) as { groups: string[] };
+        const { groups } = JSON.parse(readFileSync(resolve(root, `songs/groups.${extra ? 'extra' : mode}.json`), 'utf-8')) as { groups: string[] };
         return addViewBoot(html).replace(/<!--\s*@include\s+(\S+)\s*-->/g, (_match, partialPath) =>
           keepGroupButtons(readFileSync(resolve(root, partialPath), 'utf-8'), groups));
       },

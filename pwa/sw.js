@@ -217,7 +217,7 @@ async function audio(event, req) {
 async function playsFullTrack(clientId) {
   if (!clientId) return false;
   const client = await self.clients.get(clientId);
-  return !!client && new URL(client.url).pathname.endsWith('play.html');
+  return !!client && new URL(client.url).pathname.match(/\/(play\.html|extra(\.html)?)$/) !== null;
 }
 
 // Registers the fill synchronously so concurrent range requests share it.

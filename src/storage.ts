@@ -1,4 +1,5 @@
 import { findLastIndex } from './utils';
+import { storageKey } from './extra';
 
 const MAXHIST = 10000;
 
@@ -13,7 +14,7 @@ export function hasLocalStorage(): boolean {
 export function getStorage(key: string): string | null {
   if (!hasLocalStorage()) return null;
   try {
-    return localStorage.getItem(key);
+    return localStorage.getItem(storageKey(key));
   } catch {
     return null;
   }
@@ -24,7 +25,7 @@ export function getStorage(key: string): string | null {
 export function setStorage(key: string, value: string): boolean {
   if (!hasLocalStorage()) return false;
   try {
-    localStorage.setItem(key, value);
+    localStorage.setItem(storageKey(key), value);
     return true;
   } catch {
     return false;
@@ -311,6 +312,8 @@ const PROFILE_STATIC_KEYS = new Set<string>([
   // Bubudle settings
   'bubudle-mode', 'bubudle-diff', 'bubudle-sdiff', 'bubudle-daily-scope', 'bubudle-infinite-all',
   'bubudle-count-progress',
+  // The extra page's own (see extra.ts)
+  'extra:hist', 'extra:group', 'extra:menu-filter', 'extra:fav-songs',
 ]);
 
 function shouldExportKey(key: string): boolean {

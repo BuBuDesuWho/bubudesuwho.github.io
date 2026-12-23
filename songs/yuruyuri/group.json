@@ -1,0 +1,17 @@
+{
+  "slug": "yuruyuri",
+  "name": "Yuru Yuri",
+  "nameNative": "ゆるゆり",
+  "nativeScript": "ja",
+  "members": [
+    { "id": 1, "name": "Akari",    "nameNative": "あかり",   "color": "#E05259", "colorOfficial": "#E05259" },
+    { "id": 2, "name": "Kyouko",   "nameNative": "京子",     "color": "#3D9D2A", "colorOfficial": "#3D9D2A" },
+    { "id": 3, "name": "Yui",      "nameNative": "結衣",     "color": "#2426BC", "colorOfficial": "#2426BC" },
+    { "id": 4, "name": "Chinatsu", "nameNative": "ちなつ",   "color": "#D1AB00", "colorOfficial": "#D1AB00" }
+  ],
+  "subunits": [
+    { "slug": "first-years", "name": "1st years", "memberIds": [1, 4] },
+    { "slug": "second-years", "name": "2nd years", "memberIds": [2, 3] },
+    { "slug": "yui-chinatsu", "name": "Yui & Chinatsu", "memberIds": [3, 4] }
+  ]
+}
