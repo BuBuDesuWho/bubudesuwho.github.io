@@ -1,0 +1,155 @@
+/* The two menus (menu.ts). The sidebar and the bar with it take the group's own
+   colour, --mg; the cast is a panel in the page's. */
+
+#nx-bar { --mg: var(--ac); --mg-ink: #fff; --rail-w: 280px; }
+html.dark-mode #nx-bar { --mg-ground: color-mix(in srgb, var(--mg) 17%, #130d24); --mg-text: #fff; }
+html:not(.dark-mode) #nx-bar { --mg-ground: var(--mg); --mg-text: var(--mg-ink); }
+:is(#nx-side, #nx-cast) svg { flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+/* Bootstrap's nav { display: block } would keep a closed popover open. */
+#nx-side:not(:popover-open), #nx-cast:not(:popover-open) { display: none; }
+
+/* ---------- in the bar ---------- */
+html.nx[data-menu=side] #nx-bar { background: var(--mg-ground); color: var(--mg-text); }
+html.nx[data-menu=side] #nx-bar .nx-links a:hover { background: color-mix(in srgb, currentColor 14%, #0000); }
+html.nx[data-menu=side] #nx-bar .nx-links a[aria-current] { box-shadow: inset 0 0 0 2px currentColor; }
+html.nx[data-menu=side] #nx-bar > :focus-visible, html.nx[data-menu=side] #nx-bar .nx-links :focus-visible { outline-color: currentColor; }
+html.nx[data-menu=side]:not(.dark-mode) #nx-bar :is(.nx-pill, .nx-round, .nxs-search) { color: var(--ink); }
+#nx-bar .nxm-open { width: 44px; padding: 0; }
+html[data-menu=side] #nx-bar .nxm-open { order: -1; border-radius: 50%; }
+html[data-menu=side] .nxm-face { display: none; }
+html[data-menu=cast] #nx-bar .nxm-open:has(.nxm-face:not([hidden])) { width: auto; padding: 0 12px 0 3px; gap: 6px; }
+.nxm-face { width: 38px; height: 38px; border-radius: 50%; overflow: hidden; background: var(--face); }
+.nxm-face[hidden] { display: none; }
+.nxm-face img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+/* A phone's way to the dailies, in the space the page links leave. A page's own controls come first. */
+#nx-bar .nxm-quick { display: none; position: relative; }
+.nxm-quick .nx-lamp { position: absolute; top: -1px; right: -2px; width: 18px; height: 18px; }
+.nxm-quick .nx-lamp.full::before { inset: 2px auto auto 6px; width: 6px; height: 10px; border-width: 0 2.500px 2.500px 0; }
+
+/* ---------- shared rows ---------- */
+.nxm-logos { display: grid; }
+.nxm-logos a { display: grid; place-items: center; background: #ffffffd9; color: #24193f; font-weight: 700; }
+.nxm-logos a:hover, .nxm-logos a[aria-current] { background: #fff; }
+.nxm-logos img { display: block; height: 32px; width: auto; max-width: min(108px, 84%); object-fit: contain; }
+.nxm-small { display: grid; grid-template-columns: 1fr 1fr; }
+#nx-bar .nxm-small > * { min-height: 44px; display: flex; align-items: center; gap: 9px; border: 0; background: none; font: 700 15px/1.1 var(--nx-body); text-align: left; white-space: nowrap; cursor: pointer; }
+.nxm-small svg { width: 21px; height: 21px; }
+.nxm-st { display: inline-flex; align-items: center; gap: 7px; font: 700 14px/1 var(--nx-body); white-space: nowrap; }
+.nxm-st .nx-lamp { width: 20px; height: 20px; }
+.nxm-st .nx-lamp.full::before { inset: 3px auto auto 7px; }
+.nxm-st.plain { padding: 6px 10px; border-radius: 13px; }
+
+/* ---------- sidebar ---------- */
+#nx-side { position: fixed; inset: 0 auto 0 0; width: var(--rail-w); height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; background: var(--mg-ground); color: var(--mg-text); flex-direction: column; }
+#nx-side:popover-open { display: flex; box-shadow: 0 0 40px #24193f66; }
+#nx-side::backdrop { background: #24193f80; }
+#nx-side > * { flex: none; }
+#nx-side :focus-visible { outline-color: currentColor; outline-offset: -4px; }
+.nxm-head { height: var(--nx-bar-h); display: flex; align-items: center; justify-content: space-between; padding: 0 8px 0 18px; }
+.nxm-name { font: 400 20px/1 var(--disp); }
+.nxm-head button { width: 44px; height: 44px; display: grid; place-items: center; background: none; cursor: pointer; }
+.nxm-head svg { width: 24px; height: 24px; }
+#nx-side .nxm-logos { grid-template-columns: 1fr 1fr; gap: 2px; }
+#nx-side .nxm-logos a { height: 50px; }
+#nx-side .nxm-logos a:last-child:nth-child(odd) { grid-column: 1 / -1; }
+#nx-side .nxm-logos a[aria-current] { box-shadow: inset 0 0 0 4px var(--ring, #24193f); }
+html.dark-mode #nx-side .nxm-logos { --ring: var(--mg); }
+#nx-side .nxm-logos :focus-visible { outline-color: #24193f; }
+.nxm-games a { height: 52px; display: flex; align-items: center; gap: 13px; padding: 0 14px 0 18px; border-bottom: 1px solid color-mix(in srgb, currentColor 22%, #0000); }
+.nxm-games b { font: 400 19px/1 var(--disp); }
+.nxm-games svg { width: 28px; height: 28px; }
+.nxm-games .nxm-st { margin-left: auto; }
+#nx-side .nxm-games :is(.nxm-st.plain, a[aria-current]) { background: #fff; color: #24193f; }
+#nx-side :is(.nxm-games a:not([aria-current]), .nxm-small > *):hover, .nxm-head button:hover { background: color-mix(in srgb, currentColor 13%, #0000); }
+#nx-side .nxm-small { grid-template-columns: 138px 1fr; padding: 4px 0 4px 4px; }
+#nx-side .nxm-small > * { padding: 0 0 0 12px; }
+#nx-side .nxm-small a[aria-current] { box-shadow: inset 0 0 0 2px currentColor; }
+/* The lamp is made for a white ground, in the page's colour. */
+#nx-side .nx-lamp { --ac: #24193f; }
+html.dark-mode #nx-side .nx-lamp:not(.full) { box-shadow: 0 0 0 2px #fff; }
+html.dark-mode #nx-side :is(.nxm-games a:not([aria-current]), .nxm-small) svg { color: color-mix(in oklab, var(--mg) 82%, #fff); }
+html.dark-mode #nx-side .nxm-games a[aria-current] { background: var(--mg); color: var(--mg-ink); }
+#nx-side .nxm-foot { flex: 1 1 0; min-height: 0; overflow: hidden; }
+.nxm-foot img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+
+/* ---------- cast ---------- */
+#nx-cast { position: fixed; inset: calc(var(--nx-bar-h) + 2px) 20px auto auto; width: min(860px, 100vw - 40px); max-height: calc(100dvh - var(--nx-bar-h) - 14px); margin: 0; padding: 14px; border: 0; border-radius: 14px; overflow: auto; overscroll-behavior: contain; background: var(--panel); color: var(--ink); box-shadow: 0 18px 44px -14px #24193f88, 0 0 0 1px var(--line); }
+.nxm-cast { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.nxm-tile { --back: var(--day); --on: var(--day-ink); position: relative; isolation: isolate; display: block; height: 176px; padding: 12px 14px; border-radius: 8px; overflow: hidden; background: var(--back); }
+html.dark-mode .nxm-tile { --back: var(--night); --on: var(--night-ink); }
+#nx-bar .nxm-tile { color: var(--on); }
+.nxm-tile:is(.songs, .versus, .album) { grid-column: span 2; }
+.nxm-tile:is(.versus, .album) { height: 150px; }
+.nxm-tile:hover { background: color-mix(in srgb, var(--back) 88%, #fff); }
+.nxm-tile[aria-current]::after { content: ""; position: absolute; inset: 0; z-index: 2; border-radius: inherit; box-shadow: inset 0 0 0 4px var(--on); }
+.nxm-tile > svg { display: block; width: 30px; height: 30px; position: relative; z-index: 1; }
+.nxm-tile b { display: block; margin-top: 5px; font: 400 22px/1.1 var(--disp); position: relative; z-index: 1; }
+.nxm-tile .nxm-st { position: relative; z-index: 1; margin-top: 6px; }
+.nxm-tile .nxm-st.plain { background: var(--on); color: var(--back); }
+.nxm-tile .nx-lamp { --ac: #24193f; }
+/* Her symbol, shaded away from the text so it never makes it harder to read. */
+.nxm-tile .print { position: absolute; z-index: -1; right: -14px; top: -18px; width: 150px; height: 150px; opacity: .2; background: var(--on); filter: invert(1); -webkit-mask: var(--mask) center / contain no-repeat; mask: var(--mask) center / contain no-repeat; }
+.nxm-tile img { position: absolute; right: -26px; top: 46px; width: 120px; height: auto; }
+.nxm-tile.songs img { right: -4px; top: 10px; width: 134px; z-index: 0; }
+.nxm-tile.songs img + img { right: 84px; top: 18px; width: 124px; z-index: -1; }
+.nxm-tile.versus img { right: -4px; top: 10px; width: 128px; }
+.nxm-tile.versus img + img { right: 88px; z-index: -1; }
+.nxm-tile.album img { right: -4px; top: 10px; width: 128px; }
+/* A group with no pictures: the page's colour, and the icon as the print. */
+.nxm-tile.bare { --back: var(--ac); --on: #fff; height: 112px; grid-column: span 2; }
+.nxm-tile.bare[aria-current]::after { box-shadow: inset 0 0 0 4px var(--ink); }
+.nxm-tile.bare .print { background: none; -webkit-mask: none; mask: none; filter: none; color: #000; opacity: .16; top: -10px; right: -6px; }
+.nxm-tile.bare .print svg { width: 100%; height: 100%; }
+#nx-cast .nxm-logos { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; margin-top: 12px; }
+#nx-cast .nxm-logos a { height: 44px; border-radius: 22px; background: var(--panel2); }
+html.dark-mode #nx-cast .nxm-logos a { background: #ffffffc4; }
+#nx-cast .nxm-logos a:is(:hover, [aria-current]) { background: #fff; }
+#nx-cast .nxm-logos a[aria-current] { box-shadow: inset 0 0 0 3px var(--ac); }
+#nx-cast .nxm-logos img { height: 28px; }
+#nx-cast .nxm-small { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 12px; margin-top: 6px; }
+#nx-cast .nxm-small > * { padding: 0 10px; border-radius: 8px; }
+#nx-cast .nxm-small > :is(:hover, [aria-current]) { background: var(--panel2); }
+
+/* ---------- the sidebar beside the page ---------- */
+/* menu-mode.ts has the same query. */
+@media (min-width: 1384px) and (min-height: 600px) {
+  html.nx[data-menu=side][data-rail=open] { --rail: 280px; }
+  html.nx[data-menu=side][data-rail=open] body { padding-left: var(--rail); }
+  html.nx[data-menu=side][data-rail=open] #nx-side { display: flex; }
+  /* All of these are in the sidebar. */
+  html.nx[data-menu=side][data-rail=open] #nx-bar :is(.nxm-open, .nx-mark, .nx-links) { display: none; }
+  /* Fixed to the window, so the padding doesn't move them. */
+  html.nx[data-menu=side][data-rail=open] #page-notice { margin-left: calc(var(--rail) / 2); }
+  html.nx[data-menu=side][data-rail=open] body.play-page.edit-mode .main.with-menu ~ #player-bar { left: var(--rail); }
+  /* Sized from the window's width, which is more than the page has. */
+  html.nx[data-menu=side][data-rail=open] .nx-home h1 { font-size: min(6.2vw - 18px, 112px); }
+}
+/* The play page has about 1100 px here, and the singers' names need it more than the rest does. */
+@media (min-width: 1384px) and (max-width: 1599px) and (min-height: 600px) {
+  html.nx[data-menu=side][data-rail=open] .nx-dock { grid-template-columns: 162px minmax(0, 1fr) auto; gap: 12px 14px; }
+  html.nx[data-menu=side][data-rail=open] .nx-mb { padding: 0 8px 0 5px; gap: 7px; }
+  html.nx[data-menu=side][data-rail=open] .nx-mb .nx-fc.bf-face { width: calc(34px * var(--ps, 1)); height: calc(34px * var(--ps, 1)); }
+  html.nx[data-menu=side][data-rail=open] .nx-key { display: none; }
+  /* On a row of its own, or there's nothing left of it to drag. */
+  html.nx[data-menu=side][data-rail=open] .nx-dock .nx-vol { flex: 1 0 100%; min-height: 36px; }
+}
+/* The bar has its own light or dark button wherever this isn't true. */
+@media (min-width: 761px) { #nx-bar .nx-theme-row { display: none; } }
+/* Song select's tabs and search are in the bar from here, and the names need the room. */
+@media (min-width: 1240px) and (max-width: 1400px) { .nx-links svg { display: none; } }
+
+@media (max-width: 760px) {
+  #nx-bar:not(:has(.nx-mid > *)) .nxm-quick { display: inline-flex; }
+  #nx-cast { inset: var(--nx-bar-h) 8px auto; width: auto; max-height: calc(100dvh - var(--nx-bar-h) - 8px); padding: 10px; }
+  .nxm-cast { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .nxm-tile, .nxm-tile:is(.versus, .album) { height: 142px; padding: 10px 12px; }
+  .nxm-tile:is(.versus, .album) { grid-column: auto; }
+  .nxm-tile.bare { height: 104px; grid-column: auto; }
+  .nxm-tile b { font-size: 20px; }
+  .nxm-tile:is(.bubudle, .utadle, .album) img { right: -27px; top: 50px; width: 106px; }
+  .nxm-tile.versus img { right: -14px; top: 60px; width: 92px; }
+  .nxm-tile.versus img + img { right: 50px; top: 66px; width: 88px; }
+  #nx-cast .nxm-logos { gap: 6px; margin-top: 8px; }
+  #nx-cast .nxm-logos img { height: 24px; }
+  #nx-cast .nxm-small { grid-template-columns: 1fr 1fr; gap: 0 8px; margin-top: 4px; }
+}

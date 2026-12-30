@@ -2,6 +2,8 @@ import { loadIndex, loadChangelog } from './config';
 import { buildMenu } from './ui-menu';
 import { prefs } from './prefs';
 import { getGroupColor } from './labels';
+import { setCoverSrc } from './thumbs';
+import { MenuSong } from './types';
 import { escapeRegExp } from './utils';
 
 // Theme toggle is shared with the play page, but lives here so non-play entries
@@ -54,6 +56,35 @@ export async function initAboutPage(): Promise<void> {
   mountHome(songs);
 }
 
+/** Covers an entry shows at most; a big batch of songs is a list, not a wall. */
+const COVERS = 5;
+
+/** The new look's extras: each song's name in its group's colour, and the covers under the text. */
+function dressEntry(li: HTMLElement, songs: Map<string, MenuSong>): void {
+  const row = document.createElement('span');
+  row.className = 'change-covers nx-only';
+  const shown = new Set<string>();
+  for (const link of li.querySelectorAll<HTMLAnchorElement>('.change-song-name')) {
+    const song = songs.get(link.hash.slice(1));
+    if (!song) continue;
+    link.dataset.group = song.menu ?? song.group;
+    // A single's B-sides share its cover.
+    if (!song.cover || shown.has(song.cover) || shown.size === COVERS) continue;
+    shown.add(song.cover);
+    const a = document.createElement('a');
+    a.href = link.href;
+    a.title = song.name;
+    const img = document.createElement('img');
+    img.alt = song.name;
+    img.loading = 'lazy';
+    img.decoding = 'async';
+    setCoverSrc(img, song.cover);
+    a.append(img);
+    row.append(a);
+  }
+  if (shown.size) li.append(row);
+}
+
 export async function initChangelogPage(): Promise<void> {
   const songs = await loadIndex();
   buildMenu(songs);
@@ -72,16 +103,21 @@ export async function initChangelogPage(): Promise<void> {
   }
 
   for (const song of songs) {
-    const repl = `<a href="#${song.id}" class="change-song-name ${getGroupColor(song.group) ?? ''}">${song.name}</a>`;
+    const repl = `<a href="play.html#${song.id}" class="change-song-name ${getGroupColor(song.group) ?? ''}">${song.name}</a>`;
     for (const entry of data) {
       entry.change = entry.change.replace(new RegExp(escapeRegExp(song.name), 'g'), repl);
     }
   }
 
+  const byId = new Map(songs.map((s) => [s.id, s]));
+  let day = '';
   for (const entry of data) {
     const li = document.createElement('li');
     li.className = 'change-entry';
-    li.innerHTML = `<span class="change-date">${entry.date}</span>: <span class="change-content">${entry.change}</span>`;
+    li.innerHTML = `<span class="change-date">${entry.date}</span><span class="classic-only">: </span><span class="change-content">${entry.change}</span>`;
+    if (entry.date !== day) li.classList.add('day');
+    day = entry.date;
+    dressEntry(li, byId);
     container.appendChild(li);
   }
 }

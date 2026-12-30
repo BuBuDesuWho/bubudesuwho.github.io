@@ -18,7 +18,7 @@ import { toTimeStr } from '../utils';
 import { setBarContent } from './bar';
 import { lineToFollow } from './follow';
 import { ICON } from './icons';
-import { buildPad, colorOf, memberFace, type Pad } from './pad';
+import { buildPad, colorOf, memberFace, nameOf, type Pad } from './pad';
 import { fitSize, isNormal, NORMAL, parseSizes, stepSize, type Sizes } from './play-size';
 import { buildRows, coveredIds, hasWords, nextOpen, passages, progressOf, type PlayRow } from './play-rows';
 import { warmWin } from '../win-start';
@@ -258,11 +258,12 @@ export function mountPlay(root: HTMLElement, hooks: PlayHooks): PlayView {
   grip('pad', (v, _dx, dy) => v - dy * padPerPx, 0.1);
 
   // ─── Drawing ──────────────────────────────────────────────────────
+  let dressed: typeof import('../album').dressed | null = null;
   const isKnown = (s: Slot) => s.state === SlotState.Correct || s.revealed;
 
   function signature(r: PlayRow): string {
     const s = r.slot;
-    return [s === sel, state.jpLyrics, state.hints, s.state, s.revealed, s.choices.join('.'),
+    return [s === sel, state.jpLyrics, state.hints, !!dressed, s.state, s.revealed, s.choices.join('.'),
       (isKnown(s) ? s.ans : s.choices).map(colorOf).join()].join('|');
   }
 
@@ -273,12 +274,34 @@ export function mountPlay(root: HTMLElement, hooks: PlayHooks): PlayView {
     return box;
   }
 
+  /** Singers as pictures on their own colours, or faces where somebody has none. */
+  function singersOf(ids: number[], pictures: boolean, cls = ''): HTMLElement {
+    const urls = pictures && state.song && dressed ? dressed({ ...state.song, group: state.group }, ids) : [];
+    if (!urls.length || urls.some((u) => !u)) return facesOf(ids, cls);
+    const box = make('span', `nx-cut ${cls}`);
+    ids.forEach((id, i) => {
+      const spot = make('span', 'nx-girl');
+      spot.style.setProperty('--c', colorOf(id));
+      const img = make('img', '') as HTMLImageElement;
+      img.alt = nameOf(id);
+      img.draggable = false;
+      img.onerror = () => spot.replaceWith(memberFace(id));
+      img.src = urls[i]!;
+      spot.append(img);
+      box.append(spot);
+    });
+    return box;
+  }
+
   function who(slot: Slot): HTMLElement {
     const box = make('span', 'nx-who');
+    const answer = slot.revealed && slot.state !== SlotState.Correct;
+    // More than three wouldn't leave a phone room for the words.
+    const pictures = slot.choices.length + (answer ? slot.ans.length : 0) <= 3;
     if (state.hints && slot.state !== SlotState.Correct) {
       box.append(make('span', 'cnt', slot.ans.length === 1 ? 'Solo' : `${slot.ans.length} singers`));
     }
-    if (slot.choices.length) box.append(facesOf(slot.choices));
+    if (slot.choices.length) box.append(singersOf(slot.choices, pictures, slot.state === SlotState.Wrong ? 'wrong' : ''));
     else if (!slot.revealed) box.append(make('span', 'q', '?'));
     if (slot.state !== SlotState.Idle) {
       const right = slot.state === SlotState.Correct;
@@ -287,7 +310,7 @@ export function mountPlay(root: HTMLElement, hooks: PlayHooks): PlayView {
       mark.setAttribute('aria-label', right ? 'Right' : 'Not it');
       box.append(mark);
     }
-    if (slot.revealed && slot.state !== SlotState.Correct) box.append(facesOf(slot.ans, 'answer'));
+    if (answer) box.append(singersOf(slot.ans, pictures, 'answer'));
     return box;
   }
 
@@ -997,7 +1020,20 @@ export function mountPlay(root: HTMLElement, hooks: PlayHooks): PlayView {
     for (const b of [...songButtons, options]) b.disabled = !ready;
   }
 
+  /** The outfits come after the board, so nobody waits for them. */
+  function loadPictures(): void {
+    if (dressed || import.meta.env.VITE_APP_MODE === 'kpop') return;
+    const load = () => import('../album').then((m) => {
+      m.loadAlbum();
+      dressed = m.dressed;
+      if (shown) update();
+    }, () => {});
+    if ('requestIdleCallback' in window) requestIdleCallback(load, { timeout: 2000 });
+    else setTimeout(load, 500);
+  }
+
   function onSong(song: Song): void {
+    loadPictures();
     awaited = null;
     setStarting(false);
     setReady(true);

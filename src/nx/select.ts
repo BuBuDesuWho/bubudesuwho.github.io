@@ -16,6 +16,7 @@ import {
 } from '../ui-menu';
 import { setBarContent } from './bar';
 import { ICON } from './icons';
+import { isDocked } from './menu-mode';
 import { jacketBox, ROLLERS, type Layout, type Shape } from './select-layouts';
 import {
   diffLevels, dragKind, effectiveDiff, emptyList, levelNote, nextSort, roll, rowStep, tickFor,
@@ -27,6 +28,8 @@ import { colourVars, tintPage } from './tint';
 export interface SelectView {
   show(focusId?: string): void;
   hide(): void;
+  /** List another group's songs, as its tab does. */
+  pickGroup(slug: string): void;
   /** The song in focus, so classic can open on it. */
   focused(): string | null;
 }
@@ -51,8 +54,10 @@ const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const SHORT = matchMedia('(max-height: 560px) and (min-width: 560px)');
 const shape = (): Shape => (SHORT.matches ? 'short' : innerWidth <= 760 ? 'tall' : 'wide');
 /** Tabs and search go in the top bar when it's wide enough, or when there's no height
- *  for a row of their own (the bar drops its page links then). */
+ *  for a row of their own (the bar drops its page links then). Beside the sidebar it's
+ *  only the search, since the group logos are over there. */
 const fitsBar = () => innerWidth >= 1240 || SHORT.matches;
+const pageSize = () => `${innerWidth}x${innerHeight}${isDocked() ? ' docked' : ''}`;
 
 function button(cls: string, html: string, onClick: () => void, label?: string): HTMLButtonElement {
   const b = document.createElement('button');
@@ -605,14 +610,15 @@ export function mountSelect(root: HTMLElement, songs: MenuSong[], open: (id: str
 
   // ── Page ──────────────────────────────────────────────────────────
   function placeHead(): void {
-    if (fitsBar()) setBarContent(tabs, search);
+    if (isDocked()) setBarContent(search);
+    else if (fitsBar()) setBarContent(tabs, search);
     else { setBarContent(); head.replaceChildren(tabs, search); }
     head.hidden = fitsBar();
   }
 
   let size = '';
   function onResize(): void {
-    const now = `${innerWidth}x${innerHeight}`;
+    const now = pageSize();
     if (now !== size && search.contains(document.activeElement) && innerWidth === Number(size.split('x')[0])) {
       // A phone keyboard opening only changes the height; moving the field would close it again.
       size = now;
@@ -668,17 +674,13 @@ export function mountSelect(root: HTMLElement, songs: MenuSong[], open: (id: str
     if (!shown) {
       shown = true;
       root.hidden = false;
-      size = `${innerWidth}x${innerHeight}`;
+      size = pageSize();
       window.addEventListener('keydown', onKey);
       window.addEventListener('resize', onResize);
       dark.observe(document.documentElement, { attributeFilter: ['class'] });
     }
     tabs.replaceChildren(...menuGroups().map((g) => {
-      const b = button('', '', () => {
-        input.value = '';
-        setMenuQuery('');
-        setMenuGroup(g.slug);
-      }, g.name);
+      const b = button('', '', () => pickGroup(g.slug), g.name);
       b.dataset.group = g.slug;
       const logo = document.createElement('img');
       logo.src = g.icon;
@@ -697,6 +699,12 @@ export function mountSelect(root: HTMLElement, songs: MenuSong[], open: (id: str
     rebuild();
     void document.fonts?.ready.then(() => { if (shown) { rail.draw(); paintArrows(); } });
     showFilter();
+  }
+
+  function pickGroup(slug: string): void {
+    input.value = '';
+    setMenuQuery('');
+    setMenuGroup(slug);
   }
 
   /** Where a fresh visit starts: the last song played here, else anywhere but the
@@ -730,5 +738,5 @@ export function mountSelect(root: HTMLElement, songs: MenuSong[], open: (id: str
     for (let i = 0; i < 3 && state.diff !== want; i++) document.getElementById('diff')?.click();
   }
 
-  return { show, hide, focused: () => focusId ?? home };
+  return { show, hide, pickGroup, focused: () => focusId ?? home };
 }

@@ -4,6 +4,10 @@ import { initThemeToggle } from './ui-about';
 import { getGroup } from './groups';
 import { MenuSong, GroupName, GroupMember } from './types';
 import { coverThumbUrl, coverFullUrl } from './thumbs';
+import { loadAlbum, ownPicture, pictureUrl } from './album';
+import { faceClass } from './front-girls';
+import { paintBand } from './page-colours';
+import { onUiMode, uiMode } from './ui-mode';
 
 // ─── Content shape (songs/voice-guide.anime.json) ───────────────────
 interface SignatureSong { songId: string; t?: string; label: string }
@@ -38,6 +42,7 @@ export async function initGuidePage(): Promise<void> {
   const root = document.getElementById('guide-root');
   if (!root) return;
   const songById = new Map(songs.map(s => [s.id, s]));
+  loadAlbum();
 
   for (const slug of GUIDE_GROUPS) {
     const group = getGroup(slug);
@@ -45,20 +50,45 @@ export async function initGuidePage(): Promise<void> {
     if (!group || !members) continue;
 
     const section = el('section', 'guide-group');
-    const title = el('h2', 'guide-group-title', group.name);
-    section.appendChild(title);
+    const title = el('h2', 'guide-group-title');
+    const logo = makeImg([`css/images/${slug}.png`], 'guide-logo nx-only', group.name);
+    logo.loading = 'eager';
+    title.append(el('span', 'classic-only', group.name), logo);
+    const strip = el('nav', 'guide-strip nx-only');
+    strip.setAttribute('aria-label', group.name);
+    section.append(title, strip);
 
     const grid = el('div', 'guide-grid');
     for (const m of group.members) {
       const data = members[String(m.id)];
       if (!data) continue;
       grid.appendChild(renderCard(slug, m, data, songById));
+      strip.appendChild(stripLink(slug, m));
     }
     section.appendChild(grid);
     root.appendChild(section);
   }
 
   root.removeAttribute('aria-busy');
+
+  // The new look has the singers first, and Tab should meet things in the order they're seen.
+  const help = document.querySelector<HTMLElement>('.guide-help');
+  const place = () => { if (help) (uiMode() === 'new' ? root : document.querySelector('.guide-intro'))?.after(help); };
+  place();
+  onUiMode(place);
+  // The browser looked for the address's singer before there were any.
+  if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+}
+
+const anchorOf = (slug: GroupName, member: GroupMember) => `${slug}-${member.id}`;
+
+function stripLink(slug: GroupName, member: GroupMember): HTMLElement {
+  const a = el<HTMLAnchorElement>('a', 'guide-face', member.name);
+  a.href = `#${anchorOf(slug, member)}`;
+  paintBand(a, slug, member.id);
+  const face = makeImg([`${IMAGE_BASE}${slug}/${member.id}.webp`], '', '');
+  a.appendChild(face);
+  return a;
 }
 
 function renderCard(
@@ -68,7 +98,10 @@ function renderCard(
   songById: Map<string, MenuSong>,
 ): HTMLElement {
   const card = el('article', 'guide-card');
+  card.id = anchorOf(slug, member);
   card.style.setProperty('--member-color', member.color);
+  card.style.setProperty('--symbol', `url("${new URL(`${IMAGE_BASE}${slug}/${member.id}-symbol.webp`, document.baseURI)}")`);
+  paintBand(card, slug, member.id);
 
   // ── Header: portrait + symbol badge, name, signature, VA, thesis ──
   const head = el('header', 'guide-card-head');
@@ -77,6 +110,8 @@ function renderCard(
   figure.appendChild(makeImg([`${IMAGE_BASE}${slug}/${member.id}.webp`], 'guide-portrait', member.name));
   const symbol = makeImg([`${IMAGE_BASE}${slug}/${member.id}-symbol.webp`], 'guide-symbol', '');
   figure.appendChild(symbol);
+  const pic = ownPicture(slug, member.id);
+  if (pic) figure.appendChild(makeImg([pictureUrl(slug, pic)], `guide-cutout nx-only ${faceClass(pic)}`, ''));
   head.appendChild(figure);
 
   const idBlock = el('div', 'guide-id');

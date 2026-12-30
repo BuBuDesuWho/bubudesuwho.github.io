@@ -2,6 +2,7 @@ import './bubudle.css';
 import { EASE, reducedMotion } from '../motion';
 import { MAX_ATTEMPTS, type GuessMark } from '../bubudle-share';
 import { ICON } from './icons';
+import { setGroupPress, showMenuGroup } from './menu';
 import { tintPage } from './tint';
 
 // The new look's half of the Bubudle page: the CD case whose obi prints the
@@ -265,6 +266,7 @@ export interface GroupTab { slug: string; name: string; icon: string; press: () 
 
 /** The group picker over the board. The sidebar holds it in classic. */
 export function mountGroupTabs(tabs: GroupTab[]): void {
+  setGroupPress((slug) => tabs.find((t) => t.slug === slug)?.press());
   const row = document.createElement('div');
   row.id = 'nx-groups';
   row.className = 'nx-only';
@@ -296,6 +298,7 @@ export function mountGroupTabs(tabs: GroupTab[]): void {
 }
 
 export function markGroupTab(slug: string): void {
+  showMenuGroup(slug);
   document.querySelectorAll<HTMLElement>('#nx-groups button').forEach((b) =>
     b.setAttribute('aria-pressed', String(b.dataset.slug === slug)));
 }

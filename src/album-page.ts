@@ -3,7 +3,7 @@ import { about, anyPicked, claimGames, gameCounts, girlWears, GROUP_ORDER, group
 import { loadIndex } from './config';
 import { button, h, type Kid } from './dom';
 import { groupLabel } from './groups';
-import { setGroupBase, tintPage } from './nx/tint';
+import { drawBand } from './nx/title-band';
 import { GAMES } from './rewards';
 import { getStorage, hasLocalStorage } from './storage';
 import { initThemeToggle } from './ui-about';
@@ -150,8 +150,7 @@ function show(): void {
   const [first, member, pic] = location.hash.slice(1).split('/');
   const usual = getStorage('group') ?? '';
   const group = GROUP_ORDER.find((g) => g === first) ?? GROUP_ORDER.find((g) => g === usual) ?? GROUP_ORDER[0];
-  setGroupBase(group);
-  tintPage(null);
+  drawBand({ group, id: 0 });
   scrollTo(0, 0);
   const id = Number(member);
   if (!looksOf(group).pictures[id]) { groupPage(group); return; }

@@ -20,7 +20,7 @@ const PROFILE_STATIC_KEYS = new Set<string>([
   'autoscroll', 'arrows-seek', 'themed', 'hints', 'inline', 'diff', 'calls', 'callSFX', 'jpLyrics', 'both-scripts', 'lyrics',
   'playbackRate',
   // App-wide preferences
-  'theme', 'palette', 'volume', 'ui',
+  'theme', 'palette', 'volume', 'ui', 'nx-menu', 'nx-sidebar',
   // Menu state
   'group', 'sort', 'groupBy', 'groupBySubunit', 'menu-filter', 'fav-songs', 'select-layout', 'select-preview', 'nx-sizes',
   // Learn page

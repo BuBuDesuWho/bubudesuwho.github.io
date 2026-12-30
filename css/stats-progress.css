@@ -124,6 +124,22 @@
   background: var(--progress-track, rgba(0, 0, 0, 0.08));
   overflow: hidden;
 }
+/* The new look's paper is tinted, and the groups' colours are made for white:
+   ink mixed in keeps the hue and reads in both modes. An unplayed group fades
+   its bar only. */
+html.nx .group-row { --group: var(--ink); }
+html.nx .group-row[data-group="muse"] { --group: #e4007f; }
+html.nx .group-row:is([data-group="aqours"], [data-group="aqours-miku"], [data-group="saint-aqours-snow"]) { --group: #009fe8; }
+html.nx .group-row[data-group="nijigasaki"] { --group: #f39800; }
+html.nx .group-row[data-group="liella"] { --group: #a74fc4; }
+html.nx .group-row-name { color: color-mix(in oklab, var(--group) 45%, var(--ink)); text-shadow: none; }
+html.nx .group-row.is-untouched { opacity: 1; }
+html.nx .group-row.is-untouched .group-row-bar { opacity: 0.55; }
+
+/* Bootstrap's display for file inputs beats the hidden attribute. The Import
+   button beside this one opens it. */
+html.nx #stats-import-file { display: none; }
+
 /* Fill picks up the group's colorClass via currentColor. */
 .group-row-bar > span {
   display: block;

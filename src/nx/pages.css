@@ -29,11 +29,53 @@ html.nx .main > .container .btn:not(.btn-xs):not(.group-button) { border: 0; bor
 html.nx .main > .container .btn:not(.btn-xs):hover { background: var(--panel2); }
 html.nx .main > .container .btn-primary:not(.btn-xs), html.nx .main > .container .btn-primary:not(.btn-xs):hover { background: var(--ac); color: #fff; }
 
-/* changelog: date beside the entry */
+/* The title's obi. The page's own script sets its colours before the first paint and
+   the height is fixed, so the art can arrive late without moving anything. */
+html.nx.titled .navbar-title-row { position: relative; display: flex; align-items: center; height: 116px; margin: 44px 0 26px; padding: 0 236px 0 32px; border-radius: 4px; background: var(--band, var(--ac)); color: var(--on-band, #fff); }
+html.nx.titled .navbar-title-row h1 { margin: 0; font-size: clamp(34px, 4vw, 56px); color: inherit; }
+.band-art img { display: block; }
+.low-face { transform: translateY(-22%); }
+.band-sig { position: absolute; right: 244px; top: 16px; width: 150px; height: 84px; object-fit: contain; filter: var(--sig); }
+.band-name { position: absolute; right: 236px; top: 50%; transform: translateY(-50%); font: 400 30px/1 var(--disp); }
+.band-her { position: absolute; right: 0; bottom: 0; width: 212px; height: 156px; overflow: hidden; border-bottom-right-radius: 4px; }
+.band-her img { width: 100%; height: auto; }
+.band-face { width: 156px; right: 28px; }
+.band-crowd { position: absolute; right: 0; bottom: 0; width: 460px; height: 150px; overflow: hidden; border-bottom-right-radius: 4px; }
+.band-crowd img { position: absolute; top: 12px; width: 168px; height: auto; right: var(--at); }
+.band-crowd.n3 img:nth-child(1) { --at: 146px; top: 0; z-index: 1; }
+.band-crowd.n3 img:nth-child(2) { --at: 282px; }
+.band-crowd.n3 img:nth-child(3) { --at: 10px; }
+.band-crowd.n4 img:nth-child(1) { --at: 292px; }
+.band-crowd.n4 img:nth-child(2) { --at: 192px; top: 0; z-index: 1; }
+.band-crowd.n4 img:nth-child(3) { --at: 94px; top: 6px; z-index: 1; }
+.band-crowd.n4 img:nth-child(4) { --at: 0px; }
+
+/* account: the favorite */
+.fav-pick { margin: 0 0 40px; padding: 20px 24px 24px; background: var(--panel); border-radius: 6px; }
+html.nx .fav-pick h2 { font: 400 24px/1.2 var(--disp); margin: 0 0 14px; color: var(--ink); }
+.fav-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+html.nx .main > .container .fav-pick .btn.btn { min-height: 44px; background: var(--panel2); }
+html.nx .main > .container .fav-pick .btn[aria-pressed=true] { background: var(--ink); color: var(--ground); }
+.fav-faces { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 14px 12px; margin-bottom: 20px; }
+.fav-face { padding: 0; border: 0; background: none; color: var(--ink); font: 700 15px/1.3 var(--nx-body); }
+.fav-face span { display: block; margin-bottom: 6px; padding: 4px; border-radius: 8px; }
+.fav-face img { display: block; width: 100%; height: auto; border-radius: 4px; background: color-mix(in oklab, var(--c) 45%, var(--panel2)); }
+.fav-face:hover span { background: var(--panel2); }
+.fav-face[aria-pressed=true] span { background: var(--ink); }
+
+/* changelog: a date for each day, beside what's new and the covers of the songs it names */
 html.nx #changelog { padding: 0; }
-html.nx #changelog .change-entry { max-width: 80ch; margin: 0; padding: 12px 0; border-top: 1px solid var(--line); }
-html.nx .info-content .change-date { color: var(--ink2); font-variant-numeric: tabular-nums; }
-html.nx .info-content .change-song-name { color: inherit; text-shadow: none; text-decoration: underline; text-decoration-color: var(--ac); text-underline-offset: 3px; }
+html.nx #changelog .change-entry { display: grid; grid-template-columns: 150px minmax(0, 68ch); gap: 0 24px; margin: 0; padding: 0 0 22px; }
+html.nx #changelog .day { padding-top: 20px; border-top: 2px solid var(--line); }
+html.nx #changelog .day:first-child { border-top: 0; padding-top: 8px; }
+html.nx .info-content .change-date { font: 400 17px/1.6 var(--disp); color: var(--ink); }
+html.nx #changelog .change-entry:not(.day) .change-date { visibility: hidden; }
+.change-covers { grid-column: 2; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.change-covers a { width: 88px; height: 88px; border-radius: 3px; overflow: hidden; background: var(--panel); }
+.change-covers img { display: block; width: 100%; height: 100%; object-fit: cover; }
+[data-group=muse] { --gc: #e4007f; } [data-group=aqours] { --gc: #00a0e9; } [data-group=nijigasaki] { --gc: #f39800; } [data-group=liella] { --gc: #a3469d; }
+[data-group=seventeen] { --gc: #d98aa0; } [data-group=twice] { --gc: #ff82a9; } [data-group=stray-kids] { --gc: #c2091b; } [data-group=bts] { --gc: #8e6ff7; }
+html.nx .info-content .change-song-name { color: inherit; text-shadow: none; font-weight: 700; text-decoration: underline 3px var(--gc, var(--ac)); text-underline-offset: 3px; }
 
 /* stats */
 html.nx .stats-page { font-size: 16px; overflow-x: clip; }
@@ -41,6 +83,11 @@ html.nx .stats-section-title { font-size: 22px; border: 0; padding: 0; }
 html.nx .stats-section-hint { font: 500 15px var(--nx-body); font-style: normal; }
 html.nx .stats-empty-quote { font: 400 26px/1.3 var(--disp); font-style: normal; color: var(--ink); }
 html.nx .stats-empty { padding: 40px 16px 20px; }
+html.nx .stats-empty.dia { position: relative; text-align: left; margin: 84px 0 48px; padding: 34px 320px 34px 32px; border-radius: 4px; background: var(--band); color: var(--on-band); }
+html.nx .dia .stats-empty-quote { color: inherit; font-size: 30px; margin: 0 0 20px; }
+html.nx .main > .container .dia .btn.btn-primary:not(.btn-xs) { min-height: 48px; border-radius: 24px; padding: 13px 22px; background: #fff; color: #24193f; }
+.dia-her { position: absolute; right: 0; bottom: 0; width: 280px; height: 262px; overflow: hidden; border-bottom-right-radius: 4px; }
+.dia-her img { display: block; width: 100%; height: auto; }
 html.nx :is(.stat-num, .member-initial) { font-family: var(--disp); font-weight: 400; }
 html.nx .stat-label, html.nx .ach-category { text-transform: none; letter-spacing: 0; font-size: 14px; }
 html.nx .ach-badge { border-color: #0000; }
@@ -53,6 +100,39 @@ html.nx .guide-help-heading { text-align: left; }
 html.nx .guide-help-title { text-transform: none; letter-spacing: 0; font-size: 18px; }
 html.nx :is(.guide-help-heading, .guide-help-title, .guide-name) { font-family: var(--disp); font-weight: 400; }
 
+/* Each singer's card opens with an obi: the band is the head's first row, and what's said about her is the second. */
+html.nx .guide-page { display: flex; flex-direction: column; }
+html.nx .guide-help { order: 1; margin-top: 48px; }
+html.nx .guide-credit { order: 2; }
+html.nx .guide-root[aria-busy] { min-height: 100vh; }
+html.nx .guide-group-title { border: 0; margin-bottom: 14px; padding: 0; }
+.guide-logo { height: 46px; width: auto; }
+html.nx.dark-mode .guide-logo { box-sizing: content-box; background: #fff; padding: 5px 12px; border-radius: 4px; }
+.guide-strip { display: flex; flex-wrap: wrap; border-radius: 4px; overflow: hidden; }
+html.nx .guide-strip a { flex: 1 1 10%; padding-top: 10px; background: var(--band); color: var(--on-band); text-align: center; text-decoration: none; font: 700 15px var(--nx-body); }
+html.nx .guide-strip a:hover { text-decoration: underline; }
+html.nx .guide-strip a:focus-visible { outline: 3px solid var(--on-band); outline-offset: -5px; }
+.guide-strip img { display: block; width: 78px; height: 78px; margin: 4px auto 0; }
+html.nx .guide-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr)); gap: 48px 24px; padding-top: 48px; }
+html.nx .guide-card { border: 0; border-radius: 4px; padding: 0 22px 14px; background: var(--panel); box-shadow: none; scroll-margin-top: calc(var(--nx-bar-h) + 40px); }
+html.nx .guide-card-head { position: relative; grid-template: 104px auto / minmax(0, 1fr) auto; gap: 0 14px; align-items: center; }
+html.nx .guide-card-head::before { content: ""; position: absolute; inset: 0 -22px auto; height: 104px; background: var(--band); border-radius: 4px 4px 0 0; }
+html.nx .guide-id { display: contents; }
+html.nx .guide-figure { position: absolute; left: -14px; top: -28px; width: 136px; height: 132px; overflow: hidden; }
+/* Some art is cut straight down its side, which only a band's own edge would hide. */
+.guide-cutout { display: block; width: 100%; height: auto; mask-image: linear-gradient(to right, transparent, #000 8% 88%, transparent); }
+html.nx :is(.guide-portrait, .guide-symbol) { display: none; }
+html.nx .guide-page .guide-name { position: relative; grid-area: 1 / 1; margin: 0 0 0 130px; font-size: 27px; color: var(--on-band); }
+html.nx .guide-name-native { display: block; margin: 5px 0 0; font-size: 15px; color: inherit; }
+html.nx .guide-signature { position: relative; grid-area: 1 / 2; width: 104px; height: 72px; max-width: none; max-height: none; margin: 0; object-fit: contain; filter: var(--sig); opacity: 1; }
+html.nx .guide-thesis { grid-area: 2 / 1; align-self: start; margin: 16px 0 0; font-size: 17px; font-weight: 700; }
+html.nx .guide-va { grid-area: 2 / 2; justify-self: end; align-self: start; width: 72px; height: 72px; border-radius: 4px; margin-top: 16px; box-shadow: none; filter: none; }
+html.nx .guide-bullets li { padding-left: 28px; font-size: 16px; }
+html.nx .guide-card .guide-bullets li::before { left: 0; top: .15em; width: 18px; height: 18px; border-radius: 0; background: var(--symbol) center / contain no-repeat; }
+html.nx .guide-chip { border: 0; border-radius: 4px; background: var(--panel2); }
+html.nx .guide-chip-label { font-size: 14px; color: var(--ink2); }
+html.nx :is(.guide-chip-song::before, .guide-more-summary) { color: var(--ink); }
+
 /* submission */
 html.nx .submission-page .form-control { border: 0; border-radius: 8px; background: var(--panel); color: var(--ink); box-shadow: inset 0 0 0 2px var(--line); height: 44px; font-size: 16px; }
 html.nx .submission-entry { border-color: #0000; background: var(--panel); }
@@ -60,6 +140,34 @@ html.nx .submission-entry { border-color: #0000; background: var(--panel); }
 @media (max-width: 760px) {
   html.nx .navbar-default > .container, html.nx .main > .container { padding: 0 14px; }
   html.nx .navbar-title-row h1 { margin-top: 8px; }
+  html.nx.titled .navbar-title-row { height: 92px; margin: 30px 0 18px; padding: 0 124px 0 16px; }
+  html.nx.titled .navbar-title-row h1 { font-size: 30px; }
+  .band-art .band-sig { display: none; }
+  .band-her { width: 122px; height: 118px; }
+  .band-name { display: none; }
+  .band-face { width: 112px; height: 112px; right: 6px; }
+  /* Room for one beside the longest title. */
+  .band-crowd { width: 122px; height: 118px; }
+  .band-crowd img { width: 122px; }
+  .band-crowd.n3 img:nth-child(1), .band-crowd.n4 img:nth-child(2) { --at: 0px; }
+  .band-crowd.n3 img:nth-child(n+2), .band-crowd.n4 img:not(:nth-child(2)) { display: none; }
+  .fav-pick { padding: 18px 14px; }
+  .fav-faces { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px 4px; }
+  .fav-face { font-size: 14px; }
+  .fav-face span { padding: 3px; }
+  html.nx #changelog .change-entry { grid-template-columns: minmax(0, 1fr); }
+  html.nx #changelog .change-entry:not(.day) .change-date { display: none; }
+  .change-covers { grid-column: 1; }
+  .change-covers a { width: 62px; height: 62px; }
+  html.nx .stats-empty.dia { margin: 44px 0 34px; padding: 20px 138px 20px 16px; }
+  html.nx .dia .stats-empty-quote { font-size: 19px; margin-bottom: 14px; }
+  html.nx .main > .container .dia .btn.btn-primary:not(.btn-xs) { padding: 13px 14px; }
+  .dia-her { width: 144px; height: 212px; }
+  html.nx .guide-strip a { flex-basis: 19%; font-size: 14px; }
+  .guide-strip img { width: 64px; height: 64px; }
+  html.nx .guide-figure { left: -18px; width: 122px; }
+  html.nx .guide-page .guide-name { margin-left: 108px; font-size: 22px; }
+  html.nx .guide-signature { width: 78px; }
 }
 
 /* The display face has no kanji, and uppercase turns μ's into M'S. */

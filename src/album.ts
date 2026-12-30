@@ -1,6 +1,7 @@
 import { ALBUM_KEY, changeAlbum, parseAlbum, type AlbumSave, type Wear } from './album-save';
 import { loadAllResults } from './bubudle-stats';
 import { getContentBase } from './config';
+import { frontGirls } from './front-girls';
 import { getGroup, groupLabel, memberName, parentGroupOf } from './groups';
 import { playResolver } from './hist';
 import outfits from './outfits.json';
@@ -8,7 +9,7 @@ import { clearedSongs, countFor, due, GAMES, perGroup, stepsAt, type Game } from
 import { finishedRounds } from './songguess-round';
 import { getStorage, loadHistory, setStorage } from './storage';
 import type { MenuSong } from './types';
-import { dressPicked, starting, type Looks, type Outfit, type Unit } from './wardrobe';
+import { dress, dressPicked, starting, type Looks, type Outfit, type Unit } from './wardrobe';
 
 // The person's album: which pictures they have, what the games have won them,
 // and what they picked for everybody to wear.
@@ -45,6 +46,22 @@ export function about(pic: string): { group: string; id: number; outfit?: Outfit
   }
   throw new Error(`no picture ${pic}`);
 }
+
+/** The faces a group is known by, the middle one first. */
+const USUAL: Record<string, number[]> = { muse: [1, 4, 9], aqours: [1, 6, 7], nijigasaki: [1, 7, 2], liella: [1, 2, 4] };
+
+/** Won, but the page that shows it off hasn't yet. */
+const unseen = (pic: string): boolean => album.fresh.includes(pic);
+
+/** Her picture anywhere outside the album: the one she wears, else the last one they have of her. */
+export function ownPicture(group: string, id: number): string | undefined {
+  const pics = looksOf(group).pictures[id] ?? [];
+  return girlWears(`${homeGroup(group)}/${id}`) ?? pics.filter((p) => has(p) && !unseen(p)).slice(-1)[0];
+}
+
+/** Three of a group for a small picture of it, the middle one first. */
+export const groupFront = (group: string, favorite?: number): number[] =>
+  frontGirls(looksOf(group).pictures, album.won.filter((p) => !unseen(p)), USUAL[homeGroup(group)] ?? [], favorite);
 
 // ─── Pictures won ───────────────────────────────────────────────────
 /** Adds these to the album, to be shown the next time `takeFresh` is asked. */
@@ -143,6 +160,10 @@ export function howToWin(pic: string, counts: Counts): HowTo | undefined {
 /** The picked picture of each singer on a line, or undefined for anyone to be dressed as usual. */
 export const wornBy = (song: { id: string; group: string; singers: number[] }, ids: number[]): (string | undefined)[] =>
   dressPicked(looksOf(song.group), { ...song, group: homeGroup(song.group) }, ids, album.wear, unitsOf(homeGroup(song.group))).map((pic) => pic && pictureUrl(song.group, pic));
+
+/** The picture of each singer on a line, all in one outfit. Undefined for anyone without one. */
+export const dressed = (song: { id: string; group: string; singers: number[] }, ids: number[]): (string | undefined)[] =>
+  dress(looksOf(song.group), { ...song, group: homeGroup(song.group) }, ids, album.wear, unitsOf(homeGroup(song.group))).map((pic) => pic && pictureUrl(song.group, pic));
 
 export const wearing = (): Wear => album.wear;
 /** `who` is `group/member`. */

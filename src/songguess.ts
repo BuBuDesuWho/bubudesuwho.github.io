@@ -14,7 +14,8 @@ import { getAllGroups, getGroup, groupLabel, labelForAns, memberName, menuSectio
 import { penlightWave, clearPenlights } from './penlights';
 import { shake } from './bubudle-reveal';
 import { reducedMotion } from './motion';
-import { setGroupBase, songColours, tintPage } from './nx/tint';
+import { setPageGroup } from './nx/page-base';
+import { songColours, tintPage } from './nx/tint';
 import { setWallWhenIdle } from './nx/cover-wall';
 import { openStatsModal } from './bubudle-stats-modal';
 import { CLIP_LENGTHS, CLIP_SECONDS, GAME_NAME, GAME_PAGE, GuessKind, KINDS, MAX_ATTEMPTS, TABS, Tab, parseKind, parseLength, parseTab } from './songguess-config';
@@ -74,7 +75,7 @@ const topGroup = (slug: string): string => parentGroupOf(slug) ?? slug;
 /** The page's look for this board: the group's colours in a filtered Endless, and a wall of the covers it could ask. */
 function dressPage(b: Board): void {
   const group = b.tab === 'endless' && runFilter.group !== 'all' ? runFilter.group : null;
-  setGroupBase(group);
+  setPageGroup(group);
   const pool = b.tab === 'endless' ? currentPool() : songs;
   const covers = pool.map((s) => s.cover).filter((c): c is string => !!c);
   setWallWhenIdle(group ?? 'all', covers);

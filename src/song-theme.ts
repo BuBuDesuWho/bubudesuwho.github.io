@@ -9,6 +9,9 @@ export interface ThemeTable {
   bar: string[];
   /** song id -> values for `vars` then `bar`, space-separated */
   themes: Record<string, string>;
+  /** song id -> "paper accent", its two colours in the new look. Songs themed by
+   *  hand in css/themes.css are here too, read from there by the script. */
+  tints: Record<string, string>;
 }
 
 export function themeRules(table: ThemeTable, id: string): string {
@@ -65,11 +68,10 @@ export function applyThemePalette(id: string | null, applied: () => void): void 
   };
 }
 
-/** One palette value for a song, e.g. `themeValue(id, '--t-check-bg')`.
- *  Undefined for a song with no palette and until the table has loaded. */
-export function themeValue(id: string, name: string): string | undefined {
-  const i = table?.vars.indexOf(name) ?? -1;
-  return i < 0 ? undefined : table!.themes[id]?.split(' ')[i];
+/** A song's paper and accent for the new look, as they come from its cover or
+ *  its theme. Undefined for a song with neither and until the table has loaded. */
+export function songTint(id: string): [paper: string, accent: string] | undefined {
+  return table?.tints[id]?.split(' ') as [string, string] | undefined;
 }
 
 /** Run `fn` once palettes can be read: now, or when the table arrives. */

@@ -1,6 +1,7 @@
 import './nx/nx.css';
 import { prefs } from './prefs';
 import { mountBar } from './nx/bar';
+import { focusMenu } from './nx/menu';
 
 // The site has two views of every page: the new look (html.nx) and classic.
 // Both stay in the document over the same game state, so switching only changes
@@ -26,7 +27,7 @@ export function onUiMode(fn: Listener): () => void {
 export function setUiMode(mode: UiMode): void {
   if (mode === uiMode()) return;
   const from = document.activeElement;
-  const byKeyboard = !!from?.matches('#nx-to-classic:focus-visible, #ui-to-new:focus-visible');
+  const byKeyboard = !!from?.matches('.nx-to-classic:focus-visible, #ui-to-new:focus-visible');
   if (from instanceof HTMLElement) from.blur();
   document.documentElement.classList.toggle('nx', mode === 'new');
   prefs.ui.set(mode);
@@ -36,7 +37,10 @@ export function setUiMode(mode: UiMode): void {
   window.dispatchEvent(new Event('resize'));
   // A keyboard user lands on the button that switches back. After a click, focus
   // stays off it: the next Space should play or pause, not switch again.
-  if (byKeyboard) document.getElementById(mode === 'new' ? 'nx-to-classic' : 'ui-to-new')?.focus({ preventScroll: true });
+  if (byKeyboard) {
+    if (mode === 'new') focusMenu();
+    else document.getElementById('ui-to-new')?.focus({ preventScroll: true });
+  }
 }
 
 function loadFonts(): void {

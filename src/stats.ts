@@ -1,4 +1,6 @@
 import { loadIndex, contentUrl } from './config';
+import { h } from './dom';
+import { paintBand } from './page-colours';
 import { buildMenu } from './ui-menu';
 import { initThemeToggle } from './ui-about';
 import { loadHistory, HistRecord, saveMasteryCache, masteryPct, loadWhosingsResults, WhosingsResults, WhosingsRun } from './storage';
@@ -638,12 +640,28 @@ function renderUntried(songs: MenuSong[], plays: PlayAggregate[]): void {
 function renderEmpty(songs: MenuSong[]): void {
   document.getElementById('stats-empty')?.classList.remove('hidden');
   document.getElementById('stats-body')?.classList.add('hidden');
+  if (import.meta.env.VITE_APP_MODE !== 'kpop') diaSays().catch(console.error);
   const link = document.getElementById('stats-empty-link') as HTMLAnchorElement | null;
   if (!link) return;
   const visible = songs.filter(s => !s.hidden);
   if (visible.length === 0) return;
   const pick = visible[Math.floor(Math.random() * visible.length)];
   link.href = `play.html#${pick.id}`;
+}
+
+/** The site is named after her buzzer, so an empty page is hers to announce. */
+async function diaSays(): Promise<void> {
+  const box = document.getElementById('stats-empty');
+  const quote = box?.querySelector('.stats-empty-quote');
+  if (!box || !quote) return;
+  quote.classList.add('classic-only');
+  quote.after(h('p', { class: 'stats-empty-quote nx-only' }, "Bubu desu wa! You haven't played anything yet."));
+  box.classList.add('dia');
+  paintBand(box, 'aqours', 7);
+  const her = h('img', { alt: 'Dia', width: 260, height: 420 });
+  box.append(h('span', { class: 'dia-her nx-only' }, her));
+  const { looksOf, pictureUrl } = await import('./album');
+  her.src = pictureUrl('aqours', looksOf('aqours').sets[0].wear[7]);
 }
 
 // ─── Rhythm mode ("Live") ───────────────────────────────────────────

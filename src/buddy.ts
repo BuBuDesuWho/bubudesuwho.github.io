@@ -1,6 +1,7 @@
 import { getFavorite } from './favorite';
 import { getStorage, setStorage, loadMasteryCache, masteryPct } from './storage';
 import { setImgSrc } from './thumbs';
+import { onUiMode, uiMode } from './ui-mode';
 
 // Floating "buddy" portrait of the user's favorited member. Mounts on every
 // page (called from main.ts). Currently only Aqours has portraits available
@@ -113,6 +114,27 @@ function savePos(p: BuddyPos): void {
   map[bucket()] = p;
   setStorage(POS_KEY, JSON.stringify(map));
 }
+/** The narrowest gap in the top bar she fits in, with a little air either side. */
+const BAR_GAP_PX = 56;
+
+/** The middle of the widest gap between the top bar's own controls, or null
+ *  when they fill it. Measured because each page puts its own things there. */
+function barGap(): number | null {
+  const bar = document.getElementById('nx-bar');
+  if (!bar) return null;
+  const spans = [...bar.querySelectorAll<HTMLElement>(':is(a, button, input, label):not([popover] *)')]
+    .map((e) => e.getBoundingClientRect())
+    .filter((r) => r.width > 0)
+    .sort((a, b) => a.left - b.left);
+  let edge = 8;
+  let best = { size: 0, middle: 0 };
+  for (const { left, right } of spans) {
+    if (left - edge > best.size) best = { size: left - edge, middle: (left + edge) / 2 };
+    edge = Math.max(edge, right);
+  }
+  return best.size >= BAR_GAP_PX ? best.middle : null;
+}
+
 // Total Mastery for a member, from the cache stats.ts writes during render.
 // Falls back to 0 if the user hasn't visited the stats page this session.
 function totalMasteryPct(group: string, id: number): number {
@@ -265,6 +287,7 @@ function mount(group: string, id: number): void {
     wrap.style.left = 'auto';
     wrap.style.top = 'auto';
   };
+  const leaveBar = () => wrap.classList.remove('in-bar', 'no-room');
   const cancelHold = () => {
     if (holdTimer != null) { clearTimeout(holdTimer); holdTimer = null; }
   };
@@ -279,6 +302,13 @@ function mount(group: string, id: number): void {
     cancelHold();
     holdTimer = window.setTimeout(() => {
       dragging = true;
+      if (wrap.classList.contains('in-bar')) {
+        // Out of the bar at full size, held by the middle.
+        leaveBar();
+        origRight = window.innerWidth - pStartX - wrap.offsetWidth / 2;
+        origBottom = window.innerHeight - pStartY - wrap.offsetHeight / 2;
+        applyPos({ right: origRight, bottom: origBottom });
+      }
       try { img.setPointerCapture(e.pointerId); } catch { /* may already be released */ }
       wrap.classList.add('dragging');
     }, HOLD_MS);
@@ -346,9 +376,38 @@ function mount(group: string, id: number): void {
     const cur = loadPos();
     if (cur) applyPos(cur);
     else clearInline();
+    placeInBar();
+  };
+  // A phone's new look has something to read or press everywhere but the top
+  // bar, so she looks out of that unless she's been dragged somewhere else.
+  const placeInBar = () => {
+    if (dragging) return;
+    const small = window.innerWidth <= 600 || window.innerHeight <= 500;
+    const wasIn = wrap.classList.contains('in-bar');
+    if (uiMode() !== 'new' || !small || loadPos()) {
+      leaveBar();
+      if (wasIn && !loadPos()) clearInline();
+      return;
+    }
+    const middle = barGap();
+    wrap.classList.add('in-bar');
+    wrap.classList.toggle('no-room', middle === null);
+    clearInline();
+    if (middle !== null) wrap.style.left = `${Math.round(middle)}px`;
   };
   const initial = loadPos();
   if (initial) requestAnimationFrame(() => applyPos(initial));
+  placeInBar();
+  replace = restoreForBucket;
+  onUiMode(restoreForBucket);
+  void document.fonts?.ready.then(placeInBar);
+  const bar = document.getElementById('nx-bar');
+  if (bar) {
+    new MutationObserver(placeInBar).observe(bar, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'class'] });
+    const sizes = new ResizeObserver(placeInBar);
+    sizes.observe(bar);
+    for (const el of bar.children) sizes.observe(el);
+  }
   let lastBucket: Bucket = bucket();
   let lastWidth = window.innerWidth;
   window.addEventListener('resize', () => {
@@ -360,9 +419,14 @@ function mount(group: string, id: number): void {
     if (b !== lastBucket) {
       lastBucket = b;
       restoreForBucket();
+    } else {
+      placeInBar();
     }
   });
 }
+
+/** Puts the buddy on the page back where it belongs. Set once there is one. */
+let replace: (() => void) | null = null;
 
 // Recovery hook for the stats page — clears any custom drag position and
 // the session-dismiss flag, then re-mounts if the buddy was dismissed or
@@ -376,6 +440,7 @@ export function resetBuddy(): void {
     wrap.style.bottom = '';
     wrap.style.left = '';
     wrap.style.top = '';
+    replace?.();
   } else {
     initBuddy();
   }

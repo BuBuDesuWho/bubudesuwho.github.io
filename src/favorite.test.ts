@@ -1,5 +1,5 @@
 import { describe, expect, it, beforeEach } from 'vitest';
-import { getFavorite, setFavorite, clearFavorite, isFavorite } from './favorite';
+import { getFavorite, setFavorite, clearFavorite, isFavorite, onFavorite } from './favorite';
 
 function installLocalStorage(): Map<string, string> {
   const store = new Map<string, string>();
@@ -53,6 +53,14 @@ describe('favorite', () => {
     expect(isFavorite('aqours', 5)).toBe(true);
     expect(isFavorite('aqours', 6)).toBe(false);
     expect(isFavorite('muse', 5)).toBe(false);
+  });
+
+  it('tells listeners after the change is saved', () => {
+    const heard: unknown[] = [];
+    onFavorite(() => heard.push(getFavorite()));
+    setFavorite('liella', 3);
+    clearFavorite();
+    expect(heard).toEqual([{ group: 'liella', id: 3 }, null]);
   });
 
   it('isFavorite is false when nothing is set', () => {

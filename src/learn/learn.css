@@ -1,7 +1,7 @@
 /* The Learn page (src/learn/). New look only: its colours come from nx.css.
    The line being sung is the page's obi: a band of paper across the lyrics,
    white in dark mode too, with its singers standing on it. */
-.learn #nx-to-classic { display: none; }
+.learn #nx-bar .nx-to-classic { display: none; }
 #learn { max-width: 1500px; margin: 0 auto; padding: 12px 28px 40px; font-size: 16px; }
 #learn :is(h1, h2, h3), #learn-word h2 { font-family: var(--disp); font-weight: 400; line-height: 1.15; margin: 0; color: inherit; }
 #learn h1 { font-size: clamp(30px, 5vw, 64px); text-wrap: balance; }

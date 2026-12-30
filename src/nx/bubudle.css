@@ -7,7 +7,7 @@
 html.nx[data-bb-miss="1"] { --ground: color-mix(in oklab, color-mix(in oklab, color-mix(in oklab, var(--ti) 68%, #fff) 88%, var(--ac)) 90%, #24193f); }
 html.nx[data-bb-miss="2"] { --ground: color-mix(in oklab, color-mix(in oklab, color-mix(in oklab, var(--ti) 68%, #fff) 88%, var(--ac)) 80%, #24193f); --ink2: #3a3153; }
 html.nx.dark-mode[data-bb-miss="1"] { --ground: color-mix(in oklab, var(--ac) 22%, #100b1f); }
-html.nx.dark-mode[data-bb-miss="2"] { --ground: color-mix(in oklab, var(--ac) 14%, #0d091a); --ink2: #b9b0d0; }
+html.nx.dark-mode[data-bb-miss="2"] { --ground: color-mix(in oklab, var(--ac) 14%, #0d091a); --ink2: #c8c0dc; }
 
 /* The cover wall shows through the page, and the board frosts over it. Things on
    the board take --tile, since --panel is the board itself. */

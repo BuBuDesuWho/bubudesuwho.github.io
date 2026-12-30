@@ -2,7 +2,8 @@ import './learn.css';
 import { hasFresh, loadAlbum, singerName } from '../album';
 import { loadIndex } from '../config';
 import { setBarContent } from '../nx/bar';
-import { setGroupBase, tintPage } from '../nx/tint';
+import { setPageGroup } from '../nx/page-base';
+import { tintPage } from '../nx/tint';
 import { initThemeToggle } from '../ui-about';
 import type { MenuSong } from '../types';
 import { claim, loadPrizes } from './album';
@@ -82,7 +83,7 @@ function show(): void {
   drawBar();
   const { id, tab, word } = route();
   window.scrollTo(0, 0);
-  setGroupBase(null);
+  setPageGroup(null);
   const group = location.hash.split('/')[1] ?? '';
   if (id === 'cards') studyData().then(() => { if (location.hash === '#cards') keys = cardsPage(failed); }).catch(failed);
   else if (id === 'album') location.replace(`album.html#${location.hash.slice(7)}`);

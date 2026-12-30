@@ -1,7 +1,7 @@
-import { about, addFresh, has, homeGroup, loadAlbum, LOOKS, looksOf, pictureUrl, singerName, takeFresh, unitsOf, wearing, type HowTo } from '../album';
+import { about, addFresh, dressed as dressedFor, has, homeGroup, loadAlbum, LOOKS, pictureUrl, singerName, takeFresh, type HowTo } from '../album';
 import { loadIndex } from '../config';
 import { EASE, reducedMotion } from '../motion';
-import { dress, type Song } from '../wardrobe';
+import type { Song } from '../wardrobe';
 import { h } from './dom';
 import { goalsOf, prizes, reached, type Goal } from './prizes';
 import { json, loadSaved, progress, store, studyData, titleOf } from './store';
@@ -36,7 +36,7 @@ export const claim = (): void => addFresh(store.list.flatMap((s) => prizesOf(s.i
 export function dressed(song: string, ids: number[]): (string | undefined)[] {
   const s = songOf(song);
   if (!s) return ids.map(() => undefined);
-  return dress(looksOf(s.group), s, ids, wearing(), unitsOf(s.group)).map((pic) => pic && pictureUrl(s.group, pic));
+  return dressedFor(s, ids);
 }
 
 const nameOf = (pic: string): string => { const { group, id } = about(pic); return singerName(group, id); };

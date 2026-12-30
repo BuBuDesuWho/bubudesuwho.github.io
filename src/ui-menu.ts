@@ -253,7 +253,7 @@ export function buildMenu(songs: MenuSong[]): void {
   }
 
   buildDiscoveryPanel();
-  switchGroup(state.group);
+  showGroup(state.group);
   updateSortButton();
   updateGroupToggle();
 
@@ -539,9 +539,14 @@ function sortSongs(filtered: MenuSong[]): MenuSong[] {
   return sorted;
 }
 
+/** A group someone opened. The default a page starts on isn't one, so only this is remembered. */
 function switchGroup(group: GroupName): void {
-  state.group = group;
   setStorage('group', group);
+  showGroup(group);
+}
+
+function showGroup(group: GroupName): void {
+  state.group = group;
 
   document.querySelectorAll<HTMLElement>('.group-button').forEach((btn) => {
     setPressed(btn, btn.dataset.value === group);

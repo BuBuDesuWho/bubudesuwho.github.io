@@ -276,6 +276,7 @@ function renderGroups(groups: GroupCompletion[]): void {
   for (const g of groups) {
     const li = document.createElement('li');
     li.className = 'group-row' + (g.played === 0 ? ' is-untouched' : '');
+    li.dataset.group = g.slug;
     const color = getGroupColor(g.slug);
 
     const name = document.createElement('span');

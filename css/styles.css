@@ -4012,6 +4012,37 @@ body:has(#player-bar) .buddy {
   .buddy.size-large  { width: 180px; height: 240px; }
   .buddy.size-xl     { width: 240px; height: 320px; }
 }
+/* On a phone in the new look: head and shoulders, looking out of the top bar. */
+html.nx .buddy.in-bar {
+  top: 2px;
+  right: auto;
+  bottom: auto;
+  width: 48px;
+  height: calc(var(--nx-bar-h) - 2px);
+  margin-left: -24px;
+  /* Over the bar, under anything that covers the page. */
+  z-index: 61;
+  transition: none;
+}
+.buddy.in-bar.no-room { display: none; }
+.buddy.in-bar .buddy-frame {
+  overflow: hidden;
+  filter: none;
+  animation: none;
+}
+.buddy.in-bar .buddy-img {
+  width: 150%;
+  max-width: none;
+  height: auto;
+  margin-left: -25%;
+}
+.buddy.in-bar .buddy-size-btn,
+.buddy.in-bar .buddy-anim-btn,
+.buddy.in-bar:not(.controls-on) .buddy-idol-btn { display: none; }
+.buddy.in-bar .buddy-close,
+.buddy.in-bar .buddy-idol-btn { bottom: -26px; }
+.buddy.in-bar .buddy-close    { right: -15px; }
+.buddy.in-bar .buddy-idol-btn { right: 15px; }
 
 /* ══ Voice Guide (guide.html) ═══════════════════════════════════════ */
 .guide-page {

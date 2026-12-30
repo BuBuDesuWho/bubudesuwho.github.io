@@ -52,6 +52,11 @@ document.querySelectorAll('.account-nav-link').forEach((a) => {
   if (!ACCOUNT_LINK) a.closest('li')?.remove();
 });
 
+// The album draws its own band: it follows the group that's open.
+if (import.meta.env.VITE_APP_MODE !== 'kpop' && document.documentElement.classList.contains('titled') && !/\/album(\.html)?$/.test(location.pathname)) {
+  import('./nx/title-band').then(m => m.mountTitleBand()).catch(console.error);
+}
+
 // Without the song list neither game page gets as far as drawing a board.
 function startFailed(err: unknown): void {
   console.error(err);

@@ -2,7 +2,9 @@ import type { MenuSong, Song } from '../types';
 import * as player from '../player';
 import { songPageTitle, state } from '../game-state';
 import { onUiMode, uiMode } from '../ui-mode';
+import { setMenuGroup } from '../ui-menu';
 import { setBarContent } from './bar';
+import { setGroupPress } from './menu';
 import { mountPlay, type KeyResult, type PlayHooks, type PlayView } from './play';
 import { mountSelect, type SelectView } from './select';
 
@@ -41,16 +43,26 @@ function screenRoot(id: string): HTMLElement {
   return el;
 }
 
+/** A group picked from the menu over an open song. Its list mustn't open on that song, which would bring the old group back. */
+let picking = false;
+function toGroup(slug: string): void {
+  setMenuGroup(slug);
+  picking = true;
+  location.hash = '';
+}
+
 /** Show the screen the address asks for, song select opening on `focus`. */
 export function route(focus = state.song?.id): void {
   const screen = nxScreen();
   if (screen !== 'select') select?.hide();
   if (screen !== 'play') play?.hide();
   setBarContent();
+  setGroupPress(screen === 'play' ? toGroup : select?.pickGroup ?? null);
   if (screen === 'select') {
     if (player.isPlaying()) player.pause();
     hooks.syncPlayPause();
-    select?.show(focus);
+    select?.show(picking ? undefined : focus);
+    picking = false;
   } else if (screen === 'play') {
     const id = songInAddress();
     play?.awaitSong(state.song?.id === id ? null : catalog.find((s) => s.id === id) ?? null);

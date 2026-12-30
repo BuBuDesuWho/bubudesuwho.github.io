@@ -3,7 +3,8 @@
 // generates (it copies this folder over), the same way pwa/ is.
 import type { Plugin, ResolvedConfig } from 'vite';
 import { readFileSync } from 'fs';
-import { resolve } from 'path';
+import { basename, resolve } from 'path';
+import { colourTable, pageColoursBoot } from './page-colours';
 
 // The sidebar lists both sites' groups, but a deploy ships only its own icons.
 // Hiding the other buttons at runtime is too late: their images are requested
@@ -17,8 +18,12 @@ export function keepGroupButtons(html: string, groups: string[]): string {
 // half of the page is visible, so waiting for the bundle would flash the other.
 const VIEW_BOOT = `<script>(function(){var d=document.documentElement,c=false;try{c=localStorage.getItem('ui')==='classic'}catch(e){}if(!c)d.classList.add('nx')})()</script>`;
 
+// The same for the menu: whether the page starts beside the open sidebar. Must
+// agree with src/nx/menu-mode.ts, which takes over from it.
+export const MENU_BOOT = `(function(){var d=document.documentElement.dataset,m,s;try{m=localStorage.getItem('nx-menu');s=localStorage.getItem('nx-sidebar')}catch(e){}d.menu=m==='side'||m==='cast'?m:matchMedia('(min-width: 1000px)').matches?'side':'cast';d.rail=s===null||s===undefined||s==='true'?'open':'shut'})()`;
+
 export function addViewBoot(html: string): string {
-  return html.replace('</head>', `${VIEW_BOOT}\n</head>`);
+  return html.replace('</head>', () => `${VIEW_BOOT}\n<script>${MENU_BOOT}</script>\n</head>`);
 }
 
 /** extra.html is play.html without the tags that would list it anywhere. */
@@ -42,7 +47,10 @@ export function htmlPartialsPlugin(): Plugin {
         const html = extra ? extraPage(readFileSync(resolve(root, 'play.html'), 'utf-8')) : source;
         const mode = config.mode === 'kpop' || config.env.VITE_APP_MODE === 'kpop' ? 'kpop' : 'anime';
         const { groups } = JSON.parse(readFileSync(resolve(root, `songs/groups.${extra ? 'extra' : mode}.json`), 'utf-8')) as { groups: string[] };
-        return addViewBoot(html).replace(/<!--\s*@include\s+(\S+)\s*-->/g, (_match, partialPath) =>
+        const read = (slug: string) => JSON.parse(readFileSync(resolve(root, `songs/${slug}/group.json`), 'utf-8'));
+        // Only Love Live has the art and group colours this goes with.
+        const colours = mode === 'anime' ? pageColoursBoot(basename(ctx.filename), colourTable(groups.map(read))) : '';
+        return addViewBoot(html).replace('</head>', () => `${colours}\n</head>`).replace(/<!--\s*@include\s+(\S+)\s*-->/g, (_match, partialPath) =>
           keepGroupButtons(readFileSync(resolve(root, partialPath), 'utf-8'), groups));
       },
     },

@@ -21,7 +21,8 @@ import type { Strength } from './versus-cpu';
 import type { CpuRoom } from './versus-cpu-room';
 import { ANSWER_MS, CODE_RE, Clip, Mark, MatchView, Member, PlayerView, ROUNDS, VERSUS_GROUPS, VersusGroup, VersusScope, isScope } from './versus-protocol';
 import { setWallWhenIdle } from './nx/cover-wall';
-import { setGroupBase, songColours, tintPage } from './nx/tint';
+import { setPageGroup } from './nx/page-base';
+import { songColours, tintPage } from './nx/tint';
 import './songguess.css';
 import './versus.css';
 
@@ -161,7 +162,7 @@ function drawStartSides(): void {
 
 /** The match's group colours, with its covers drifting behind. */
 function dress(s: VersusScope): void {
-  setGroupBase(s === 'all' ? null : s);
+  setPageGroup(s === 'all' ? null : s);
   const covers = [...index.values()].filter((x) => (groupsIn(s) as readonly string[]).includes(x.menu ?? x.group)).map((x) => x.cover);
   setWallWhenIdle(s, covers.filter((c): c is string => !!c));
 }

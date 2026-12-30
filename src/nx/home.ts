@@ -6,6 +6,8 @@ import { loadHistory, setStorage } from '../storage';
 import { whenThemesReady } from '../song-theme';
 import { menuGroups } from '../ui-menu';
 import { setCoverSrc } from '../thumbs';
+import { getFavorite } from '../favorite';
+import { faceClass } from '../front-girls';
 import { colourVars, tintPage } from './tint';
 
 // The new look's front page: a few CDs to carry on with, the groups and
@@ -101,6 +103,7 @@ function groupCard(slug: string, name: string, icon: string, songs: MenuSong[], 
   const a = el('a', 'gcard');
   a.href = 'play.html';
   a.classList.add(`g-${slug}`);
+  a.dataset.group = slug;
   a.addEventListener('click', () => setStorage('group', slug));
   const logo = el('img');
   logo.alt = name;
@@ -115,8 +118,38 @@ function groupCard(slug: string, name: string, icon: string, songs: MenuSong[], 
     return i;
   }));
   const done = songs.filter((s) => progress.get(s.id)?.mastered).length;
-  a.append(logo, ...(progress.size ? [bars] : []), el('span', '', done ? `${done} of ${songs.length} mastered` : `${songs.length} songs`));
+  const count = el('span', '', done ? `${done} of ${songs.length} mastered` : `${songs.length} songs`);
+  if (KPOP) {
+    a.append(logo, ...(progress.size ? [bars] : []), count);
+    return a;
+  }
+  const top = el('span', 'top');
+  const band = el('span', 'band');
+  top.append(logo, el('span', 'crowd'));
+  band.append(count, ...(progress.size ? [bars] : []));
+  a.classList.add('girls');
+  a.append(top, band);
   return a;
+}
+
+/** Stand each group's girls on its card, in pictures this person already has. */
+async function fillCards(cards: HTMLElement): Promise<void> {
+  const { groupFront, loadAlbum, ownPicture, pictureUrl } = await import('../album');
+  loadAlbum();
+  const fav = getFavorite();
+  for (const card of cards.querySelectorAll<HTMLElement>('.girls')) {
+    const group = card.dataset.group!;
+    card.querySelector('.crowd')!.append(...groupFront(group, fav?.group === group ? fav.id : undefined).map((id) => {
+      const img = el('img');
+      img.alt = '';
+      img.loading = 'lazy';
+      img.decoding = 'async';
+      const pic = ownPicture(group, id)!;
+      img.className = faceClass(pic);
+      img.src = pictureUrl(group, pic);
+      return img;
+    }));
+  }
 }
 
 export function mountHome(all: MenuSong[]): void {
@@ -163,6 +196,8 @@ export function mountHome(all: MenuSong[]): void {
     const own = songs.filter((s) => (s.menu ?? s.group) === g.slug);
     if (own.length) groups.append(groupCard(g.slug, g.name, g.icon, own, progress));
   }
+
+  if (!KPOP) fillCards(groups).catch(console.error);
 
   root.append(hero, shelf, groups);
   document.getElementById('nx-bar')!.after(root);

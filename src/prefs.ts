@@ -49,6 +49,9 @@ function choicePref<T extends string>(key: string, options: readonly T[]): Pref<
 export const SELECT_LAYOUTS = ['wheel', 'carousel', 'rack', 'wall'] as const;
 export type SelectLayout = (typeof SELECT_LAYOUTS)[number];
 
+/** 'auto' is the sidebar on a wide window and the cast on a narrow one (nx/menu-mode.ts). */
+export const MENUS = ['auto', 'side', 'cast'] as const;
+
 export const prefs = {
   // play.html toggles
   autoscroll: boolPref('autoscroll', true),
@@ -76,4 +79,7 @@ export const prefs = {
   palette: enumPref('palette', 'official', 'default'),
   theme: enumPref('theme', 'dark', 'light'),
   ui: enumPref('ui', 'classic', 'new'),
+  /** New look: which menu, and whether the sidebar is left open beside the page. */
+  menu: choicePref('nx-menu', MENUS),
+  sidebar: boolPref('nx-sidebar', true),
 };

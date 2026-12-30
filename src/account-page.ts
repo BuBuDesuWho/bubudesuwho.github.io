@@ -1,6 +1,7 @@
 import './account.css';
-import { loadIndex } from './config';
+import { ensureGroups, loadIndex } from './config';
 import { button, h, type Kid } from './dom';
+import { favoritePicker } from './favorite-picker';
 import { account, copies, deleteAccount, finishLogin, goBackTo, logOut, managePayment, me, pay, ServerError, startLogin, sync, syncedAt, type Copy, type Me } from './sync';
 import { initThemeToggle } from './ui-about';
 import { buildMenu } from './ui-menu';
@@ -135,6 +136,7 @@ async function loggedIn(justPaid = false): Promise<void> {
 export async function initAccountPage(): Promise<void> {
   initThemeToggle();
   loadIndex().then(buildMenu).catch(console.error);
+  ensureGroups().then(() => main.after(favoritePicker())).catch(console.error);
   const query = new URLSearchParams(location.search);
   const justPaid = query.has('paid');
   if (justPaid) history.replaceState(null, '', location.pathname);
