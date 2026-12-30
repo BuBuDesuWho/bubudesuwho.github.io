@@ -1,6 +1,7 @@
 {
   "rewrites": [
-    { "source": "/extra", "destination": "/extra.html" }
+    { "source": "/extra", "destination": "/extra.html" },
+    { "source": "/learn", "destination": "/learn.html" }
   ],
   "headers": [
     {

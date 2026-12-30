@@ -14,6 +14,7 @@ function copyAssetsPlugin(): Plugin {
       for (const dir of ['css', 'fonts', 'songs']) {
         cpSync(resolve(root, dir), resolve(dist, dir), { recursive: true });
       }
+      if (existsSync(resolve(root, 'learn-data'))) cpSync(resolve(root, 'learn-data'), resolve(dist, 'learn-data'), { recursive: true });
       // Each PAGE_REPO ships only its own mode's changelog; copy whichever is present.
       for (const file of ['changelog.anime.json', 'changelog.kpop.json', 'robots.txt', 'sitemap.xml']) {
         const src = resolve(root, file);
@@ -61,6 +62,7 @@ export default defineConfig(({ command }) => ({
         submission: resolve(__dirname, 'submission.html'),
         guide: resolve(__dirname, 'guide.html'),
         extra: resolve(__dirname, 'extra.html'),
+        learn: resolve(__dirname, 'learn.html'),
       },
       output: {
         manualChunks(id: string) {

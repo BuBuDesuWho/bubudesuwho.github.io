@@ -309,6 +309,8 @@ const PROFILE_STATIC_KEYS = new Set<string>([
   'theme', 'palette', 'volume', 'ui',
   // Menu state
   'group', 'sort', 'groupBy', 'groupBySubunit', 'menu-filter', 'fav-songs', 'select-layout', 'select-preview', 'nx-sizes',
+  // Learn page
+  'learn-cards', 'learn-view',
   // Bubudle settings
   'bubudle-mode', 'bubudle-diff', 'bubudle-sdiff', 'bubudle-daily-scope', 'bubudle-infinite-all',
   'bubudle-count-progress',
