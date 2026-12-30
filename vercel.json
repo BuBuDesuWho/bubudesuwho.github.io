@@ -2,6 +2,7 @@
   "rewrites": [
     { "source": "/extra", "destination": "/extra.html" },
     { "source": "/album", "destination": "/album.html" },
+    { "source": "/account", "destination": "/account.html" },
     { "source": "/learn", "destination": "/learn.html" }
   ],
   "headers": [

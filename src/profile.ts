@@ -78,6 +78,16 @@ export function exportProfileDoc(mode: 'anime' | 'kpop'): ProfileExport {
   };
 }
 
+/** Which device and when, on its own clock, so backups from two devices can be told apart in one folder. */
+export function backupName(mode: 'anime' | 'kpop', agent: string, touchPoints: number, at: Date): string {
+  // An iPad says it's a Mac, but no Mac has a touch screen.
+  const device = /Android/.test(agent) ? 'android' : /iPhone|iPod/.test(agent) ? 'iphone' : /iPad/.test(agent) || (/Mac/.test(agent) && touchPoints > 1) ? 'ipad'
+    : /Mac/.test(agent) ? 'mac' : /Windows/.test(agent) ? 'windows' : /CrOS/.test(agent) ? 'chromebook' : /Linux/.test(agent) ? 'linux' : 'device';
+  const two = (n: number): string => String(n).padStart(2, '0');
+  const day = `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}`;
+  return `${mode === 'kpop' ? 'whoranghae' : 'bubudesuwho'}-${device}-${day}-${two(at.getHours())}${two(at.getMinutes())}.json`;
+}
+
 export interface ProfileImportResult {
   histAdded: number;
   histSkipped: number;

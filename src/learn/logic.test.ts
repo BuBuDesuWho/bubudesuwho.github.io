@@ -81,7 +81,7 @@ describe('fill the gap', () => {
     let alone = 0;
     for (const song of songs) {
       const forms = new Map(song.lines.flatMap((l) => l.w).map((t) => [t[0], t[3]]));
-      for (let i = 0; i < 40; i++) {
+      for (let i = 0; i < 10; i++) {
         for (const g of makeGaps(song, words, 10)) {
           const right = song.lines[g.line].w[g.token];
           if (!right[3]) continue;

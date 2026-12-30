@@ -5,6 +5,7 @@ import { initBuddy } from './buddy';
 import { showLoadError } from './notice';
 import { initUiMode } from './ui-mode';
 import { IS_EXTRA } from './extra';
+import { getStorage } from './storage';
 import './nx/pages.css';
 import './sw-register';
 
@@ -54,6 +55,11 @@ function startFailed(err: unknown): void {
   }
 }
 
+// Someone logged in has their progress kept in step from every page. The account page does its own.
+if (import.meta.env.VITE_APP_MODE !== 'kpop' && getStorage('account') && !/\/account(\.html)?$/.test(location.pathname)) {
+  import('./sync-start').then(m => m.startSync()).catch(console.error);
+}
+
 // detect which page we're on and initialize accordingly
 const path = location.pathname;
 
@@ -69,6 +75,8 @@ if (path.endsWith('play.html') || IS_EXTRA) {
   import('./songguess').then(m => m.initSongGuessPage()).catch(startFailed);
 } else if (import.meta.env.VITE_APP_MODE !== 'kpop' && /\/album(\.html)?$/.test(path)) {
   import('./album-page').then(m => m.initAlbumPage()).catch(startFailed);
+} else if (import.meta.env.VITE_APP_MODE !== 'kpop' && /\/account(\.html)?$/.test(path)) {
+  import('./account-page').then(m => m.initAccountPage()).catch(startFailed);
 } else if (path.endsWith('versus.html')) {
   import('./versus').then(m => m.initVersusPage()).catch(startFailed);
 } else if (path.endsWith('submission.html')) {

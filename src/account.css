@@ -1,0 +1,17 @@
+/* The account page (account-page.ts), in the site's own colour tokens, which both looks set. */
+.ac-page { font-size: 16px; max-width: 640px; padding-bottom: 40px; }
+.ac-page p { margin: 0 0 14px; }
+.ac-page h2 { font-size: 24px; margin: 36px 0 10px; }
+html.nx .ac-page h2 { font-family: var(--disp); font-weight: 400; }
+.ac-page a { color: inherit; text-decoration: underline; }
+.ac-page .btn { min-height: 44px; }
+.ac-page > .btn { margin-bottom: 18px; }
+html.nx .main > .container .ac-page .btn.btn-primary:not(.btn-xs) { background: var(--ac); color: #fff; }
+.ac-page .ac-small { color: var(--text-muted); font-size: 15px; }
+.ac-page .ac-said { font-weight: 700; }
+.ac-said:empty { display: none; }
+.ac-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ac-acts p { flex: 1 1 100%; margin: 0; }
+.ac-copies { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.ac-copies li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.ac-copies b { display: block; }

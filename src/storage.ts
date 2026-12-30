@@ -20,12 +20,17 @@ export function getStorage(key: string): string | null {
   }
 }
 
+let saved: ((key: string) => void) | undefined;
+/** Told of every key the site writes, for sync.ts. */
+export function onSaved(tell: (key: string) => void): void { saved = tell; }
+
 /** False when the write didn't stick, most often QuotaExceededError once
  *  `hist` grows toward the ~5 MB origin limit. */
 export function setStorage(key: string, value: string): boolean {
   if (!hasLocalStorage()) return false;
   try {
     localStorage.setItem(storageKey(key), value);
+    saved?.(storageKey(key));
     return true;
   } catch {
     return false;

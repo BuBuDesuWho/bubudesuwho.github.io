@@ -155,6 +155,9 @@ const RULES: [key: RegExp, merge: Merge][] = [
   [/^(bubudle-streak|songguess-best-.+)$/, higher],
 ];
 
+/** Progress, as against a setting: what syncing carries between devices. */
+export const isProgress = (key: string): boolean => RULES.some(([k]) => k.test(key)) || /^.+-(selections|checked)$/.test(key);
+
 const picked = (p: unknown): boolean => Array.isArray(p) && p.length > 0;
 
 /** A song's picks and which of them were checked go together, line by line. Where both picked, a checked line beats an
