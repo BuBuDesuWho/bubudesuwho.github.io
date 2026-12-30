@@ -1,9 +1,11 @@
 import './learn.css';
 import { loadIndex } from '../config';
 import { setBarContent } from '../nx/bar';
-import { tintPage } from '../nx/tint';
+import { setGroupBase, tintPage } from '../nx/tint';
 import { initThemeToggle } from '../ui-about';
 import type { MenuSong } from '../types';
+import { claim, hasFresh, loadAlbum } from './album';
+import { albumPage } from './album-page';
 import { cardsPage } from './cards';
 import { h } from './dom';
 import { gapTab } from './gap';
@@ -12,7 +14,7 @@ import { linesTab, type Keys } from './lines';
 import { dueCards } from './logic';
 import { singerFace, singerName, warmPictures } from './singers';
 import { initSound, quiet, setDeck } from './sound';
-import { getSong, json, loadSaved, onCards, store, titleOf, today } from './store';
+import { getSong, json, loadSaved, onCards, onProgress, openedSong, store, studyData, titleOf, today } from './store';
 import { closeWord, setColumn } from './word';
 import { wordsTab } from './words';
 
@@ -30,17 +32,19 @@ function drawBar(): void {
   const due = dueCards(store.cards, today()).length;
   const here = location.hash;
   setBarContent(
-    h('a', { class: 'nx-pill', href: '#', 'aria-current': here.length < 2 ? 'page' : undefined }, 'Learn'),
+    h('a', { class: 'nx-pill', href: '#', 'aria-current': here.length < 2 || here.startsWith('#songs') ? 'page' : undefined }, 'Learn'),
     h('a', { class: 'nx-pill', href: '#cards', 'aria-current': here === '#cards' ? 'page' : undefined }, due ? `Cards (${due})` : 'Cards'),
+    h('a', { class: 'nx-pill', href: '#album', 'aria-current': here.startsWith('#album') ? 'page' : undefined }, 'Album'),
   );
 }
 
 async function songPage(id: string, tab: Tab, wanted?: string): Promise<void> {
-  const song = await getSong(id);
+  const [song] = await Promise.all([getSong(id), studyData()]);
   if (route().id !== id || route().tab !== tab) return;
   tintPage(id);
   const singers = store.list.find((s) => s.id === id)!.singers;
-  warmPictures(song.group, singers);
+  openedSong(id);
+  warmPictures(id, singers);
   const crew = singers.map((s) => h('li', { 'data-singer': s }, singerFace(song.group, s), h('span', {}, singerName(song.group, s))));
   /** Dim everyone but whoever is singing; null brings them all back. */
   const cast = (ids: number[] | null): void => crew.forEach((el, i) => el.classList.toggle('rest', !!ids?.length && !ids.includes(singers[i])));
@@ -69,6 +73,8 @@ function route(): { id: string; tab: Tab; word?: string } {
   return { id, tab: tab === 'words' || tab === 'gap' ? tab : 'lines', word: word && decodeURIComponent(word) };
 }
 
+const usualGroup = (): string => store.list.find((s) => s.id === store.view.song)?.group ?? '';
+
 function show(): void {
   closeWord(false);
   quiet();
@@ -78,9 +84,17 @@ function show(): void {
   drawBar();
   const { id, tab, word } = route();
   window.scrollTo(0, 0);
-  if (id === 'cards') keys = cardsPage(failed);
+  setGroupBase(null);
+  const path = location.hash.slice(1).split('/').slice(1);
+  /** For the pages that count words: only if this is still the page wanted once they're in. */
+  const withWords = (draw: () => void): void => {
+    const here = location.hash;
+    studyData().then(() => { if (location.hash === here) draw(); }).catch(failed);
+  };
+  if (id === 'cards') withWords(() => { keys = cardsPage(failed); });
+  else if (id === 'album') withWords(() => albumPage(path, usualGroup()));
   else if (store.list.some((s) => s.id === id)) songPage(id, tab, word).catch(failed);
-  else home(main);
+  else home(main, id === 'songs' ? path[0] : '');
 }
 
 function onKey(e: KeyboardEvent): void {
@@ -98,13 +112,18 @@ export async function initLearnPage(): Promise<void> {
   initSound();
   try {
     let menu: MenuSong[];
-    [menu, store.list, store.words, store.kanji] = await Promise.all([
-      loadIndex(), json<typeof store.list>('songs.json'), json<typeof store.words>('words.json'), json<typeof store.kanji>('kanji.json')]);
+    // Asked for now so they're on their way, but the song list shows without them.
+    studyData().catch(() => {});
+    [menu, store.list] = await Promise.all([loadIndex(), json<typeof store.list>('songs.json')]);
     store.index = new Map(menu.map((s) => [s.id, s]));
   } catch (err) { failed(err); return; }
   addEventListener('hashchange', show);
   addEventListener('keydown', onKey);
   // A mouse click doesn't move focus to a button: Space would then press it again instead of pausing.
   for (const el of [main, sheet]) el.addEventListener('mousedown', (e) => { if ((e.target as Element).closest('button')) e.preventDefault(); });
+  loadAlbum();
+  onProgress(claim);
+  // What they already knew counts too.
+  studyData().then(() => { claim(); if (location.hash.length < 2 && hasFresh()) show(); }, () => {});
   show();
 }

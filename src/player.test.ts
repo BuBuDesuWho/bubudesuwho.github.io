@@ -31,7 +31,8 @@ class FakeHowl {
   seek(t?: number) { if (t !== undefined) this.seekedTo = t; return this.seekedTo ?? 0; }
   play(id?: number) { this.played.push(id); this.emit('play'); }
   playing() { return false; }
-  pause() {}
+  paused = 0;
+  pause() { this.paused++; }
 }
 
 vi.mock('howler', () => ({ Howl: FakeHowl }));
@@ -168,5 +169,19 @@ describe('play', () => {
     player.play(30);
     player.play();
     expect(FakeHowl.made[0].played).toEqual([1001, 1001, 1001]);
+  });
+
+  it('stays quiet when paused before the track has loaded, until played again', () => {
+    player.loadSong('a.ogg', 'a.m4a');
+    const a = FakeHowl.made[0];
+    a.play = (id?: number) => { a.played.push(id); };
+    player.play(12);
+    player.pause();
+    a.emit('play');
+    expect(a.paused).toBe(2);
+    player.play(12);
+    a.emit('play');
+    expect(a.paused).toBe(2);
+    expect(a.seekedTo).toBe(12);
   });
 });

@@ -115,7 +115,7 @@ export function linesTab(stage: HTMLElement, column: HTMLElement, dock: HTMLElem
     const small = innerWidth <= 760 || sung[at]?.l === undefined;
     const key = `${small} ${ids.join()}`;
     const same = key === standKey && !!stand;
-    if (!same) { stand?.remove(); stand = standing(song.group, ids, small); standKey = key; }
+    if (!same) { stand?.remove(); stand = standing(song, ids, small); standKey = key; }
     if (!stand || at < 0) return;
     rows[at].el.append(stand);
     if (!same && !reducedMotion()) {

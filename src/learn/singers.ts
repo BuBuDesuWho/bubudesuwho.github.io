@@ -1,12 +1,11 @@
-import { cutoutUrls } from '../bubudle-card';
 import { face, portraitFolders, portraitUrls } from '../bubudle-faces';
 import { getContentBase } from '../config';
 import { getGroupColors } from '../game';
 import { memberName, parentGroupOf } from '../groups';
 import { GROUP_HEX } from '../nx/tint';
+import { dressed } from './album';
 import { h } from './dom';
 import type { Piece } from './logic';
-import { today } from './store';
 
 /** Many colours at once fight with the words on them, so they come paler. */
 const soft = (hex: string, many: boolean): string => `color-mix(in oklab, ${hex} ${many ? 36 : 52}%, #fff)`;
@@ -58,23 +57,18 @@ export function faces(group: string, ids: number[], most = 6): HTMLElement {
     ...shown.map((i) => singerFace(group, i)), shown.length < ids.length && h('span', { class: 'more' }, `+${ids.length - shown.length}`));
 }
 
-const cutoutOf = (group: string, id: number): string | undefined => {
-  const parent = parentGroupOf(group);
-  return cutoutUrls(getContentBase(), parent && memberName(parent, id) !== undefined ? parent : group, id, today())[0];
-};
-
 /** Fetch the pictures a song will need, so they're there when a line starts. */
-export function warmPictures(group: string, ids: number[]): void {
+export function warmPictures(song: string, ids: number[]): void {
   for (const id of ids) {
-    const url = cutoutOf(group, id);
+    const [url] = dressed(song, [id]);
     if (url) new Image().src = url;
   }
 }
 
 /** Whoever sings a line, standing at its end: pictures for up to three, faces for more. */
-export function standing(group: string, ids: number[], small = false): HTMLElement | null {
+export function standing({ id: song, group }: { id: string; group: string }, ids: number[], small = false): HTMLElement | null {
   if (!ids.length) return null;
-  const urls = ids.map((id) => cutoutOf(group, id));
+  const urls = dressed(song, ids);
   if (small || ids.length > 3 || urls.some((u) => !u)) return h('span', { class: 'lr-stand few' }, faces(group, ids, small ? 3 : 6));
   return h('span', { class: 'lr-stand cut' }, ...ids.map((id, i) => {
     const img = h('img', { src: urls[i], alt: singerName(group, id), title: singerName(group, id), 'data-singer': id });

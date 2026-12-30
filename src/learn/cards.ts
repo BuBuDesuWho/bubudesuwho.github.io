@@ -2,7 +2,8 @@ import { EASE, reducedMotion } from '../motion';
 import { ICON } from '../nx/icons';
 import { tintPage } from '../nx/tint';
 import { button, h, written } from './dom';
-import { covers, coverArt } from './home';
+import { wonPictures } from './album-page';
+import { coverArt, someSongs } from './home';
 import type { Keys } from './lines';
 import { answer, dayAfter, dueCards, later, nextDue, singersOf, type LearnLine } from './logic';
 import { standing } from './singers';
@@ -30,10 +31,10 @@ export function cardsPage(failed: (e: unknown) => void): Keys {
     keys = () => false;
     const next = nextDue(store.cards, today());
     const none = !Object.keys(store.cards).length;
-    main.replaceChildren(h('h1', {}, none ? 'No cards yet' : 'Done for today'),
+    main.replaceChildren(...[h('h1', {}, none ? 'No cards yet' : 'Done for today'),
       h('p', { class: 'lr-lead' }, none ? 'Open a song, tap a word and add it. Words you miss in Fill the gap come here too.'
         : [total > 0 && `You knew ${total - again.size} of ${total}.`, next && `The next review is ${when(next)}.`].filter(Boolean).join(' ')),
-      covers());
+      wonPictures(), someSongs()].filter((x) => x !== null));
   }
 
   function ask(): void {
@@ -63,7 +64,7 @@ export function cardsPage(failed: (e: unknown) => void): Keys {
       const head = h('h2', { class: 'lr-big', lang: 'ja' }, word);
       const back = h('div', { class: 'lr-back' });
       const actions = h('div', { class: 'lr-acts' });
-      const face = h('article', { class: 'lr-trade' }, h('div', { class: 'lr-art' }, coverArt(song.id), at >= 0 && standing(song.group, singersOf(song, at), false)),
+      const face = h('article', { class: 'lr-trade' }, h('div', { class: 'lr-art' }, coverArt(song.id), at >= 0 && standing(song, singersOf(song, at))),
         head, line && h('div', { class: 'lr-from' }, play, h('span', { class: 'lr-jp', lang: 'ja' }, ...line.w.map((t) => (t[2] === word ? h('mark', {}, t[0]) : t[0])))), back);
       const turn = (): void => {
         head.replaceChildren(...written(word, note.r));

@@ -32,7 +32,7 @@ function mark(b: HTMLElement | null, on: boolean): void {
 export function quiet(): void {
   mark(clip?.button ?? null, false);
   clip = null;
-  if (player.isPlaying()) player.pause();
+  player.pause();
   voice.pause();
   deck?.settle();
 }

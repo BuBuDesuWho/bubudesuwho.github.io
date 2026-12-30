@@ -34,6 +34,9 @@ export function initPlayer(cbs: PlayerCallbacks): void {
 // applied while paused/unloaded — so we hold the target and re-apply it every
 // time playback actually starts until it sticks.
 let _pendingSeek: number | null = null;
+// Paused before a requested play had begun. Howler still starts it once the
+// track has loaded, so the pause is applied again then.
+let _held = false;
 
 // Backup source (GitHub-direct) to retry from if the primary (Cloudflare worker)
 // fails to load. Tried at most once per song so a genuine 404 can't loop.
@@ -70,6 +73,7 @@ function makeHowl(ogg: string, m4a: string): Howl {
 function adopt(h: Howl): Howl {
   h.on('end', () => callbacks?.onEnd?.());
   h.on('play', () => {
+    if (_held) { h.pause(); return; }
     if (_pendingSeek === null) return;
     _seekPending = true;
     howl!.seek(_pendingSeek);
@@ -99,6 +103,7 @@ export function loadSong(ogg: string, m4a: string, fallback?: { ogg: string; m4a
   }
   _seekPending = true;
   _pendingSeek = null;
+  _held = false;
   _fallback = fallback ?? null;
   _triedFallback = false;
   _primary = { ogg, m4a };
@@ -232,6 +237,7 @@ function sound(h: Howl): void {
 
 export function play(seekTo?: number): void {
   if (!howl) return;
+  _held = false;
   // A failed element never loads by itself, so pressing play again retries.
   if (_failed && _primary) {
     _failed = false;
@@ -265,6 +271,7 @@ export function pause(seekTo?: number): void {
     _pendingSeek = null;
     howl.seek(seekTo);
   }
+  if (!howl.playing()) _held = true;
   howl.pause();
 }
 

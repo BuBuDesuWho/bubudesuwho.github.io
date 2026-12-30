@@ -26,9 +26,9 @@ const KEEP = new Set([SHELL, RUNTIME, MEDIA, IMAGES, SONGS]);
 // audio files are 3-8 MB, so cap how many we hold.
 const MAX_COVERS = 120;
 const MAX_AUDIO = 40;
-// ~380 cover thumbs plus ~175 portraits on the anime site, more covers on kpop;
-// thumbs average ~50 KB.
-const MAX_IMAGES = 800;
+// ~380 cover thumbs, ~175 portraits and the Learn album's ~790 pictures on the
+// anime site, more covers on kpop; thumbs average ~50 KB, pictures ~25 KB.
+const MAX_IMAGES = 1600;
 const MAX_SONGS = 900;
 const SONG_HASH_RE = /^[0-9a-f]{10}$/;
 

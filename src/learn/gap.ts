@@ -3,12 +3,13 @@ import { ICON } from '../nx/icons';
 import { penlightWave } from '../penlights';
 import { getGroupColors } from '../game';
 import { getStorage, setStorage } from '../storage';
+import { nextPicture, wonPictures } from './album-page';
 import { button, h, written } from './dom';
 import type { Keys } from './lines';
 import { later, makeGaps, missed, parseRound, shuffled, singersOf, type LearnSong, type Round } from './logic';
 import { band, standing } from './singers';
 import { quiet, rateButton, sing } from './sound';
-import { saveBest, saveCards, setKnown, store, today } from './store';
+import { progress, saveBest, saveCards, setKnown, store, today } from './store';
 import { saveButton, setColumn, tokenNodes } from './word';
 
 const ROUND = 10;
@@ -51,7 +52,7 @@ export function gapTab(stage: HTMLElement, song: LearnSong): Keys {
     const verdict = h('div', { class: 'lr-verdict', 'aria-live': 'polite' }, gap.again && h('p', {}, 'You missed this one earlier.'));
     const save = h('span', {});
     const next = button('nx-go lr-next', 'Next', () => ask(), { disabled: true });
-    const card = h('div', { class: 'lr-ask' }, h('div', { class: 'lr-askline' }, jp, h('span', { class: 'lr-en' }, line.en)), standing(song.group, singers, innerWidth <= 760));
+    const card = h('div', { class: 'lr-ask' }, h('div', { class: 'lr-askline' }, jp, h('span', { class: 'lr-en' }, line.en)), standing(song, singers, innerWidth <= 760));
 
     const choices = gap.choices.map(([text, reading, base], i) => button('lr-choice', h('span', { lang: 'ja' }, ...written(text, reading)), () => {
       if (answered) return;
@@ -127,6 +128,7 @@ export function gapTab(stage: HTMLElement, song: LearnSong): Keys {
     const record = full && right > (before ?? 0);
     if (record) { store.best[song.id] = right; saveBest(); }
     const lost = round.missed;
+    const next = nextPicture(song.id, progress(song.id).known);
     const again = (only?: string[]) => () => { round = fresh(only); keep(); ask(); };
     const list = h('ul', { class: 'lr-tiles' }, ...lost.map((w) => {
       const li = h('li', {});
@@ -139,9 +141,10 @@ export function gapTab(stage: HTMLElement, song: LearnSong): Keys {
     stage.replaceChildren(h('div', { class: 'lr-quiz lr-end' }, h('div', { class: 'lr-qtop' }, strip()),
       h('h2', { class: 'lr-score' }, String(right), h('small', {}, `of ${round.of}`)),
       full && h('p', { class: 'lr-lead' }, record && before !== undefined ? `Your best yet. It was ${before}.` : before !== undefined ? `Your best is ${store.best[song.id]}.` : null),
-      lost.length > 0 && h('h3', {}, 'You missed'), lost.length > 0 && list,
       h('div', { class: 'lr-tools' }, lost.length > 0 && button('nx-go', 'Try those again', again(lost)),
-        button(lost.length ? 'nx-pill' : 'nx-go', 'Another round', again()), h('a', { class: 'nx-pill', href: `#${song.id}` }, 'Play the song'))));
+        button(lost.length ? 'nx-pill' : 'nx-go', 'Another round', again()), h('a', { class: 'nx-pill', href: `#${song.id}` }, 'Play the song')),
+      wonPictures(), next && h('p', {}, next),
+      lost.length > 0 && h('h3', {}, 'You missed'), lost.length > 0 && list));
     stage.scrollTop = 0;
     if (right === round.of || (record && before !== undefined)) {
       const singers = [...new Set(song.sung.flatMap((s) => s.p.flatMap((p) => p[2])))];

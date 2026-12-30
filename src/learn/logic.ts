@@ -91,9 +91,17 @@ export function nextDue(cards: Cards, today: string): string | null {
   return days[0] ?? null;
 }
 
-/** The words a song teaches: everything but grammar. */
-export function wordsOf(id: string, words: Record<string, Word>): string[] {
-  return Object.keys(words).filter((w) => words[w].k !== 'p' && words[w].in.includes(id));
+/** The words each song teaches: everything but grammar. */
+export function wordsBySong(words: Record<string, Word>): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  for (const [w, { k, in: songs }] of Object.entries(words)) {
+    if (k === 'p') continue;
+    for (const id of songs) {
+      if (!out.has(id)) out.set(id, []);
+      out.get(id)!.push(w);
+    }
+  }
+  return out;
 }
 
 // ─── Fill the gap ───────────────────────────────────────────────────

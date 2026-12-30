@@ -284,7 +284,6 @@ export const KNOWN_VIOLATIONS: Record<string, number> = {
   'aqours/hajimari-road.json:overlapping-lines': 1,
   'aqours/innocent-bird-v2.json:overlapping-lines': 1,
   'aqours/my-list-to-you-v2.json:overlapping-lines': 1,
-  'aqours/namida-times.json:zero-length-range': 5,
   'aqours/not-alone-not-hitori.json:overlapping-lines': 1,
   'aqours/phantom-rocket-adventure.json:overlapping-lines': 1,
   'aqours/silent-pain.json:overlapping-lines': 1,
