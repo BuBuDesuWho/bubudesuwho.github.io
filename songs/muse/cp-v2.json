@@ -89,7 +89,7 @@
       "range": [62.18, 66.29], "ans": []},
     "",
     {
-      "lyric_jp": "Cutie Panther 私どこでも行くよ",
+      "lyric_jp": "Cutie Panther 私どこでも行くよ 君の (Cutie!) 君の (Panther! Yeah!) 心盗んでみせるよ",
       "parts": [
         {"lyric": "Cutie Panther watashi doko demo iku yo",
           "range": [66.29, 68.04], "ans": []},
@@ -101,7 +101,7 @@
       "lyric_jp": "Cutie Panther 私どこでも行くよ",
       "range": [77.12, 83.06], "ans": []},
     {"lyric": "Kimi no (Cutie!) kimi no (Panther!) kokoro wo hanasanai",
-      "lyric_jp": "心を離さない",
+      "lyric_jp": "君の (Cutie!) 君の (Panther!) 心を離さない",
       "range": [85.86, 91.72], "ans": []},
     "",
     {"lyric": "Atsui yo atsui ai no ruuru wa",
@@ -166,7 +166,7 @@
     "",
     "[next-col]",
     {
-      "lyric_jp": "Cutie Panther 君の瞳が欲しい",
+      "lyric_jp": "Cutie Panther 君の瞳が欲しい 私 (Cutie!) きっと (Panther! Yeah!) きっと盗んでみせるよ",
       "parts": [
         {"lyric": "Cutie Panther kimi no hitomi ga hoshii",
           "range": [141.09, 142.87], "ans": []},
@@ -178,7 +178,7 @@
       "lyric_jp": "Cutie Panther 君の瞳が欲しい",
       "range": [151.73, 157.89], "ans": []},
     {"lyric": "Watashi (Cutie!) kitto (Panther!) subayaku nogasanai",
-      "lyric_jp": "素早く逃さない",
+      "lyric_jp": "私 (Cutie!) きっと (Panther!) 素早く逃さない",
       "range": [160.47, 166.47], "ans": []},
     "",
     {
@@ -244,10 +244,10 @@
       ]
     },
     {"lyric": "(Panther! Yeah!)",
-      "lyric_jp": "君の (Cutie) 君の (Panther)",
+      "lyric_jp": "(Panther! Yeah!)",
       "range": [227.03, 229.52], "ans": []},
     {"lyric": "Kimi no (Cutie!) kimi no (Panther!) kokoro wo hanasanai",
-      "lyric_jp": "心を離さない",
+      "lyric_jp": "君の (Cutie!) 君の (Panther!) 心を離さない",
       "range": [229.52, 235.66], "ans": []},
     "",
     {"lyric": "Tsukamaechau!",

@@ -1,6 +1,10 @@
 [
   {
     "date": "12/30/2026",
+    "change": "The Japanese lyrics match the romaji line by line in 80 songs, including Snow halation, Wonder zone and Including you; some lines were missing words or had them on the line above or below"
+  },
+  {
+    "date": "12/30/2026",
     "change": "The lyrics panel can show the Japanese under each line of romaji: open a song, then Options"
   },
   {
