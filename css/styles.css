@@ -1697,6 +1697,9 @@ Lyric tokens
   transition: all 0.5s ease 0s;
   cursor: pointer;
 }
+.lyric-under {
+  display: none;
+}
 .lyric.lyric-active {
   text-shadow: 3px 0px 3px #AAD3F7,
                0px 3px 3px #AAD3F7;

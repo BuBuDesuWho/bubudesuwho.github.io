@@ -15,6 +15,7 @@ import {
   insertMappingAfter, deleteSlot, exportEditedConfig, makeASSObjectURL,
 } from './game-edit';
 import { songPageTitle } from './game-state';
+import { rowScripts } from './lyric-view';
 import { slotFor } from './slot-graph';
 import { loadIndex, loadSongById } from './config';
 import { singerOfKey } from './singer-keys';
@@ -672,8 +673,25 @@ function generateLyrics(lyrics: LyricToken[]): void {
   rightCol.innerHTML = '';
 
   let currentCol = leftCol;
+  let row: LyricToken[] = [];
+
+  // Only the new look shows these; CSS picks the script the row isn't in.
+  const endRow = () => {
+    const scripts = rowScripts(row);
+    const first = row[0]?.element;
+    row = [];
+    if (!scripts) return;
+    for (const [script, text] of Object.entries(scripts)) {
+      const under = document.createElement('span');
+      under.className = `lyric-under ${script}`;
+      under.textContent = text;
+      under.addEventListener('click', () => first?.click());
+      currentCol.appendChild(under);
+    }
+  };
 
   for (const lyric of lyrics) {
+    if (lyric.type === 'newline' || lyric.type === 'next-col') endRow();
     if (lyric.type === 'text') {
       if (lyric.src === 'calls' && lyric.text !== ' ') {
         const span = document.createElement('span');
@@ -725,8 +743,10 @@ function generateLyrics(lyrics: LyricToken[]): void {
 
       lyric.element = el;
       currentCol.appendChild(el);
+      if (lyric.src !== 'calls') row.push(lyric);
     }
   }
+  endRow();
 }
 
 // ─── Control Bindings ───────────────────────────────────────────────

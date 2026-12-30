@@ -72,6 +72,9 @@ html.dark-mode #nx-play #lyrics { background: none !important; }
 #nx-play #lyrics .call { display: none; }
 #nx-play .nx-song.calls #lyrics .call { display: inline-block; }
 #nx-play #lyrics .lyric { max-width: 100%; }
+/* Full width puts it on a line of its own; the margin keeps each pair together. */
+#nx-play .nx-song.both:not(.native) .lyric-under.native,
+#nx-play .nx-song.both.native .lyric-under.romaji { display: inline-block; width: 100%; margin-bottom: .6em; font-size: .85em; line-height: 1.3; vertical-align: top; color: var(--ink2); cursor: pointer; }
 /* Group pastels in styles.css outrank the duet gradient unless the song has a theme. */
 #nx-play .lyric.lyric-active.lyric-gradient { color: #fff;
   text-shadow: 0 0 4px var(--glow1), 0 0 4px var(--glow1), 0 0 8px var(--glow2), 0 0 8px var(--glow2), 0 0 12px var(--glow3), 0 0 12px var(--glow3); }

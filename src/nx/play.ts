@@ -468,6 +468,8 @@ export function mountPlay(root: HTMLElement, hooks: PlayHooks): PlayView {
     const home = shown && !state.editMode ? sheetBox : classic('lyrics-container');
     if (sheet && home && sheet.parentElement !== home) home.append(sheet);
     sheetBox.classList.toggle('calls', state.calls);
+    sheetBox.classList.toggle('both', prefs.bothScripts.get());
+    sheetBox.classList.toggle('native', state.jpLyrics);
   }
 
   /** Mark the line being answered on the sheet, so the two columns read as one song. */
@@ -811,6 +813,12 @@ export function mountPlay(root: HTMLElement, hooks: PlayHooks): PlayView {
         if (m.toggle) drawMenu();
         queueUpdate();
       }, m.toggle ? btn.getAttribute('aria-pressed') === 'true' : undefined));
+      if (m.id === 'lyrics-jp-toggle') {
+        const on = prefs.bothScripts.get();
+        const native = text.replace(' lyrics', '');
+        const label = state.jpLyrics ? `Romaji under the ${native} in the lyrics panel` : `${native} under the romaji in the lyrics panel`;
+        items.push(item(label, () => { prefs.bothScripts.set(!on); drawMenu(); queueUpdate(); }, on));
+      }
       if (m.id === 'autoscroll') {
         const on = prefs.arrowsSeek.get();
         items.push(item('Arrow keys move the song', () => { prefs.arrowsSeek.set(!on); drawMenu(); }, on, 'keys-only'));

@@ -60,6 +60,8 @@ export const prefs = {
   calls: boolPref('calls', false),
   callSFX: boolPref('callSFX', false),
   jpLyrics: boolPref('jpLyrics', false),
+  /** New look: the lyrics panel prints each line's other script under it. */
+  bothScripts: boolPref('both-scripts', false),
 
   // play.html scalars
   lyricsMode: numPref('lyrics', 0, (s) => parseInt(s, 10)),

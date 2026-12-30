@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { lyricPresentation, applyLyricPresentation } from './lyric-view';
+import { lyricPresentation, applyLyricPresentation, rowScripts } from './lyric-view';
 
 describe('lyricPresentation', () => {
   it('shows romaji when JP mode is off', () => {
@@ -20,6 +20,22 @@ describe('lyricPresentation', () => {
 
   it('falls back to empty romaji text when the token has none', () => {
     expect(lyricPresentation({}, false)).toEqual({ kind: 'romaji', text: '' });
+  });
+});
+
+describe('rowScripts', () => {
+  it('pairs a line sung in parts with the one native text its first part holds', () => {
+    expect(rowScripts([{ text: 'aozora', textJp: '青空の下' }, { text: 'no shita', textJp: '' }]))
+      .toEqual({ romaji: 'aozora no shita', native: '青空の下' });
+  });
+
+  it('does not print an English line twice', () => {
+    expect(rowScripts([{ text: '(Oh yeah! Oh yeah!)', textJp: 'Oh yeah！Oh yeah！' }])).toBeNull();
+  });
+
+  it('has nothing to print for a row without native text', () => {
+    expect(rowScripts([{ text: 'oi oi' }])).toBeNull();
+    expect(rowScripts([])).toBeNull();
   });
 });
 

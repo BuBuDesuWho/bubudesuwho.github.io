@@ -30,6 +30,16 @@ export function lyricPresentation(token: JpTextSource, jpMode: boolean): LyricPr
   return { kind: 'romaji', text: token.text ?? '' };
 }
 
+/** Both scripts of one printed row, or null when there's no second one to print:
+ *  no native text, or English that reads the same in both. A line sung in parts
+ *  is several tokens whose first holds the native text for all. */
+export function rowScripts(row: JpTextSource[]): { romaji: string; native: string } | null {
+  const native = row.map((t) => t.textJp ?? '').filter(Boolean).join(' ');
+  const romaji = row.map((t) => t.text ?? '').join(' ');
+  const plain = (s: string) => s.normalize('NFKC').toLowerCase().replace(/[\s\p{P}]/gu, '');
+  return native && plain(native) !== plain(romaji) ? { romaji, native } : null;
+}
+
 /** Render a presentation onto a lyric element. The only code that writes a
  *  lyric line's text/visibility for the JP toggle. */
 export function applyLyricPresentation(element: HTMLElement, p: LyricPresentation): void {
