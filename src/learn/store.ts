@@ -1,0 +1,82 @@
+import { contentUrl } from '../config';
+import { getStorage, setStorage } from '../storage';
+import type { MenuSong } from '../types';
+import { parseCards, wordsOf, type Cards, type LearnSong, type Word } from './logic';
+
+// What the Learn page knows: its built data, and what this browser remembers.
+
+export type Kanji = Record<string, [meaning: string, parts: [string, string][], note: string]>;
+export interface SongEntry { id: string; group: string; singers: number[] }
+interface View { romaji: boolean; english: boolean; rate: number; song: string; line: number }
+
+export const RATES = [1, 0.75, 0.5];
+
+export const store = {
+  index: new Map<string, MenuSong>(),
+  list: [] as SongEntry[],
+  words: {} as Record<string, Word>,
+  kanji: {} as Kanji,
+  cards: {} as Cards,
+  /** Words answered right the last time they came up. */
+  known: new Set<string>(),
+  /** Best full round of Fill the gap, by song. */
+  best: {} as Record<string, number>,
+  view: { romaji: true, english: true, rate: 1, song: '', line: 0 } as View,
+};
+
+export const json = async <T>(file: string): Promise<T> => {
+  const r = await fetch(contentUrl(`learn-data/${file}`));
+  if (!r.ok) throw new Error(`${file} (${r.status})`);
+  return r.json() as Promise<T>;
+};
+
+const songs = new Map<string, Promise<LearnSong>>();
+export function getSong(id: string): Promise<LearnSong> {
+  const known = songs.get(id);
+  if (known) return known;
+  const p = json<LearnSong>(`${id}.json`);
+  p.catch(() => songs.delete(id));
+  songs.set(id, p);
+  return p;
+}
+
+export const titleOf = (id: string): string => store.index.get(id)?.name ?? id;
+
+export const today = (): string => {
+  const d = new Date();
+  return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
+};
+
+let cardsChanged = (): void => {};
+export const onCards = (fn: () => void): void => { cardsChanged = fn; };
+export const saveCards = (): void => { setStorage('learn-cards', JSON.stringify(store.cards)); cardsChanged(); };
+export const saveView = (): void => { setStorage('learn-view', JSON.stringify(store.view)); };
+export const saveBest = (): void => { setStorage('learn-best', JSON.stringify(store.best)); };
+
+export function setKnown(word: string, right: boolean): void {
+  if (right) store.known.add(word);
+  else store.known.delete(word);
+  setStorage('learn-known', JSON.stringify([...store.known]));
+}
+
+export function progress(id: string): { known: number; of: number } {
+  const all = wordsOf(id, store.words);
+  return { known: all.filter((w) => store.known.has(w)).length, of: all.length };
+}
+
+function saved<T>(key: string, fallback: T): T {
+  try { return (JSON.parse(getStorage(key) ?? 'null') as T | null) ?? fallback; } catch { return fallback; }
+}
+
+export function loadSaved(): void {
+  store.cards = parseCards(getStorage('learn-cards'));
+  const v = saved<Partial<View>>('learn-view', {});
+  store.view = {
+    romaji: v.romaji !== false, english: v.english !== false, rate: RATES.includes(v.rate!) ? v.rate! : 1,
+    song: typeof v.song === 'string' ? v.song : '', line: Number.isInteger(v.line) ? v.line! : 0,
+  };
+  const known = saved<string[]>('learn-known', []);
+  store.known = new Set(Array.isArray(known) ? known : []);
+  const best = saved<Record<string, number>>('learn-best', {});
+  store.best = Object.fromEntries(Object.entries(best).filter(([, n]) => Number.isInteger(n)));
+}

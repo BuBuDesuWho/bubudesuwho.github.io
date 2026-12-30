@@ -62,7 +62,7 @@ const path = location.pathname;
 if (path.endsWith('play.html') || IS_EXTRA) {
   import('./ui').then(m => m.initPlayPage()).catch(startFailed);
 } else if (/\/learn(\.html)?$/.test(path)) {
-  import('./learn').then(m => m.initLearnPage()).catch(startFailed);
+  import('./learn/page').then(m => m.initLearnPage()).catch(startFailed);
 } else if (path.endsWith('bubudle.html')) {
   import('./bubudle').then(m => m.initBubudlePage()).catch(startFailed);
 } else if (path.endsWith('utadle.html')) {
