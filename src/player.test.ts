@@ -13,7 +13,8 @@ class FakeHowl {
     listeners: new Map<string, () => void>(),
     addEventListener(ev: string, fn: () => void) { this.listeners.set(ev, fn); },
   };
-  _sounds = [{ _node: this.node }];
+  _sounds = [{ _node: this.node, _id: 1001 }];
+  played: (number | undefined)[] = [];
 
   constructor(opts: FakeHowl['opts']) {
     this.opts = opts;
@@ -28,7 +29,7 @@ class FakeHowl {
   volume(v: number) { this.vol = v; }
   rate() {}
   seek(t?: number) { if (t !== undefined) this.seekedTo = t; return this.seekedTo ?? 0; }
-  play() { this.emit('play'); }
+  play(id?: number) { this.played.push(id); this.emit('play'); }
   playing() { return false; }
   pause() {}
 }
@@ -157,5 +158,15 @@ describe('loadSong with prepared tracks', () => {
     vi.advanceTimersByTime(2500);
     player.prepare([target('cur'), target('a')]);
     expect(FakeHowl.made.map((h) => h.ogg)).toEqual(['cur.ogg', 'a.ogg']);
+  });
+});
+
+describe('play', () => {
+  it('always names the one sound, so asking twice never opens a second copy', () => {
+    player.loadSong('a.ogg', 'a.m4a');
+    player.play(12);
+    player.play(30);
+    player.play();
+    expect(FakeHowl.made[0].played).toEqual([1001, 1001, 1001]);
   });
 });

@@ -88,7 +88,7 @@ function adopt(h: Howl): Howl {
     h.unload();
     howl = makeHowl(fb.ogg, fb.m4a);
     if (pos > 0) _pendingSeek = pos;
-    if (wasPlaying) howl.play();
+    if (wasPlaying) sound(howl);
   });
   return h;
 }
@@ -224,6 +224,12 @@ export function cue(at: number, giveUpMs = 5000): Promise<void> {
   });
 }
 
+/** Play the track's one sound by its id. Without an id, a play asked for while
+ *  the last one is still starting makes Howler open a second copy beside it. */
+function sound(h: Howl): void {
+  h.play((h as unknown as { _sounds?: { _id: number }[] })._sounds?.[0]?._id);
+}
+
 export function play(seekTo?: number): void {
   if (!howl) return;
   // A failed element never loads by itself, so pressing play again retries.
@@ -244,10 +250,10 @@ export function play(seekTo?: number): void {
       // Paused/unloaded: the seek may be lost (autoplay block, lazy html5
       // node), so re-apply it when playback actually starts.
       _pendingSeek = seekTo;
-      howl.play();
+      sound(howl);
     }
   } else if (!howl.playing()) {
-    howl.play();
+    sound(howl);
   }
 }
 

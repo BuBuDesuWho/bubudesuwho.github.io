@@ -51,8 +51,9 @@ export function linesTab(stage: HTMLElement, column: HTMLElement, dock: HTMLElem
     const again = button('nx-round lr-loop', '', () => toggleLoop(i), { html: ICON.loop, 'aria-pressed': false, 'aria-label': `Loop line ${i + 1}`, title: 'Loop this line (L)' });
     const el = h('li', { class: line ? 'lr-line' : 'lr-line plain' }, play, h('div', {}, jp, line && ro, line && h('span', { class: 'lr-en' }, line.en)), again);
     el.addEventListener('click', (e) => {
+      // The path, not the target: a pressed button has already swapped the icon that was clicked.
+      if (e.composedPath().some((n) => n instanceof HTMLButtonElement)) return;
       const t = e.target as Element;
-      if (t.closest('button')) return;
       // Hidden text shows itself first; anywhere else plays from here.
       const hidden = t.closest('.lr-ro, .lr-en');
       if (hidden && getComputedStyle(hidden).opacity === '0') { el.classList.add('shown'); return; }
