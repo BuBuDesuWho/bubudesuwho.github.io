@@ -6,6 +6,7 @@ import { showLoadError } from './notice';
 import { initUiMode } from './ui-mode';
 import { IS_EXTRA } from './extra';
 import { getStorage } from './storage';
+import { ACCOUNT_LINK } from './account-link';
 import './nx/pages.css';
 import './sw-register';
 
@@ -47,6 +48,10 @@ if (import.meta.env.VITE_APP_MODE === 'kpop') {
   });
 }
 
+document.querySelectorAll('.account-nav-link').forEach((a) => {
+  if (!ACCOUNT_LINK) a.closest('li')?.remove();
+});
+
 // Without the song list neither game page gets as far as drawing a board.
 function startFailed(err: unknown): void {
   console.error(err);
@@ -58,6 +63,10 @@ function startFailed(err: unknown): void {
 // Someone logged in has their progress kept in step from every page. The account page does its own.
 if (import.meta.env.VITE_APP_MODE !== 'kpop' && getStorage('account') && !/\/account(\.html)?$/.test(location.pathname)) {
   import('./sync-start').then(m => m.startSync()).catch(console.error);
+}
+
+if (import.meta.env.VITE_APP_MODE !== 'kpop' && location.hash.startsWith('#moved=')) {
+  import('./moved').then(m => m.takeIn()).catch(console.error);
 }
 
 // detect which page we're on and initialize accordingly

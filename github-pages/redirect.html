@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en-US">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BubuDesuWho</title>
+<link rel="canonical" href="__TO__">
+<meta name="referrer" content="origin">
+<noscript><meta http-equiv="refresh" content="0; url=__TO__"></noscript>
+<style>body { font: 16px/1.5 sans-serif; margin: 3em auto; max-width: 30em; padding: 0 1em; }</style>
+</head>
+<body>
+<p>BubuDesuWho is at <a href="__TO__">bubudesuwho.vercel.app</a>.</p>
+<script>
+// Progress is kept per address, so what was played here goes along the first time (src/moved.ts takes it in).
+(async () => {
+  const to = '__TO__' + location.search;
+  let hash = location.hash;
+  try {
+    const saved = Object.fromEntries(Object.entries(localStorage));
+    if (!saved.moved && (saved.hist || Object.keys(saved).some((k) => /^(bubudle-daily-|songguess-place-)|-selections$/.test(k)))) {
+      const zipped = new Response(new Blob([JSON.stringify(saved)]).stream().pipeThrough(new CompressionStream('gzip')));
+      const bytes = new Uint8Array(await zipped.arrayBuffer());
+      let raw = '';
+      for (let i = 0; i < bytes.length; i += 0x8000) raw += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      hash = '#moved=' + btoa(raw);
+      localStorage.setItem('moved', '1');
+    }
+    for (const worker of await navigator.serviceWorker?.getRegistrations() ?? []) worker.unregister();
+  } catch (err) { console.error(err); }
+  location.replace(to + hash);
+})();
+</script>
+</body>
+</html>

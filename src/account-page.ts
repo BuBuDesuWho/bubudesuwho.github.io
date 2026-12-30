@@ -1,7 +1,7 @@
 import './account.css';
 import { loadIndex } from './config';
 import { button, h, type Kid } from './dom';
-import { account, copies, deleteAccount, finishLogin, goBackTo, logOut, me, ServerError, startLogin, sync, syncedAt, type Copy } from './sync';
+import { account, copies, deleteAccount, finishLogin, goBackTo, logOut, managePayment, me, pay, ServerError, startLogin, sync, syncedAt, type Copy, type Me } from './sync';
 import { initThemeToggle } from './ui-about';
 import { buildMenu } from './ui-menu';
 
@@ -35,7 +35,7 @@ async function busy(doing: string, work: () => Promise<string | void>): Promise<
 
 function loggedOut(): void {
   show(
-    h('p', {}, 'Log in to keep your plays, dailies, streaks and pictures the same on every device.'),
+    h('p', {}, 'Log in on your phone and computer to keep your plays, dailies, streaks and pictures the same on both. It\'s free for now.'),
     button('btn btn-primary', 'Log in with Discord', () => void busy('Opening Discord…', startLogin)),
     h('p', { class: 'ac-small' }, "The progress saved in this browser is added to your account. We keep your Discord ID, your name there and your progress. We don't ask for your email."),
     h('p', { class: 'ac-small' }, 'Without an account, ', h('a', { href: 'stats.html' }, 'the Stats page'), ' moves your progress by file.'),
@@ -60,14 +60,42 @@ function sure(label: string, ask: string, yes: string, act: () => void): HTMLEle
   return box;
 }
 
-async function loggedIn(note = ''): Promise<void> {
+const day = (at: number): string => new Date(at).toLocaleDateString(undefined, { dateStyle: 'long' });
+
+/** Buying sync, or what someone already pays. */
+function payment(m: Me): Node[] {
+  if (m.pay) {
+    return [h('h2', {}, 'Payment'),
+      h('p', {}, m.pay === 'ending' ? `Cancelled. Sync stays on until ${day(m.paidUntil)}.`
+        : m.pay === 'late' ? `Your last payment didn't go through. Update your card ${m.paidUntil > Date.now() ? `by ${day(m.paidUntil)} to keep syncing` : 'to turn sync back on'}.` : 'Thank you for supporting the site.'),
+      button('btn btn-default', m.pay === 'late' ? 'Update your card' : 'Manage payment', () => void busy('Opening Stripe…', managePayment))];
+  }
+  if (m.gift || !m.selling) return [];
+  const buy = (plan: 'month' | 'year', label: string): HTMLElement => button('btn btn-primary', label, () => void busy('Opening Stripe…', () => pay(plan)));
+  return [h('h2', {}, 'Turn on sync'),
+    h('p', {}, 'Your progress stays the same on every device you log in on.'),
+    h('div', { class: 'ac-acts' }, buy('year', '$12.99 a year'), buy('month', '$2.99 a month')),
+    h('p', { class: 'ac-small' }, 'It renews until you cancel, which you can do here at any time. Sync then runs to the end of what you paid for, and your progress stays on your devices. Stripe takes the payment, and we never see your card.')];
+}
+
+/** Stripe tells the server about a payment a moment after sending them back here. */
+async function paidFor(): Promise<void> {
+  for (let i = 0; i < 15; i++) {
+    if ((await me()).sync) return;
+    await new Promise((r) => setTimeout(r, 1500));
+  }
+}
+
+async function loggedIn(justPaid = false): Promise<void> {
   const who = account()!;
   const state = h('p', {});
   const list = h('div', {});
+  const paying = h('div', {});
   const draw = (canSync: boolean): void => {
     const at = syncedAt();
     state.textContent = !canSync ? "Sync isn't on for your account." : at ? `This device was last synced ${when(at)}.` : 'This device has not synced yet.';
   };
+  const drawPaying = async (): Promise<void> => paying.replaceChildren(...payment(await me()));
   const drawCopies = async (): Promise<void> => {
     const all = await copies();
     list.replaceChildren(...(all.length ? [
@@ -86,27 +114,30 @@ async function loggedIn(note = ''): Promise<void> {
     const { off, changed } = await sync();
     draw(!off);
     now.hidden = off;
+    await drawPaying();
     if (!off) await drawCopies();
-    return off ? note : changed ? 'Synced. Progress from your other devices is here now.' : note || 'Synced.';
+    return off ? (justPaid ? 'Your payment is still being confirmed. Reload this page in a minute.' : '') : changed ? 'Synced. Progress from your other devices is here now.' : 'Synced.';
   });
   const now = button('btn btn-primary', 'Sync now', () => void syncIt());
   now.hidden = true;
   show(
     h('p', { class: 'ac-in' }, 'Logged in as ', h('b', {}, who.name)),
-    state, now, list,
+    state, now, paying, list,
     h('h2', {}, 'Leave'),
     h('p', { class: 'ac-small' }, 'Either way, the progress in this browser stays in it.'),
     h('div', { class: 'ac-acts' }, button('btn btn-default', 'Log out', () => void busy('Logging out…', async () => { await logOut(); loggedOut(); return 'Logged out.'; })),
-      sure('Delete account', 'Delete your account and every copy in it? This can\'t be undone.', 'Delete', () => void busy('Deleting…', async () => { await deleteAccount(); loggedOut(); return 'Your account is deleted.'; }))),
+      sure('Delete account', 'Delete your account and every copy in it? Any payment stops, and sync ends now. This can\'t be undone.', 'Delete', () => void busy('Deleting…', async () => { await deleteAccount(); loggedOut(); return 'Your account is deleted.'; }))),
   );
+  if (justPaid) await busy('Payment received. Turning sync on…', paidFor);
   await syncIt();
-  if (account() && !syncedAt()) draw((await me().catch(() => null))?.sync ?? true);
 }
 
 export async function initAccountPage(): Promise<void> {
   initThemeToggle();
   loadIndex().then(buildMenu).catch(console.error);
   const query = new URLSearchParams(location.search);
+  const justPaid = query.has('paid');
+  if (justPaid) history.replaceState(null, '', location.pathname);
   if (query.has('code') || query.has('error')) {
     history.replaceState(null, '', location.pathname);
     say('Logging in…');
@@ -120,6 +151,6 @@ export async function initAccountPage(): Promise<void> {
       return;
     }
   }
-  if (account()) await loggedIn();
+  if (account()) await loggedIn(justPaid);
   else loggedOut();
 }

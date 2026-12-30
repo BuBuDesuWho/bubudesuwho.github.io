@@ -17,7 +17,14 @@ const ASKED = 'account-login';
 interface Account { token: string; id: string; name: string }
 /** The account's save as this browser last saw it. `rest` is what a newer version of the site put there: sent back untouched. */
 interface Synced { id: string; rev: number; at: number; prints: Prints; rest: Save }
-export interface Me { id: string; name: string; sync: boolean; rev: number; savedAt: number }
+export interface Me {
+  id: string; name: string; sync: boolean;
+  gift: boolean;
+  /** Whether sync can be bought right now. */
+  selling: boolean;
+  /** `ending`: cancelled, but paid up to `paidUntil`. `late`: the last payment failed. */
+  pay: '' | 'on' | 'ending' | 'late'; paidUntil: number;
+}
 export interface Copy { id: number; kind: 'first' | 'before' | 'day'; at: number }
 
 export class ServerError extends Error {
@@ -93,6 +100,9 @@ export async function deleteAccount(): Promise<void> {
   forget();
 }
 export const me = (): Promise<Me> => call<Me>('GET', '/me');
+/** Off to Stripe: to pay, or to change or cancel a payment. */
+export const pay = async (plan: 'month' | 'year'): Promise<void> => location.assign((await call<{ url: string }>('POST', '/checkout', { plan })).url);
+export const managePayment = async (): Promise<void> => location.assign((await call<{ url: string }>('POST', '/billing')).url);
 export const copies = (): Promise<Copy[]> => call<Copy[]>('GET', '/copies');
 
 // ─── Syncing ────────────────────────────────────────────────────────

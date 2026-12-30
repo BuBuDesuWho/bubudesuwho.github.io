@@ -1,3 +1,4 @@
+import { ACCOUNT_LINK } from '../account-link';
 import { ICON } from './icons';
 
 // The new look's top bar, one per page. A page's own controls (group tabs, a
@@ -9,6 +10,7 @@ const LINKS: [label: string, href: string][] = [
   ['Bubudle', 'bubudle.html?mode=daily'],
   ...(KPOP ? [] : [['Utadle', 'utadle.html'], ['Versus', 'versus.html']] as [string, string][]),
   ...(KPOP ? [] : [['Album', 'album.html'] as [string, string]]),
+  ...(ACCOUNT_LINK ? [['Account', ACCOUNT_LINK] as [string, string]] : []),
   ['Stats', 'stats.html'],
   ...(KPOP ? [] : [['Voice guide', 'guide.html'] as [string, string]]),
   ['Changelog', 'changelog.html'],

@@ -11,6 +11,9 @@ html.nx .main > .container .ac-page .btn.btn-primary:not(.btn-xs) { background: 
 .ac-page .ac-said { font-weight: 700; }
 .ac-said:empty { display: none; }
 .ac-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+/* The site's button styles would show it anyway. */
+.ac-page .btn[hidden] { display: none !important; }
+.ac-acts + .ac-small { margin-top: 14px; }
 .ac-acts p { flex: 1 1 100%; margin: 0; }
 .ac-copies { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
 .ac-copies li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
