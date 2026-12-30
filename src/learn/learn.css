@@ -64,6 +64,8 @@ body:has(.lr-app) .lr-foot { display: none; }
 .no-ro .lr-line:not(.shown) .lr-ro, .no-en .lr-line:not(.shown) .lr-en { opacity: 0; }
 /* Always dark ink on a pale band: most singers' colours are too light for white text. */
 .lr-lit { background: var(--lit, none) no-repeat 0 0 / var(--p, 0%) 100%; border-radius: 4px; }
+/* An inline box stops at the big characters; the padding takes it up over the readings without moving the line. */
+.lr-jp:has(rt) .lr-lit { padding-top: .5em; }
 .lr-w { padding: 0; border-radius: 6px; text-decoration: underline dotted 2px color-mix(in oklab, var(--ink) 45%, transparent); text-underline-offset: 6px; }
 .lr-w.p { text-decoration: none; font-weight: 500; }
 .lr-w:hover { background: color-mix(in oklab, var(--ac) 22%, transparent); }
