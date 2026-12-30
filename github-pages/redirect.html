@@ -15,7 +15,8 @@
 // Progress is kept per address, so what was played here goes along the first time (src/moved.ts takes it in).
 (async () => {
   const to = '__TO__' + location.search;
-  let hash = location.hash;
+  // Only progress read here may go along, never some that came in a link.
+  let hash = location.hash.startsWith('#moved=') ? '' : location.hash;
   try {
     const saved = Object.fromEntries(Object.entries(localStorage));
     if (!saved.moved && (saved.hist || Object.keys(saved).some((k) => /^(bubudle-daily-|songguess-place-)|-selections$/.test(k)))) {
