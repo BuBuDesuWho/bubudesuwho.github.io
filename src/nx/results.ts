@@ -1,6 +1,6 @@
 import { buildResultShareText, scoreLines } from '../play-results';
 import { getDiffLabel, getSongTitle, state } from '../game';
-import { copyText, runInfo } from '../play-extras';
+import { copyText, runInfo, wonBySong } from '../play-extras';
 import { loadIndex } from '../config';
 import { EASE, reducedMotion } from '../motion';
 import { buildProgress, hasAnyPick, songStatus } from '../menu-discovery';
@@ -200,6 +200,7 @@ export function createResults(root: HTMLElement, hooks: ResultsHooks): Results {
       voices.append(li);
     }
     body.append(voices);
+    void wonBySong().then((won) => { if (won) voices.after(won); });
 
     const acts = make('div', 'nx-acts');
     acts.append(

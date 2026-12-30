@@ -1,0 +1,54 @@
+/* The album page (album-page.ts). Drawn with the site's own colour tokens, which
+   both looks set. */
+.al-page { font-size: 16px; padding-bottom: 40px; }
+.al-page h2 { font-size: 24px; margin: 28px 0 12px; }
+html.nx .al-page h2 { font-family: var(--disp); font-weight: 400; }
+.al-page a { color: inherit; }
+.al-lead { color: var(--text-muted); margin: 0; }
+.al-lead:empty { display: none; }
+.al-lead[role=status] { color: var(--text-base); font-weight: 700; margin-bottom: 6px; }
+.al-groups { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 18px; }
+.al-page .al-groups [aria-current].btn { background: var(--text-base) !important; color: var(--bg-base) !important; border-color: var(--text-base); }
+.al-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; margin-bottom: 18px; }
+.al-girls, .al-pics, .al-outfits, .al-lineup { list-style: none; margin: 0; padding: 0; display: grid; gap: 18px 14px; }
+.al-girls { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); }
+.al-pics { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); margin-top: 16px; }
+.al-outfits { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.al-tile { display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; text-decoration: none !important; cursor: pointer; border-radius: 12px; }
+.al-tile > span { display: block; }
+.al-tile :is(b, .al-got) { display: block; line-height: 1.35; }
+.al-got { color: var(--text-muted); font-size: 15px; font-variant-numeric: tabular-nums; }
+.al-tile > img, .al-tile > span > img { display: block; width: 100%; height: auto; aspect-ratio: 260 / 340; object-fit: cover; object-position: top; padding-top: 8px; margin-bottom: 6px; background: var(--bg-surface); border-radius: 12px; }
+.al-trio { display: flex; justify-content: center; height: 150px; overflow: hidden; margin-bottom: 6px; padding-top: 8px; background: var(--bg-surface); border-radius: 12px; }
+.al-trio img { height: 200px; width: auto; }
+.al-trio img + img { margin-left: -50px; }
+.al-tile:hover :is(img, .al-trio) { background-color: var(--bg-interactive); }
+.al-tile:hover .al-trio img { background: none; }
+.al-tile.on img { box-shadow: 0 0 0 4px var(--accent); }
+.al-tile:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+/* Not won yet: her outline, so there's something to look forward to and nothing given away. */
+.al-page img.locked { filter: brightness(0) invert(.77); }
+html.dark-mode .al-page img.locked { filter: brightness(0) invert(.4); }
+.al-tile > img.locked, .al-tile > span > img.locked { background: none; }
+
+.al-dialog { border: 0; padding: 0; margin: auto; background: var(--bg-base); color: var(--text-base); border-radius: 18px; max-width: min(980px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; }
+.al-dialog::backdrop { background: #160f28b0; }
+.al-sheet { padding: 22px 26px 26px; display: grid; gap: 12px; justify-items: start; }
+.al-sheet :is(p, h2) { margin: 0; }
+.al-close { position: absolute; top: 12px; right: 12px; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--bg-surface); color: inherit; font-size: 24px; line-height: 1; }
+.al-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.al-acts:empty { display: none; }
+.al-page .al-acts a.btn-primary { color: #fff; }
+html.nx .main > .container .al-acts .btn.btn-primary:not(.btn-xs) { background: var(--ac); color: #fff; }
+.al-dialog.one { width: 380px; }
+.al-dialog.one img { width: auto; height: min(420px, calc(100dvh - 260px)); justify-self: center; }
+.al-dialog.all { width: 980px; }
+.al-lineup { grid-template-columns: repeat(auto-fit, minmax(104px, 150px)); width: 100%; text-align: center; font-weight: 700; gap: 10px 4px; }
+.al-lineup img { display: block; width: 100%; height: auto; }
+
+@media (max-width: 760px) {
+  .al-girls { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 10px; }
+  .al-pics, .al-outfits { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .al-lineup { grid-template-columns: repeat(4, minmax(0, 1fr)); font-size: 14px; }
+  .al-sheet { padding: 18px 16px 20px; }
+}

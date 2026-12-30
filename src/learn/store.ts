@@ -63,15 +63,40 @@ export const today = (): string => {
 
 let cardsChanged = (): void => {};
 export const onCards = (fn: () => void): void => { cardsChanged = fn; };
-export const saveCards = (): void => { setStorage('learn-cards', JSON.stringify(store.cards)); cardsChanged(); };
+// Each save starts from what is stored now and changes only its own word or song, so two open tabs keep both's.
+/** Keep one word's card as it now is, or its absence. */
+export function saveCard(word: string): void {
+  const raw = getStorage('learn-cards');
+  const all = raw === null ? store.cards : parseCards(raw);
+  if (store.cards[word]) all[word] = store.cards[word];
+  else delete all[word];
+  store.cards = all;
+  setStorage('learn-cards', JSON.stringify(all));
+  cardsChanged();
+}
 export const saveView = (): void => { setStorage('learn-view', JSON.stringify(store.view)); };
-export const saveBest = (): void => { setStorage('learn-best', JSON.stringify(store.best)); progressed(); };
 
 let progressed = (): void => {};
 /** Called whenever a word is learned or a best round is beaten. */
 export const onProgress = (fn: () => void): void => { progressed = fn; };
 
+const savedBest = (): Record<string, number> =>
+  Object.fromEntries(Object.entries(saved<Record<string, number>>('learn-best', {})).filter(([, n]) => Number.isInteger(n)));
+
+export function beatBest(song: string, right: number): void {
+  store.best = { ...store.best, ...savedBest() };
+  store.best[song] = Math.max(right, store.best[song] ?? 0);
+  setStorage('learn-best', JSON.stringify(store.best));
+  progressed();
+}
+
+function savedKnown(): Set<string> {
+  const known = saved<unknown>('learn-known', []);
+  return new Set(Array.isArray(known) ? known : []);
+}
+
 export function setKnown(word: string, right: boolean): void {
+  if (getStorage('learn-known') !== null) store.known = savedKnown();
   if (right) store.known.add(word);
   else store.known.delete(word);
   setStorage('learn-known', JSON.stringify([...store.known]));
@@ -106,8 +131,6 @@ export function loadSaved(): void {
     song: typeof v.song === 'string' ? v.song : '', line: Number.isInteger(v.line) ? v.line! : 0,
     recent: Array.isArray(v.recent) ? v.recent.filter((id) => typeof id === 'string') : [],
   };
-  const known = saved<string[]>('learn-known', []);
-  store.known = new Set(Array.isArray(known) ? known : []);
-  const best = saved<Record<string, number>>('learn-best', {});
-  store.best = Object.fromEntries(Object.entries(best).filter(([, n]) => Number.isInteger(n)));
+  store.known = savedKnown();
+  store.best = savedBest();
 }

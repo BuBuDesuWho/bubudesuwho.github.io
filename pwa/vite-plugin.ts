@@ -16,6 +16,7 @@ const PAGE_ENTRIES: Record<string, string> = {
   'play.html': 'src/ui.ts',
   'extra.html': 'src/ui.ts',
   'learn.html': 'src/learn/page.ts',
+  'album.html': 'src/album-page.ts',
   'bubudle.html': 'src/bubudle.ts',
   'utadle.html': 'src/songguess.ts',
   'versus.html': 'src/versus.ts',

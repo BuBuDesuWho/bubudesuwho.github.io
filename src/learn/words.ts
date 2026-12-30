@@ -2,7 +2,7 @@ import { ICON } from '../nx/icons';
 import { button, h, written } from './dom';
 import { singersOf, type LearnSong, type Token } from './logic';
 import { singerFace } from './singers';
-import { saveCards, store, today } from './store';
+import { saveCard, store, today } from './store';
 import { openWord, setColumn } from './word';
 
 const PLUS = ICON.play.replace(/<path.*\/>/, '<path d="M12 5v14M5 12h14"/>');
@@ -19,7 +19,7 @@ export function wordsTab(stage: HTMLElement, column: HTMLElement, song: LearnSon
     const save = button('nx-round lr-add', '', () => {
       if (w in store.cards) delete store.cards[w];
       else store.cards[w] = { box: 0, due: today(), song: song.id, line };
-      saveCards();
+      saveCard(w);
       draw();
     });
     const draw = (): void => {

@@ -2,13 +2,13 @@ import { EASE, reducedMotion } from '../motion';
 import { ICON } from '../nx/icons';
 import { tintPage } from '../nx/tint';
 import { button, h, written } from './dom';
-import { wonPictures } from './album-page';
+import { wonPictures } from './album';
 import { coverArt, someSongs } from './home';
 import type { Keys } from './lines';
 import { answer, dayAfter, dueCards, later, nextDue, singersOf, type LearnLine } from './logic';
 import { standing } from './singers';
 import { quiet, say, sing } from './sound';
-import { getSong, saveCards, setKnown, store, today } from './store';
+import { getSong, saveCard, setKnown, store, today } from './store';
 
 const main = document.getElementById('learn')!;
 
@@ -41,6 +41,8 @@ export function cardsPage(failed: (e: unknown) => void): Keys {
     const word = queue[0];
     if (!word) { finish(); return; }
     const card = store.cards[word];
+    // Taken out in another tab.
+    if (!card) { queue = queue.slice(1); ask(); return; }
     const note = store.words[word];
     void getSong(card.song).then((song) => {
       if (location.hash !== '#cards') return;
@@ -52,14 +54,14 @@ export function cardsPage(failed: (e: unknown) => void): Keys {
       const play = button('nx-round lr-play', '', () => line && void sing(song.id, line, play), { html: ICON.play, 'aria-label': 'Hear the line', title: 'Hear the line (R)' });
       const mark = (knew: boolean): void => {
         quiet();
-        store.cards[word] = answer(store.cards[word], knew, today());
+        store.cards[word] = answer(card, knew, today());
         setKnown(word, knew);
-        saveCards();
+        saveCard(word);
         queue = queue.slice(1);
         if (!knew) { again.add(word); queue = later(queue, word); }
         ask();
       };
-      const drop = (): void => { quiet(); delete store.cards[word]; saveCards(); queue = queue.slice(1); ask(); };
+      const drop = (): void => { quiet(); delete store.cards[word]; saveCard(word); queue = queue.slice(1); ask(); };
 
       const head = h('h2', { class: 'lr-big', lang: 'ja' }, word);
       const back = h('div', { class: 'lr-back' });

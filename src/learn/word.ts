@@ -3,7 +3,7 @@ import * as player from '../player';
 import { button, h, written, type Kid } from './dom';
 import type { Token } from './logic';
 import { getDeck, quiet, say } from './sound';
-import { saveCards, store, titleOf, today } from './store';
+import { saveCard, store, titleOf, today } from './store';
 
 // What a word means. On a wide screen it has its own column beside the song;
 // elsewhere it's a sheet over the page.
@@ -58,7 +58,7 @@ export function saveButton(word: string, song: string, line: number, redraw: () 
   return button('nx-pill lr-save', on ? 'In your cards' : 'Add to cards', () => {
     if (on) delete store.cards[word];
     else store.cards[word] = { box: 0, due: today(), song, line };
-    saveCards();
+    saveCard(word);
     redraw();
   }, { 'aria-pressed': on, title: on ? 'Take it out of your cards' : undefined });
 }

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { exportProfileDoc, importProfileDoc, loadHistory, loadTries, MAX_TRY_LINES, saveHistory, saveTries, type TryPlay } from './storage';
+import { exportProfileDoc, importProfileDoc } from './profile';
+import { loadHistory, loadTries, MAX_TRY_LINES, saveHistory, saveTries, type TryPlay } from './storage';
 
 let store: Map<string, string>;
 /** Characters the browser would take. */

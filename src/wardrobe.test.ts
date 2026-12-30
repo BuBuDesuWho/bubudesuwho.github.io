@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { dress, goalsOf, prizes, reached, songOutfits, starting, unitOf, type Looks, type Song, type Wear } from './wardrobe';
+import { goalsOf, prizes, reached } from './learn/prizes';
+import { dress, dressPicked, songOutfits, starting, unitOf, type Looks, type Song } from './wardrobe';
+import type { Wear } from './album-save';
 
 const looks = JSON.parse(readFileSync('src/outfits.json', 'utf8')) as Record<string, Looks>;
 const art = JSON.parse(readFileSync('twitter/templates/outfit-art.json', 'utf8')) as Record<string, { face: number }>;
@@ -78,6 +80,29 @@ describe('dress', () => {
   });
 });
 
+describe('dressing only what was picked', () => {
+  const n = looks.nijigasaki;
+  const units = [{ name: 'DiverDiva', memberIds: [4, 5] }];
+  it('leaves everyone as usual when nothing was', () => {
+    expect(dressPicked(n, song('x'), [1, 4], nothing)).toEqual([undefined, undefined]);
+  });
+  it('puts her own picture first, whatever the rest wear', () => {
+    const hers = n.pictures[5][0];
+    expect(dressPicked(n, song('x'), [4, 5], { girls: { 'nijigasaki/5': hers }, outfits: {} })).toEqual([undefined, hers]);
+  });
+  it('wears a unit’s outfit in its own songs only, and the group’s in the rest', () => {
+    const wear: Wear = { girls: {}, outfits: { nijigasaki: 'suits', 'nijigasaki/DiverDiva': 'maids' } };
+    expect(dressPicked(n, song('x', 'nijigasaki', [4, 5]), [4], wear, units)).toEqual([n.sets.find((o) => o.id === 'maids')!.wear[4]]);
+    expect(dressPicked(n, song('x'), [4], wear, units)).toEqual([n.sets.find((o) => o.id === 'suits')!.wear[4]]);
+  });
+  it('dresses nobody in an outfit one of the line has no picture of', () => {
+    expect(dressPicked(n, song('x'), [1, 4], { girls: {}, outfits: { nijigasaki: 'maids' } })).toEqual([undefined, undefined]);
+  });
+  it('has nothing for a guest', () => {
+    expect(dressPicked(looks.aqours, song('x', 'aqours', [1, 11]), [11], { girls: {}, outfits: {} })).toEqual([undefined]);
+  });
+});
+
 describe('prizes', () => {
   const songs = [...some.map((id) => song(id, 'aqours')), song('solo', 'nijigasaki', [3]), song('trio', 'nijigasaki', [1, 3, 7])];
   const won = prizes(looks, songs);
@@ -93,7 +118,7 @@ describe('prizes', () => {
   });
   it('is the same every time', () => { expect([...prizes(looks, songs)]).toEqual([...won]); });
   it('gives every song a first picture before any song a second', () => {
-    const lots = Array.from({ length: 200 }, (_, i) => song(`s${i}`, 'aqours'));
+    const lots = Array.from({ length: 150 }, (_, i) => song(`s${i}`, 'aqours'));
     const got = [...prizes(looks, lots).values()];
     expect(got.every((g) => g[0].length === 1)).toBe(true);
     expect(got.some((g) => !g[1].length)).toBe(true);

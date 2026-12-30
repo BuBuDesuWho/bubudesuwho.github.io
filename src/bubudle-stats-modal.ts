@@ -25,6 +25,8 @@ export interface StatsModalOptions {
   showCountdown: boolean;
   /** Only once the daily on screen is finished: the card gives it away. */
   answer?: StatsModalAnswer;
+  /** What this solve won for the album, or null. It takes its place once it's known. */
+  won?: Promise<HTMLElement | null>;
   /** Deal the card and count the numbers up, right after an answer. */
   animate?: boolean;
   onShare?: (btn: HTMLButtonElement) => void;
@@ -192,6 +194,7 @@ export function openStatsModal(opts: StatsModalOptions): void {
 
   dialog.append(close, title, el('p', 'bbs-headline', headline(outcome)), ...(answer ? [answer.block] : []), tiles,
     el('h4', 'bbs-subhead', 'Guess distribution'), hist);
+  void opts.won?.then((won) => { if (won) tiles.before(won); });
 
   if (stats.archivePlayed > 0) {
     const plural = stats.archivePlayed === 1 ? 'day' : 'days';

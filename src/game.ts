@@ -907,6 +907,9 @@ export function songLineIndex(song: Pick<Song, 'slotsBase'>, slot: Pick<Slot, 'r
 interface Run { board: Slot[]; records: Map<number, HistRecord>; done: HistRecord[] }
 let run: Run | null = null;
 
+/** One go at the song on the board, or null before anything's been checked. */
+export const thisRun = (): object | null => (run?.board === state.slots ? run : null);
+
 /** What this run has put in the history so far. */
 export function runRecords(): HistRecord[] {
   return run?.board === state.slots ? [...run.done, ...run.records.values()] : [];

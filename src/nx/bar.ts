@@ -8,6 +8,7 @@ const LINKS: [label: string, href: string][] = [
   ['Songs', 'play.html'],
   ['Bubudle', 'bubudle.html?mode=daily'],
   ...(KPOP ? [] : [['Utadle', 'utadle.html'], ['Versus', 'versus.html']] as [string, string][]),
+  ...(KPOP ? [] : [['Album', 'album.html'] as [string, string]]),
   ['Stats', 'stats.html'],
   ...(KPOP ? [] : [['Voice guide', 'guide.html'] as [string, string]]),
   ['Changelog', 'changelog.html'],

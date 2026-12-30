@@ -63,6 +63,7 @@ export default defineConfig(({ command }) => ({
         guide: resolve(__dirname, 'guide.html'),
         extra: resolve(__dirname, 'extra.html'),
         learn: resolve(__dirname, 'learn.html'),
+        album: resolve(__dirname, 'album.html'),
       },
       output: {
         manualChunks(id: string) {

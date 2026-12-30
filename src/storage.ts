@@ -51,7 +51,7 @@ export interface HistRecord {
 // is marked inside the id ("yozora#3"): older builds drop a record with more
 // fields, but don't find that id and go by the name.
 type HistSlots = [number[], number[]][];
-type HistTuple = [string, string, HistSlots] | [string, string, HistSlots, string];
+export type HistTuple = [string, string, HistSlots] | [string, string, HistSlots, string];
 
 function readHistTuples(): HistTuple[] {
   const raw = getStorage('hist');
@@ -64,7 +64,7 @@ function readHistTuples(): HistTuple[] {
   }
 }
 
-function writeHistTuples(arr: HistTuple[]): boolean {
+export function writeHistTuples(arr: HistTuple[]): boolean {
   if (arr.length > MAXHIST) arr.splice(0, arr.length - MAXHIST);
   if (setStorage('hist', JSON.stringify(arr))) return true;
   // Out of quota: shed the oldest tenth and retry once rather than lose the
@@ -119,7 +119,7 @@ export interface TryPlay { date: string; songId: string; lines: TryLine[] }
 
 /** Lines kept over all plays, about 20 characters each. */
 export const MAX_TRY_LINES = 10000;
-const TRIES_KEY = 'first-tries';
+export const TRIES_KEY = 'first-tries';
 
 // On disk a time is whole hundredths of a second, -1 for none.
 type TryLineTuple = [number, number[], number[], number] | [number, number[], number[], number, 1];
@@ -139,7 +139,7 @@ function isTryTuple(entry: unknown): entry is TryTuple {
     Array.isArray(l) && typeof l[0] === 'number' && isNumberArray(l[1]) && isNumberArray(l[2]) && typeof l[3] === 'number');
 }
 
-function parseTryTuples(raw: string | null): TryTuple[] {
+export function parseTryTuples(raw: string | null): TryTuple[] {
   if (!raw) return [];
   try {
     const arr: unknown = JSON.parse(raw);
@@ -149,7 +149,7 @@ function parseTryTuples(raw: string | null): TryTuple[] {
   }
 }
 
-function writeTryTuples(arr: TryTuple[]): boolean {
+export function writeTryTuples(arr: TryTuple[]): boolean {
   let kept = 0;
   let first = arr.length;
   while (first > 0 && (kept += arr[first - 1][2].length) <= MAX_TRY_LINES) first--;
@@ -291,150 +291,11 @@ export function loadMasteryCache(): MasteryCacheEntry[] {
   }
 }
 
-// Profile backup — every key here is something we want to round-trip across
-// devices/reinstalls. Keys NOT listed (mastery-cache, buddy-pos/side/size/anim,
-// bubudle-current-*, bubudle-flags, sessionStorage) are intentionally excluded
-// because they're either derived, device-specific, or ephemeral.
-const PROFILE_STATIC_KEYS = new Set<string>([
-  // Player progress
-  'hist',
-  TRIES_KEY,
-  'whosings-results',
-  'favorite-member',
-  'bubudle-streak',
-  // Game preferences (play.html)
-  'autoscroll', 'arrows-seek', 'themed', 'hints', 'inline', 'diff', 'calls', 'callSFX', 'jpLyrics', 'both-scripts', 'lyrics',
-  'playbackRate',
-  // App-wide preferences
-  'theme', 'palette', 'volume', 'ui',
-  // Menu state
-  'group', 'sort', 'groupBy', 'groupBySubunit', 'menu-filter', 'fav-songs', 'select-layout', 'select-preview', 'nx-sizes',
-  // Learn page
-  'learn-cards', 'learn-view',
-  // Bubudle settings
-  'bubudle-mode', 'bubudle-diff', 'bubudle-sdiff', 'bubudle-daily-scope', 'bubudle-infinite-all',
-  'bubudle-count-progress',
-  // The extra page's own (see extra.ts)
-  'extra:hist', 'extra:group', 'extra:menu-filter', 'extra:fav-songs',
-]);
-
-function shouldExportKey(key: string): boolean {
-  if (PROFILE_STATIC_KEYS.has(key)) return true;
-  if (key.endsWith('-selections')) return true;          // <songId>-selections
-  if (key.endsWith('-checked')) return true;             // <songId>-checked
-  if (key.startsWith('bubudle-daily-')) return true;     // bubudle-daily-<scope>-<date>
-  if (key.startsWith('bubudle-subunits-')) return true;  // bubudle-subunits-<group>
-  return false;
-}
-
-export interface ProfileExport {
-  kind: 'bubudesuwho-profile';
-  version: 1;
-  exportedAt: string;
-  mode: 'anime' | 'kpop';
-  keyCount: number;
-  data: Record<string, string>;
-}
-
-export function exportProfileDoc(mode: 'anime' | 'kpop'): ProfileExport {
-  const data: Record<string, string> = {};
-  if (hasLocalStorage()) {
-    for (let i = 0; i < localStorage.length; i++) {
-      const key = localStorage.key(i);
-      if (!key || !shouldExportKey(key)) continue;
-      const value = localStorage.getItem(key);
-      if (value === null) continue;
-      data[key] = value;
-    }
-  }
-  return {
-    kind: 'bubudesuwho-profile',
-    version: 1,
-    exportedAt: new Date().toISOString(),
-    mode,
-    keyCount: Object.keys(data).length,
-    data,
-  };
-}
-
-export interface ProfileImportResult {
-  histAdded: number;
-  histSkipped: number;
-  /** Plays whose first tries were new to this device. */
-  triesAdded: number;
-  prefsReplaced: number;
-  ignored: number;
-}
-
-// Restore a profile backup. Plays (`hist`, first tries) are merged (dedupe by exact record); every
-// other allow-listed key is replaced with the imported value. Keys absent
-// from the import are left alone. Throws on schema mismatch so the UI can
-// surface a useful error.
-export function importProfileDoc(doc: unknown): ProfileImportResult {
-  if (!doc || typeof doc !== 'object') throw new Error('File is not a JSON object.');
-  const obj = doc as { kind?: unknown; data?: unknown };
-  if (obj.kind !== 'bubudesuwho-profile') throw new Error('Not a BubuDesuWho profile file.');
-  if (!obj.data || typeof obj.data !== 'object' || Array.isArray(obj.data)) {
-    throw new Error('Missing "data" object.');
-  }
-  const data = obj.data as Record<string, unknown>;
-
-  const result: ProfileImportResult = { histAdded: 0, histSkipped: 0, triesAdded: 0, prefsReplaced: 0, ignored: 0 };
-  for (const [key, value] of Object.entries(data)) {
-    if (typeof value !== 'string') { result.ignored++; continue; }
-    if (!shouldExportKey(key)) { result.ignored++; continue; }
-    if (key === 'hist') {
-      const merged = mergeHistRaw(value);
-      result.histAdded = merged.added;
-      result.histSkipped = merged.skipped;
-    } else if (key === TRIES_KEY) {
-      result.triesAdded = mergeTriesRaw(value);
-    } else {
-      setStorage(key, value);
-      result.prefsReplaced++;
-    }
-  }
-  return result;
-}
-
-function mergeHistRaw(incomingRaw: string): { added: number; skipped: number } {
-  let incoming: unknown;
-  try { incoming = JSON.parse(incomingRaw); }
-  catch { throw new Error('Bad hist payload (invalid JSON).'); }
-  if (!Array.isArray(incoming)) throw new Error('Bad hist payload (not an array).');
-
-  const existing = readHistTuples();
-  const seen = new Set(existing.map(e => JSON.stringify(e)));
-  let added = 0;
-  let skipped = 0;
-  for (const entry of incoming) {
-    if (!isHistTuple(entry)) throw new Error('Bad hist entry shape.');
-    const key = JSON.stringify(entry);
-    if (seen.has(key)) { skipped++; continue; }
-    seen.add(key);
-    existing.push(entry);
-    added++;
-  }
-  if (!writeHistTuples(existing)) throw new Error('Not enough storage space to save the imported plays.');
-  return { added, skipped };
-}
-
-function mergeTriesRaw(incomingRaw: string): number {
-  const all = parseTryTuples(getStorage(TRIES_KEY));
-  const seen = new Set(all.map((t) => JSON.stringify(t)));
-  const news = parseTryTuples(incomingRaw).filter((t) => !seen.has(JSON.stringify(t)));
-  if (!news.length) return 0;
-  // Trimming and the trend over time both read the order as play order.
-  const merged = [...all, ...news].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
-  if (!writeTryTuples(merged)) throw new Error('Not enough storage space to save the imported answer times.');
-  return news.length;
-}
-
 function isNumberArray(v: unknown): v is number[] {
   return Array.isArray(v) && v.every((n) => typeof n === 'number');
 }
 
-function isHistTuple(entry: unknown): entry is HistTuple {
+export function isHistTuple(entry: unknown): entry is HistTuple {
   if (!Array.isArray(entry) || (entry.length !== 3 && entry.length !== 4)) return false;
   const [date, songName, slots, songId] = entry;
   if (typeof date !== 'string' || typeof songName !== 'string' || !Array.isArray(slots)) return false;

@@ -3,13 +3,13 @@ import { ICON } from '../nx/icons';
 import { penlightWave } from '../penlights';
 import { getGroupColors } from '../game';
 import { getStorage, setStorage } from '../storage';
-import { nextPicture, wonPictures } from './album-page';
+import { nextPicture, wonPictures } from './album';
 import { button, h, written } from './dom';
 import type { Keys } from './lines';
 import { later, makeGaps, missed, parseRound, shuffled, singersOf, type LearnSong, type Round } from './logic';
 import { band, standing } from './singers';
 import { quiet, rateButton, sing } from './sound';
-import { progress, saveBest, saveCards, setKnown, store, today } from './store';
+import { beatBest, progress, saveCard, setKnown, store, today } from './store';
 import { saveButton, setColumn, tokenNodes } from './word';
 
 const ROUND = 10;
@@ -65,7 +65,7 @@ export function gapTab(stage: HTMLElement, song: LearnSong): Keys {
       if (!ok) {
         if (!round.missed.includes(token[2])) round.missed.push(token[2]);
         store.cards[token[2]] = missed(store.cards[token[2]], song.id, gap.line, today());
-        saveCards();
+        saveCard(token[2]);
         round.queue = later(round.queue, { ...gap, choices: shuffled(gap.choices), again: true });
       }
       keep();
@@ -126,7 +126,7 @@ export function gapTab(stage: HTMLElement, song: LearnSong): Keys {
     const full = round.of === ROUND;
     const before = store.best[song.id];
     const record = full && right > (before ?? 0);
-    if (record) { store.best[song.id] = right; saveBest(); }
+    if (record) beatBest(song.id, right);
     const lost = round.missed;
     const next = nextPicture(song.id, progress(song.id).known);
     const again = (only?: string[]) => () => { round = fresh(only); keep(); ask(); };

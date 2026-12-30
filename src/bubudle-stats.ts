@@ -94,3 +94,19 @@ export function loadScopeResults(scope: DailyScope): DatedResult[] {
   }
   return out;
 }
+
+/** Every finished daily in storage, whatever its scope. */
+export function loadAllResults(): { scope: string; result: DailyResult }[] {
+  if (!hasLocalStorage()) return [];
+  const out: { scope: string; result: DailyResult }[] = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i);
+    const scope = /^bubudle-daily-(.+)-\d{4}-\d{2}-\d{2}$/.exec(key ?? '')?.[1];
+    if (!key || !scope) continue;
+    try {
+      const result = JSON.parse(localStorage.getItem(key) ?? '') as DailyResult;
+      if (Array.isArray(result?.guesses)) out.push({ scope, result });
+    } catch { /* a corrupt day just doesn't count */ }
+  }
+  return out;
+}

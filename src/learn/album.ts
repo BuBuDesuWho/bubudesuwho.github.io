@@ -1,131 +1,94 @@
-import { getContentBase } from '../config';
-import { getGroup, parentGroupOf } from '../groups';
-import outfits from '../outfits.json';
-import { setStorage } from '../storage';
-import { progress, saved, store } from './store';
-import { dress, goalsOf, prizes, reached, starting, type Goal, type Looks, type Outfit, type Song, type Unit, type Wear } from './wardrobe';
+import { about, addFresh, has, homeGroup, loadAlbum, LOOKS, looksOf, pictureUrl, singerName, takeFresh, unitsOf, wearing, type HowTo } from '../album';
+import { loadIndex } from '../config';
+import { EASE, reducedMotion } from '../motion';
+import { dress, type Song } from '../wardrobe';
+import { h } from './dom';
+import { goalsOf, prizes, reached, type Goal } from './prizes';
+import { json, loadSaved, progress, store, studyData, titleOf } from './store';
 
-// The person's album: which pictures they have, and what they picked for everybody to wear.
-
-// Not every outfit has everybody, which the JSON's own type can't say in Outfit's terms.
-const LOOKS = outfits as object as Record<string, Looks>;
-const SAVED = 'learn-album';
+// What learning wins for the album (album.ts), and who stands on a song's lines.
 
 /** What wins a picture. */
-export interface Prize { song: string; goal: Goal; pics: string[]; done: boolean }
+interface Prize { song: string; goal: Goal; pics: string[]; done: boolean }
 
-/** `won` only ever grows: a word forgotten later, or a new song shuffling the prizes, takes nothing back. */
-const album = { won: new Set<string>(), fresh: [] as string[], wear: { girls: {}, outfits: {} } as Wear };
 let prizeOf = new Map<string, string[][]>();
-let start = new Set<string>();
-
-/** A group that only adds guests to another wears the other's outfits. */
-const homeGroup = (group: string): string => (LOOKS[group] ? group : parentGroupOf(group) ?? group);
-
-export const looksOf = (group: string): Looks => LOOKS[homeGroup(group)] ?? { sets: [], pictures: {} };
-
-/** A year isn't a unit anyone sings as. */
-export const unitsOf = (group: string): Unit[] => (getGroup(group)?.subunits ?? []).filter((u) => !/ years$/i.test(u.name));
 
 const songOf = (id: string): Song | undefined => {
   const s = store.list.find((x) => x.id === id);
   return s && { ...s, group: homeGroup(s.group) };
 };
 
-const keep = (): void => {
-  setStorage(SAVED, JSON.stringify({ won: [...album.won], fresh: album.fresh, wear: album.wear }));
-};
-
-export function loadAlbum(): void {
-  const strings = (x: unknown): string[] => (Array.isArray(x) ? x.filter((s): s is string => typeof s === 'string') : []);
-  const picks = (x: unknown): Record<string, string> => Object.fromEntries(Object.entries(x ?? {}).filter(([, v]) => typeof v === 'string'));
-  const was = saved<{ won?: unknown; fresh?: unknown; wear?: { girls?: unknown; outfits?: unknown } }>(SAVED, {});
-  album.won = new Set(strings(was.won));
-  album.fresh = strings(was.fresh);
-  album.wear = { girls: picks(was.wear?.girls), outfits: picks(was.wear?.outfits) };
+export function loadPrizes(): void {
+  loadAlbum();
   prizeOf = prizes(LOOKS, store.list.map((s) => songOf(s.id)!));
-  start = new Set(Object.values(LOOKS).flatMap((l) => [...starting(l)]));
 }
 
-export const has = (pic: string): boolean => start.has(pic) || album.won.has(pic);
-
-export function prizesOf(song: string): Prize[] {
+function prizesOf(song: string): Prize[] {
   const { known, of } = progress(song);
-  const won = prizeOf.get(song) ?? [];
-  return goalsOf(of).map((goal, i) => ({ song, goal, pics: won[i] ?? [], done: reached(goal, known, store.best[song] ?? 0) })).filter((p) => p.pics.length);
+  const goals = prizeOf.get(song) ?? [];
+  return goalsOf(of).map((goal, i) => ({ song, goal, pics: goals[i] ?? [], done: reached(goal, known, store.best[song] ?? 0) })).filter((p) => p.pics.length);
 }
 
 /** Adds every picture that what they know has won and they don't have yet. */
-export function claim(): void {
-  const got = store.list.flatMap((s) => prizesOf(s.id)).filter((p) => p.done).flatMap((p) => p.pics).filter((p) => !has(p));
-  if (!got.length) return;
-  for (const p of got) album.won.add(p);
-  album.fresh.push(...got);
-  keep();
-}
-
-export const hasFresh = (): boolean => album.fresh.length > 0;
-
-/** Pictures won and not shown yet. Showing them once is enough. */
-export function takeFresh(): string[] {
-  const all = album.fresh;
-  if (all.length) { album.fresh = []; keep(); }
-  return all;
-}
-
-export function howToWin(pic: string): Prize | undefined {
-  const song = [...prizeOf].find(([, goals]) => goals.some((g) => g.includes(pic)))?.[0];
-  return song ? prizesOf(song).find((p) => p.pics.includes(pic)) : undefined;
-}
-
-export const pictureUrl = (group: string, pic: string): string => `${getContentBase()}css/images/thumbs/cutouts/${homeGroup(group)}/${pic}.webp`;
+export const claim = (): void => addFresh(store.list.flatMap((s) => prizesOf(s.id)).filter((p) => p.done).flatMap((p) => p.pics));
 
 /** The picture of each of a song's singers, as they stand on one of its lines. */
 export function dressed(song: string, ids: number[]): (string | undefined)[] {
   const s = songOf(song);
   if (!s) return ids.map(() => undefined);
-  return dress(looksOf(s.group), s, ids, album.wear, unitsOf(s.group)).map((pic) => pic && pictureUrl(s.group, pic));
+  return dress(looksOf(s.group), s, ids, wearing(), unitsOf(s.group)).map((pic) => pic && pictureUrl(s.group, pic));
 }
 
-/** Who and what a picture shows. */
-export function about(pic: string): { group: string; id: number; outfit?: Outfit } {
-  for (const [group, { sets, pictures }] of Object.entries(LOOKS)) {
-    const id = Object.keys(pictures).find((m) => pictures[m].includes(pic));
-    if (id) return { group, id: Number(id), outfit: sets.find((o) => o.wear[id] === pic) };
+const nameOf = (pic: string): string => { const { group, id } = about(pic); return singerName(group, id); };
+
+/** Pictures just won, shown the once. Nothing when there are none. */
+export function wonPictures(): HTMLElement | null {
+  const pics = takeFresh();
+  if (!pics.length) return null;
+  const shown = pics.slice(0, 6);
+  const tiles = shown.map((pic) => {
+    const { group, id } = about(pic);
+    const img = h('img', { width: 260, height: 420, alt: '', src: pictureUrl(group, pic) });
+    return h('li', {}, h('a', { class: 'lr-pic', href: `album.html#${group}/${id}/${pic}` }, img, h('b', {}, nameOf(pic))));
+  });
+  if (!reducedMotion()) {
+    tiles.forEach((t, i) => t.animate([{ transform: 'perspective(900px) translateY(24px) rotateY(80deg)', opacity: 0 }, { transform: 'perspective(900px)', opacity: 1 }],
+      { duration: 480, delay: 150 + i * 90, easing: EASE.out, fill: 'backwards' }));
   }
-  throw new Error(`no picture ${pic}`);
+  return h('section', { class: 'lr-won' }, h('h2', {}, pics.length > 1 ? `You won ${pics.length} pictures` : 'You won a picture'), h('ul', { class: 'lr-pics' }, ...tiles),
+    pics.length > shown.length && h('a', { class: 'lr-link', href: `album.html#${about(pics[0]).group}` }, 'See them all in your album'));
 }
 
-// ─── What they wear ─────────────────────────────────────────────────
-/** `who` is `group/member`. */
-export const girlWears = (who: string): string | undefined => album.wear.girls[who];
-/** `who` is a group, or `group/unit`. */
-export const groupWears = (who: string): string | undefined => album.wear.outfits[who];
-
-const set = (picks: Record<string, string>, who: string, what?: string): void => {
-  if (what) picks[who] = what;
-  else delete picks[who];
-  keep();
-};
-export const wearGirl = (who: string, pic?: string): void => set(album.wear.girls, who, pic);
-export const wearGroup = (who: string, outfit?: string): void => set(album.wear.outfits, who, outfit);
-
-const inGroup = (group: string) => (who: string): boolean => who === group || who.startsWith(`${group}/`);
-export const anyPicked = (group: string): boolean => Object.keys({ ...album.wear.girls, ...album.wear.outfits }).some(inGroup(group));
-export function songsChoose(group: string): void {
-  for (const picks of [album.wear.girls, album.wear.outfits]) for (const who of Object.keys(picks).filter(inGroup(group))) delete picks[who];
-  keep();
+/** What still wins a picture in this song, nearest first; null once it's all won. */
+export function nextPicture(song: string, known: number): string | null {
+  const next = prizesOf(song).find((p) => !p.done && p.pics.some((pic) => !has(pic)));
+  if (!next) return null;
+  const names = [...new Set(next.pics.filter((pic) => !has(pic)).map(nameOf))];
+  const who = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0];
+  const more = next.goal.need - known;
+  return next.goal.kind === 'round' ? `Get ${next.goal.need} of 10 to win ${names.length > 1 ? 'pictures' : 'a picture'} of ${who}.`
+    : `Know ${more} more ${more === 1 ? 'word' : 'words'} from this song to win ${names.length > 1 ? 'pictures' : 'a picture'} of ${who}.`;
 }
 
-/** Whose songs an outfit can be picked for: units it dresses completely, and the group if it dresses most of them. */
-export function wearers(group: string, outfit: Outfit): { who: string; name: string; ids: number[] }[] {
-  const girls = Object.keys(looksOf(group).pictures).map(Number);
-  const inIt = girls.filter((id) => outfit.wear[id]);
-  return [
-    ...(inIt.length >= girls.length * 0.8 ? [{ who: group, name: getGroup(group)?.name ?? group, ids: inIt }] : []),
-    ...unitsOf(group).filter((u) => u.memberIds.every((id) => outfit.wear[id])).map((u) => ({ who: `${group}/${u.name}`, name: u.name, ids: u.memberIds })),
-  ];
+// ─── On the album page ──────────────────────────────────────────────
+/** For someone who learns here: counts what they know, then says how each picture left to learning is won. */
+export async function lessons(): Promise<(pic: string) => HowTo | undefined> {
+  loadSaved();
+  const [menu, list] = await Promise.all([loadIndex(), json<typeof store.list>('songs.json'), studyData()]);
+  store.index = new Map(menu.map((s) => [s.id, s]));
+  store.list = list;
+  loadPrizes();
+  claim();
+  const songOfPic = new Map([...prizeOf].flatMap(([song, goals]) => goals.flat().map((pic) => [pic, song] as const)));
+  return (pic) => {
+    const song = songOfPic.get(pic);
+    const prize = song && prizesOf(song).find((p) => p.pics.includes(pic));
+    if (!prize) return undefined;
+    const { goal } = prize;
+    const title = titleOf(prize.song);
+    return {
+      text: goal.kind === 'words' ? `Know ${goal.need} words from ${title}. You know ${progress(prize.song).known}.` : `Get ${goal.need} of 10 in Fill the gap for ${title}.`,
+      link: `learn.html#${prize.song}${goal.kind === 'round' ? '/gap' : ''}`, label: 'Open the song',
+    };
+  };
 }
-
-export const GROUP_ORDER = ['nijigasaki', 'aqours', 'liella', 'muse'];
-export const albumGroups = (): string[] => GROUP_ORDER.filter((g) => store.list.some((s) => homeGroup(s.group) === g));

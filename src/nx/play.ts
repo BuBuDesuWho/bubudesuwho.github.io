@@ -21,6 +21,7 @@ import { ICON } from './icons';
 import { buildPad, colorOf, memberFace, type Pad } from './pad';
 import { fitSize, isNormal, NORMAL, parseSizes, stepSize, type Sizes } from './play-size';
 import { buildRows, coveredIds, hasWords, nextOpen, passages, progressOf, type PlayRow } from './play-rows';
+import { warmWin } from '../win-start';
 import { createResults } from './results';
 import { tintPage } from './tint';
 
@@ -544,6 +545,7 @@ export function mountPlay(root: HTMLElement, hooks: PlayHooks): PlayView {
     if (rebuilt) celebrated = all;
     if (all && !celebrated) {
       celebrated = true;
+      warmWin();
       const song = state.song?.id;
       setTimeout(() => { if (shown && state.song?.id === song && !progressOf(visible()).open.length) results.open(); }, 700);
     } else if (!all) {

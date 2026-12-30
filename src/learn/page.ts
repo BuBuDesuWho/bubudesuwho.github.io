@@ -1,18 +1,18 @@
 import './learn.css';
+import { hasFresh, loadAlbum, singerName } from '../album';
 import { loadIndex } from '../config';
 import { setBarContent } from '../nx/bar';
 import { setGroupBase, tintPage } from '../nx/tint';
 import { initThemeToggle } from '../ui-about';
 import type { MenuSong } from '../types';
-import { claim, hasFresh, loadAlbum } from './album';
-import { albumPage } from './album-page';
+import { claim, loadPrizes } from './album';
 import { cardsPage } from './cards';
 import { h } from './dom';
 import { gapTab } from './gap';
 import { coverArt, home } from './home';
 import { linesTab, type Keys } from './lines';
 import { dueCards } from './logic';
-import { singerFace, singerName, warmPictures } from './singers';
+import { singerFace, warmPictures } from './singers';
 import { initSound, quiet, setDeck } from './sound';
 import { getSong, json, loadSaved, onCards, onProgress, openedSong, store, studyData, titleOf, today } from './store';
 import { closeWord, setColumn } from './word';
@@ -34,7 +34,7 @@ function drawBar(): void {
   setBarContent(
     h('a', { class: 'nx-pill', href: '#', 'aria-current': here.length < 2 || here.startsWith('#songs') ? 'page' : undefined }, 'Learn'),
     h('a', { class: 'nx-pill', href: '#cards', 'aria-current': here === '#cards' ? 'page' : undefined }, due ? `Cards (${due})` : 'Cards'),
-    h('a', { class: 'nx-pill', href: '#album', 'aria-current': here.startsWith('#album') ? 'page' : undefined }, 'Album'),
+    h('a', { class: 'nx-pill', href: 'album.html' }, 'Album'),
   );
 }
 
@@ -73,8 +73,6 @@ function route(): { id: string; tab: Tab; word?: string } {
   return { id, tab: tab === 'words' || tab === 'gap' ? tab : 'lines', word: word && decodeURIComponent(word) };
 }
 
-const usualGroup = (): string => store.list.find((s) => s.id === store.view.song)?.group ?? '';
-
 function show(): void {
   closeWord(false);
   quiet();
@@ -85,16 +83,11 @@ function show(): void {
   const { id, tab, word } = route();
   window.scrollTo(0, 0);
   setGroupBase(null);
-  const path = location.hash.slice(1).split('/').slice(1);
-  /** For the pages that count words: only if this is still the page wanted once they're in. */
-  const withWords = (draw: () => void): void => {
-    const here = location.hash;
-    studyData().then(() => { if (location.hash === here) draw(); }).catch(failed);
-  };
-  if (id === 'cards') withWords(() => { keys = cardsPage(failed); });
-  else if (id === 'album') withWords(() => albumPage(path, usualGroup()));
+  const group = location.hash.split('/')[1] ?? '';
+  if (id === 'cards') studyData().then(() => { if (location.hash === '#cards') keys = cardsPage(failed); }).catch(failed);
+  else if (id === 'album') location.replace(`album.html#${location.hash.slice(7)}`);
   else if (store.list.some((s) => s.id === id)) songPage(id, tab, word).catch(failed);
-  else home(main, id === 'songs' ? path[0] : '');
+  else home(main, id === 'songs' ? group : '');
 }
 
 function onKey(e: KeyboardEvent): void {
@@ -119,9 +112,11 @@ export async function initLearnPage(): Promise<void> {
   } catch (err) { failed(err); return; }
   addEventListener('hashchange', show);
   addEventListener('keydown', onKey);
+  // Back from the album, where they may have changed what everybody wears.
+  addEventListener('pageshow', (e) => { if (e.persisted) { loadAlbum(); show(); } });
   // A mouse click doesn't move focus to a button: Space would then press it again instead of pausing.
   for (const el of [main, sheet]) el.addEventListener('mousedown', (e) => { if ((e.target as Element).closest('button')) e.preventDefault(); });
-  loadAlbum();
+  loadPrizes();
   onProgress(claim);
   // What they already knew counts too.
   studyData().then(() => { claim(); if (location.hash.length < 2 && hasFresh()) show(); }, () => {});

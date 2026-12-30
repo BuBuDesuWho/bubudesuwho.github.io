@@ -1,4 +1,5 @@
 import { face, portraitFolders, portraitUrls } from '../bubudle-faces';
+import { singerName } from '../album';
 import { getContentBase } from '../config';
 import { getGroupColors } from '../game';
 import { memberName, parentGroupOf } from '../groups';
@@ -36,8 +37,6 @@ export function painter(el: HTMLElement, pieces: Piece[], group: string): (time:
     el.style.setProperty('--p', `${Math.min(100, ((time! - from) / (to - from)) * 100).toFixed(1)}%`);
   };
 }
-
-export const singerName = (group: string, id: number): string => memberName(group, id) ?? `#${id}`;
 
 const portraits = (group: string, id: number): string[] => {
   const parent = parentGroupOf(group);

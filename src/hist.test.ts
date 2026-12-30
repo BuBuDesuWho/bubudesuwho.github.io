@@ -2,8 +2,9 @@ import { describe, expect, it, beforeEach } from 'vitest';
 import { playResolver, isLineRight, isPerfectPlay, linePosition, gradePlay, histDate, formatHistDate, withoutRecords } from './hist';
 import {
   loadHistory, saveHistory, loadChoicesForSong, saveChoicesForSong,
-  exportProfileDoc, importProfileDoc, setStorage, type HistRecord,
+  setStorage, type HistRecord,
 } from './storage';
+import { exportProfileDoc, importProfileDoc } from './profile';
 import { parseStoredDate } from './achievements';
 
 // vitest runs in node with no localStorage: a minimal in-memory stub whose

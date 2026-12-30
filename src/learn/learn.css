@@ -41,41 +41,16 @@
 .lr-hero .lr-tools span { overflow: hidden; text-overflow: ellipsis; }
 .lr-got { color: var(--ink2); font-size: 15px; font-variant-numeric: tabular-nums; }
 
-/* the album */
-.lr-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; margin-bottom: 18px; }
-.lr-head .lr-lead { margin: 0; max-width: none; }
-.lr-girls, .lr-pics, .lr-outfits, .lr-lineup { list-style: none; margin: 0; padding: 0; display: grid; gap: 18px 14px; }
-.lr-girls { grid-auto-flow: column; grid-auto-columns: minmax(0, 160px); margin-bottom: 36px; }
-.lr-pics { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
-.lr-outfits { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); margin-top: 14px; }
-#learn :is(.lr-pic, .lr-outfit) { display: block; width: 100%; padding: 0; text-align: left; text-decoration: none; cursor: pointer; }
-:is(.lr-pic, .lr-outfit) > span { display: block; }
-:is(.lr-pic, .lr-outfit) :is(b, .lr-got) { display: block; line-height: 1.35; }
-.lr-pic img, .trio { background: var(--panel); border-radius: 12px; }
-.lr-pic img { display: block; width: 100%; height: auto; aspect-ratio: 260 / 340; object-fit: cover; object-position: top; padding-top: 8px; margin-bottom: 6px; }
-:is(.lr-pic, .lr-outfit):hover :is(img, .trio) { background-color: var(--panel2); }
-#learn .lr-pic.on img { box-shadow: 0 0 0 4px var(--ac); }
-.trio { display: flex; justify-content: center; height: 150px; overflow: hidden; margin-bottom: 6px; padding-top: 8px; }
-.trio img { height: 200px; width: auto; }
-.trio img + img { margin-left: -50px; }
-/* Not won yet: her outline, so there's something to look forward to and nothing given away. */
-#learn img.locked { filter: brightness(0) invert(.77); }
-html.dark-mode #learn img.locked { filter: brightness(0) invert(.36); }
-.lr-pic img.locked { background: none; }
+/* pictures just won */
+.lr-pics { list-style: none; margin: 0; padding: 0; display: grid; gap: 18px 14px; }
+#learn .lr-pic { display: block; text-decoration: none; }
+.lr-pic b { display: block; line-height: 1.35; }
+.lr-pic img { display: block; width: 100%; height: auto; aspect-ratio: 260 / 340; object-fit: cover; object-position: top; padding-top: 8px; margin-bottom: 6px; background: var(--panel); border-radius: 12px; }
+.lr-pic:hover img { background-color: var(--panel2); }
 .lr-won { margin: 0 0 32px; }
 #learn .lr-won h2 { margin-bottom: 12px; }
 .lr-won .lr-pics { grid-template-columns: repeat(6, minmax(0, 150px)); }
 .lr-won .lr-link { display: inline-block; margin-top: 8px; }
-.lr-dialog { border: 0; padding: 0; margin: auto; background: var(--ground); color: var(--ink); border-radius: 18px; max-width: min(980px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; }
-.lr-dialog::backdrop { background: #160f28b0; }
-.lr-sheet { padding: 22px 26px 26px; display: grid; gap: 12px; justify-items: start; }
-.lr-sheet .lr-close { position: absolute; top: 14px; right: 14px; }
-.lr-sheet p { margin: 0; }
-.lr-dialog.one { width: 380px; }
-.lr-dialog.one img { width: auto; height: min(420px, calc(100dvh - 260px)); justify-self: center; }
-.lr-lineup { grid-template-columns: repeat(auto-fit, minmax(104px, 150px)); width: 100%; text-align: center; font-weight: 700; gap: 10px 4px; }
-.lr-lineup img { display: block; width: 100%; height: auto; }
-.lr-dialog.all { width: 980px; }
 
 /* a song: its case and singers, the lyrics, the word, the player */
 #learn:has(.lr-app) { max-width: none; padding: 0; }
@@ -266,7 +241,6 @@ button.lr-word:hover b { text-decoration: underline dotted 2px; text-underline-o
 .lr-foot { max-width: 1500px; margin: 0 auto; padding: 0 28px 32px; color: var(--ink2); font-size: 14px; }
 
 @media (max-width: 1160px) {
-  .lr-girls { grid-auto-flow: row; grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .lr-app { grid-template-columns: 240px minmax(0, 1fr); }
   .lr-app.gap { grid-template-columns: 240px minmax(0, 1fr); }
   .lr-col { display: none; }
@@ -291,11 +265,7 @@ button.lr-word:hover b { text-decoration: underline dotted 2px; text-underline-o
   #learn .lr-search { width: 100%; }
   /* Under a thumb: one row that slides, whatever the number of groups. */
   .lr-filter { flex-wrap: nowrap; overflow-x: auto; margin-inline: -14px; padding-inline: 14px; scrollbar-width: none; max-width: 100vw; }
-  .lr-girls { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 10px; }
-  .lr-pics, .lr-outfits { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .lr-won .lr-pics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .lr-lineup { grid-template-columns: repeat(4, minmax(0, 1fr)); font-size: 14px; }
-  .lr-sheet { padding: 18px 16px 20px; }
 
   .lr-app, .lr-app.gap { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); }
   .lr-side { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 8px 12px; align-items: center; padding: 2px 14px 8px; overflow: visible; }

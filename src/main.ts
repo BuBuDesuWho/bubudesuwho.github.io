@@ -38,7 +38,7 @@ initUiMode();
 // Favorite-member buddy portrait (every page, no-op when no favorite set).
 initBuddy();
 
-// The Voice Guide only has Love-Live dossiers and Utadle is Love Live only, so
+// The Voice Guide only has Love-Live dossiers, and Utadle, Versus and the album are Love Live only, so
 // hide their nav links on the kpop build (the sidebar partial is shared by both modes).
 if (import.meta.env.VITE_APP_MODE === 'kpop') {
   document.querySelectorAll('.guide-nav-link, .anime-only-nav-link').forEach(el => {
@@ -61,12 +61,14 @@ const path = location.pathname;
 // need it, so play.html is the only page that statically loads it.
 if (path.endsWith('play.html') || IS_EXTRA) {
   import('./ui').then(m => m.initPlayPage()).catch(startFailed);
-} else if (/\/learn(\.html)?$/.test(path)) {
+} else if (import.meta.env.VITE_APP_MODE !== 'kpop' && /\/learn(\.html)?$/.test(path)) {
   import('./learn/page').then(m => m.initLearnPage()).catch(startFailed);
 } else if (path.endsWith('bubudle.html')) {
   import('./bubudle').then(m => m.initBubudlePage()).catch(startFailed);
 } else if (path.endsWith('utadle.html')) {
   import('./songguess').then(m => m.initSongGuessPage()).catch(startFailed);
+} else if (import.meta.env.VITE_APP_MODE !== 'kpop' && /\/album(\.html)?$/.test(path)) {
+  import('./album-page').then(m => m.initAlbumPage()).catch(startFailed);
 } else if (path.endsWith('versus.html')) {
   import('./versus').then(m => m.initVersusPage()).catch(startFailed);
 } else if (path.endsWith('submission.html')) {

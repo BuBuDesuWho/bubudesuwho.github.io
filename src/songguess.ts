@@ -23,6 +23,7 @@ import { RoundState, RoundStatus, buildShareText, dailyStats, gradeGuess, loadRo
 import {
   NO_UNITS, RunSettings, RunState, buildRunShareText, cycleUnit, loadBest, loadRun, newRun, nextSong, recordBest, runOver, runPool, runScore, sameSettings, saveRun,
 } from './songguess-run';
+import { startWin } from './win-start';
 import { Strip, clipLevels, loadEnvelope, mountStrip } from './songguess-viz';
 import './songguess.css';
 
@@ -47,6 +48,8 @@ interface Board {
   round: RoundState;
   /** Seed of the clip strip's shape. */
   wave: string;
+  /** What naming the song won for the album; only for a daily solved on this visit. */
+  won?: Promise<HTMLElement | null>;
 }
 
 let songs: GuessSong[] = [];
@@ -513,6 +516,9 @@ function showAnswer(b: Board, status: RoundStatus, animate: boolean): void {
     setCoverSrc(cover, b.song.cover);
   }
   $('sg-copied').textContent = '';
+  $('sg-won').replaceChildren();
+  // Today's goes in the stats, which open by themselves; an older day's don't.
+  if (b.date !== currentDateEst()) void b.won?.then((won) => { if (won && board === b) $('sg-won').replaceChildren(won); });
   showDiscCover(b.song.cover ?? null, animate);
   tintPage(b.song.id);
   const result = $('sg-result');
@@ -540,6 +546,7 @@ function update(next: RoundState): void {
     saveRound(b.kind, b.date, next);
   }
   const after = roundStatus(next);
+  if (before === 'playing' && after === 'won' && b.tab !== 'endless') b.won = startWin({ game: 'utadle', song: b.song.id }, b);
   render(before === 'playing' && after !== 'playing');
   renderStreak();
   if (before === 'playing' && after !== 'playing') {
@@ -714,6 +721,7 @@ function showStats(animate: boolean): void {
     outcome: status === 'won' ? b.round.guesses.length : status === 'lost' ? 'X' : null,
     showCountdown: b.date === today,
     animate,
+    won: b.date === today ? b.won : undefined,
     onShare: status === 'playing' ? undefined : (btn) => void share().then((said) => { if (said) btn.textContent = said.startsWith('Copied') ? 'Copied' : 'Copy failed'; }),
     onPractice: () => void openEndless(),
     practiceLabel: 'Keep playing (Endless)',

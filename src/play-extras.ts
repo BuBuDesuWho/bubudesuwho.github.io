@@ -11,14 +11,15 @@ import * as player from './player';
 import { prefs } from './prefs';
 import { loadHistory } from './storage';
 import { loadIndex } from './config';
-import { playResolver, withoutRecords, type PlayResolver } from './hist';
+import { isPerfectPlay, playResolver, withoutRecords, type PlayResolver } from './hist';
 import { trapTab } from './focus-trap';
 import { countUp, EASE, reducedMotion } from './motion';
 import { penlightWave } from './penlights';
 import { setPressed } from './a11y';
 import { uiMode } from './ui-mode';
+import { startWin } from './win-start';
 import {
-  state, changed, checkChoices, getDiffLabel, getSongTitle, getGroupColors, runRecords,
+  state, changed, checkChoices, getDiffLabel, getSongTitle, getGroupColors, runRecords, thisRun,
 } from './game';
 import {
   scoreLines, bestFromHistory, buildResultShareText, SongResult,
@@ -94,6 +95,14 @@ export function onSongSelected(): void {
 function bestBefore(total: number): number | null {
   const id = state.song?.id;
   return bestFromHistory(withoutRecords(loadHistory(), runRecords()).filter((r) => songOf?.(r)?.id === id), total);
+}
+
+/** What clearing the song on the board won. The same answer however often the results are opened. */
+export async function wonBySong(): Promise<HTMLElement | null> {
+  const id = state.song?.id;
+  if (!id || !state.recordProgress) return null;
+  const again = withoutRecords(loadHistory(), runRecords()).some((r) => isPerfectPlay(r) && r.slots.length > 1 && songOf?.(r)?.id === id);
+  return startWin({ game: 'play', song: id, again }, thisRun() ?? state.slots);
 }
 
 export function onTick(time: number, didSeek: boolean): void {
@@ -359,7 +368,9 @@ function showResults(): void {
     if (firstPlayAt !== null) badge(`Time ${toTimeStr((Date.now() - firstPlayAt) / 1000)}`, 'px-badge-plain');
     body.append(badges);
 
-    body.append(gridEl(result), membersEl(result));
+    const grid = gridEl(result);
+    body.append(grid, membersEl(result));
+    if (result.total > 0 && result.correct === result.total) void wonBySong().then((won) => { if (won) grid.before(won); });
     body.append(actionsEl(song, result, newBest));
   }));
   showOverlay(el);

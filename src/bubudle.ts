@@ -43,6 +43,8 @@ import { revealBoard, shake, type RevealOutcome } from './bubudle-reveal';
 import { karaokeReset, karaokeUpdate } from './bubudle-karaoke';
 import { clearPenlights, penlightWave } from './penlights';
 import { EASE, reducedMotion } from './motion';
+import { ALBUM_KEY, parseAlbum } from './album-save';
+import { startWin } from './win-start';
 import { drawStage, markGroupTab, mountGroupTabs, mountStage, setClipProgress, type StageSinger } from './nx/bubudle-stage';
 import { setWallWhenIdle } from './nx/cover-wall';
 import { setGroupBase } from './nx/tint';
@@ -71,14 +73,32 @@ function portraitsFor(id: number): string[] {
   return portraitUrls(CONTENT_BASE, portraitFolders(state.group, parentGroupOf(state.group), bubudleGroup, inParentGroup(id)), id);
 }
 
+/** What they picked in the album for the singers to wear, once it's in. */
+let wornBy: typeof import('./album').wornBy | null = null;
+
+/** Only someone who has picked something loads the album, and never in the way of the board. */
+function loadWorn(): void {
+  const { girls, outfits } = parseAlbum(getStorage(ALBUM_KEY)).wear;
+  wornBy = null;
+  if (!Object.keys(girls).length && !Object.keys(outfits).length) return;
+  const load = () => import('./album').then((m) => {
+    m.loadAlbum();
+    wornBy = m.wornBy;
+    if (ended) syncStage(false);
+  }, () => {});
+  if ('requestIdleCallback' in window) requestIdleCallback(load, { timeout: 3000 });
+  else setTimeout(load, 1500);
+}
+
 /** The answer's singers as the stats dialog's cards: cutout, else portrait, else initial. */
 function answerCards(c: LyricCandidate): CardSinger[] {
   const colors = getGroupColors(state.group);
-  return c.ans.map((id) => ({
+  const worn = wornBy?.({ id: c.song.id, group: state.group, singers: songSingers }, c.ans) ?? [];
+  return c.ans.map((id, i) => ({
     id,
     name: MEMBER_MAPPING[state.group]?.[id] ?? `#${id}`,
     color: colors[id],
-    art: APP_MODE === 'kpop' ? [] : [...cutoutUrls(CONTENT_BASE, inParentGroup(id) ? parentGroupOf(state.group)! : state.group, id, dailyDate), ...portraitsFor(id)],
+    art: APP_MODE === 'kpop' ? [] : [worn[i], ...cutoutUrls(CONTENT_BASE, inParentGroup(id) ? parentGroupOf(state.group)! : state.group, id, dailyDate), ...portraitsFor(id)].filter((url): url is string => !!url),
   }));
 }
 
@@ -571,6 +591,12 @@ export async function initBubudlePage(): Promise<void> {
   document.getElementById('bubudle-skip-bottom')!.addEventListener('click', skipAnswer);
   document.getElementById('bubudle-next-bottom')!.addEventListener('click', () => pickRandom());
   document.getElementById('bubudle-share')?.addEventListener('click', () => shareDailyResult());
+  if (import.meta.env.VITE_APP_MODE !== 'kpop') {
+    loadWorn();
+    // Back from the album, or it's open in another tab.
+    addEventListener('pageshow', (e) => { if (e.persisted) loadWorn(); });
+    addEventListener('storage', (e) => { if (e.key === ALBUM_KEY) loadWorn(); });
+  }
   document.getElementById('bubudle-daily-stats')?.addEventListener('click', () => showDailyStats());
   document.getElementById('bubudle-daily-prev')?.addEventListener('click', () => stepDailyDate(-1));
   document.getElementById('bubudle-daily-next')?.addEventListener('click', () => stepDailyDate(1));
@@ -1478,6 +1504,10 @@ function persistDailyResult(correct: boolean): void {
   }
 }
 
+/** The daily solved on this visit, and what it won. */
+let solved: { daily: string; won: Promise<HTMLElement | null> } | null = null;
+const dailyKey = (): string => `${scopeKey(dailyScope)} ${dailyDate}`;
+
 function showDailyStats(animate = false): void {
   const saved = loadDailyResult(dailyScope, dailyDate);
   // The board ignores a result saved for another song, so its stats do too.
@@ -1498,6 +1528,7 @@ function showDailyStats(animate = false): void {
       },
     } : undefined,
     animate,
+    won: finished && solved?.daily === dailyKey() ? solved.won : undefined,
     stats: computeDailyStats(results, currentDateEst()),
     outcome,
     showCountdown: !isPastDaily(),
@@ -1607,7 +1638,11 @@ function checkAnswer(): void {
     persistDailyResult(true);
     dailyResultCorrect = true;
     updateShareButton();
-    if (bubudleMode === 'daily') showDailyStatsSoon();
+    if (bubudleMode === 'daily') {
+      const daily = dailyKey();
+      solved = { daily, won: startWin({ game: 'bubudle', song: current.song.id }, daily) };
+      showDailyStatsSoon();
+    }
 
     document.getElementById('bubudle-check-bottom')!.style.display = 'none';
     document.getElementById('bubudle-skip-bottom')!.style.display = 'none';

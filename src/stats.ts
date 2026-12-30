@@ -1,7 +1,8 @@
 import { loadIndex, contentUrl } from './config';
 import { buildMenu } from './ui-menu';
 import { initThemeToggle } from './ui-about';
-import { loadHistory, HistRecord, saveMasteryCache, masteryPct, exportProfileDoc, importProfileDoc, loadWhosingsResults, WhosingsResults, WhosingsRun } from './storage';
+import { loadHistory, HistRecord, saveMasteryCache, masteryPct, loadWhosingsResults, WhosingsResults, WhosingsRun } from './storage';
+import { exportProfileDoc, importProfileDoc } from './profile';
 import { canonicalMember, getGroup, isExcludedFrom } from './groups';
 import { getGroupColor } from './labels';
 import { MenuSong, GroupName } from './types';
@@ -143,6 +144,7 @@ function wireProfileIO(): void {
       const parts: string[] = [];
       if (result.histAdded > 0) parts.push(`${result.histAdded} new plays`);
       if (result.triesAdded > 0) parts.push(`answer times from ${result.triesAdded} play${result.triesAdded === 1 ? '' : 's'}`);
+      if (result.picturesAdded > 0) parts.push(`${result.picturesAdded} picture${result.picturesAdded === 1 ? '' : 's'}`);
       if (result.prefsReplaced > 0) parts.push(`${result.prefsReplaced} setting${result.prefsReplaced === 1 ? '' : 's'}`);
       const histTail = result.histSkipped > 0 ? ` (${result.histSkipped} duplicate plays skipped)` : '';
 
