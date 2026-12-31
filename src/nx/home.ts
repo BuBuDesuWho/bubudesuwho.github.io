@@ -6,7 +6,7 @@ import { loadHistory, setStorage } from '../storage';
 import { whenThemesReady } from '../song-theme';
 import { menuGroups } from '../ui-menu';
 import { setCoverSrc } from '../thumbs';
-import { getFavorite } from '../favorite';
+import { favoriteIn } from '../favorite';
 import { faceClass } from '../front-girls';
 import { colourVars, tintPage } from './tint';
 
@@ -136,10 +136,9 @@ function groupCard(slug: string, name: string, icon: string, songs: MenuSong[], 
 async function fillCards(cards: HTMLElement): Promise<void> {
   const { groupFront, loadAlbum, ownPicture, pictureUrl } = await import('../album');
   loadAlbum();
-  const fav = getFavorite();
   for (const card of cards.querySelectorAll<HTMLElement>('.girls')) {
     const group = card.dataset.group!;
-    card.querySelector('.crowd')!.append(...groupFront(group, fav?.group === group ? fav.id : undefined).map((id) => {
+    card.querySelector('.crowd')!.append(...groupFront(group, favoriteIn(group)?.id).map((id) => {
       const img = el('img');
       img.alt = '';
       img.loading = 'lazy';

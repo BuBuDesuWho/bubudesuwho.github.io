@@ -1,7 +1,7 @@
 /* Song select in the new look. */
 #nx-select { user-select: none; -webkit-user-select: none; }
 #nx-select * { user-select: none; -webkit-user-select: none; }
-#nx-select [hidden] { display: none !important; }
+#nx-select[hidden], #nx-select [hidden] { display: none !important; }
 
 /* groups and search: in the bar on a wide screen, a row of their own below that */
 .nxs-head { display: flex; gap: 8px; padding: 2px 28px 8px; flex: none; }

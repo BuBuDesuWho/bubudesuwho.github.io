@@ -405,14 +405,15 @@ html.nx .px-keys kbd { background: var(--panel2); border-color: var(--line); col
   .nx-ln.sel { padding-block: 12px; }
   .nx-ln.sel .ly { font-size: calc(18px * var(--ts, 1)); }
   .nx-fc.bf-face { width: 34px; height: 34px; }
-  .nx-stage { margin: 0 12px; padding: 12px 14px; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px 14px; min-height: 0; }
-  .nx-stage .num { font-size: 50px; }
-  .nx-stage .num small { font-size: 12px; margin-top: 4px; }
-  .nx-stage h2 { font-size: 18px; }
-  .nx-stage p { font-size: 14px; margin-top: 2px; line-height: 1.3; }
-  .nx-stage.ok p { font-size: 15px; }
-  .nx-play .nx-hear { grid-column: 1 / -1; order: 5; height: 46px; justify-content: center; }
-  .nx-lines.blocks { padding: 14px 12px 20px; }
+  /* One row, so the lines keep the screen. The singers are on the line itself, just under it. */
+  .nx-stage { margin: 0 12px; padding: 8px 8px 8px 14px; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; min-height: 0; }
+  .nx-stage .num { font-size: 32px; min-width: 0; }
+  .nx-stage .num small { font-size: 12px; margin-top: 3px; }
+  .nx-stage h2 { font-size: 14px; white-space: nowrap; }
+  .nx-stage :is(.nx-who, p) { display: none; }
+  .nx-stage.ok p { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 14px; margin-top: 2px; line-height: 1.3; }
+  .nx-play .nx-hear { height: 46px; padding: 0 16px 0 10px; gap: 4px; }
+  .nx-lines.blocks { padding: 8px 12px 20px; }
   .nx-passage { grid-template-columns: minmax(0, 1fr); gap: 4px; margin-bottom: 14px; }
   .nx-passage .tm { padding: 0; }
   .nx-bl { height: 54px; width: max(72px, calc(var(--d) * 15px)); padding: 0 8px; }
@@ -514,10 +515,10 @@ html.nx .px-keys kbd { background: var(--panel2); border-color: var(--line); col
   .nx-ln.sel { grid-template-columns: minmax(0, 1fr) auto auto; padding-block: 8px; }
   .nx-ln.sel .ly { font-size: calc(17px * var(--ts, 1)); }
   .nx-stage { margin: 0 10px; padding: 8px 12px; min-height: 0; gap: 4px 12px; grid-template-columns: auto minmax(0, 1fr) auto; }
-  .nx-stage .num { font-size: 36px; }
-  .nx-stage .num small, .nx-stage p { display: none; }
+  .nx-stage .num { font-size: 32px; min-width: 0; }
+  .nx-stage :is(.num small, p, .nx-who) { display: none; }
   .nx-stage h2 { font-size: 16px; }
-  .nx-play .nx-hear { grid-column: 1 / -1; order: 5; height: 40px; justify-content: center; }
+  .nx-play .nx-hear { height: 40px; padding: 0 14px 0 8px; gap: 4px; }
   .nx-dock { grid-area: 1 / 2 / 3 / 3; align-content: end; overflow: hidden; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; padding: 26px 10px 8px; border-radius: 14px 0 0 0; }
   .nx-seek { top: 0; }
   .nx-pad-host { grid-column: 1 / -1; order: -1; min-width: 0; }

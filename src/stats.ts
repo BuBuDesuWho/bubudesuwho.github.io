@@ -8,7 +8,7 @@ import { backupName, exportProfileDoc, importProfileDoc } from './profile';
 import { canonicalMember, getGroup, isExcludedFrom, parentGroupOf } from './groups';
 import { getGroupColor } from './labels';
 import { MenuSong, GroupName } from './types';
-import { getFavorite, setFavorite, clearFavorite } from './favorite';
+import { getFavorite, isFavorite, setFavorite, clearFavorite } from './favorite';
 import { resetBuddy } from './buddy';
 import { drawDials, renderProgress } from './stats-progress';
 import { renderTries } from './stats-tries';
@@ -385,8 +385,7 @@ function buildDial(s: MemberStat, mode: MasteryMode): HTMLElement {
   tile.style.setProperty('--c', s.color);
   tile.dataset.group = s.group;
   tile.dataset.id = String(s.id);
-  const fav = getFavorite();
-  if (fav && fav.group === s.group && fav.id === s.id) tile.classList.add('is-favorite');
+  if (isFavorite(s.group, s.id)) tile.classList.add('is-favorite');
   tile.setAttribute('aria-label', `${s.name} (${s.groupName}) — ${pct}% (${num} of ${denom})`);
   tile.title = `${s.name} · ${s.groupName}\n${pct}% · ${num}/${denom}`;
 
@@ -451,16 +450,12 @@ function buildDial(s: MemberStat, mode: MasteryMode): HTMLElement {
 }
 
 function toggleFavorite(group: GroupName, id: number): void {
-  const current = getFavorite();
-  const isCurrent = !!current && current.group === group && current.id === id;
-  if (isCurrent) clearFavorite();
+  if (isFavorite(group, id)) clearFavorite(group);
   else setFavorite(group, id);
-  // Re-sync every dial across both strips so only the active favorite is lit.
+  // Re-sync every dial across both strips so only each group's favorite is lit.
   const dials = document.querySelectorAll<HTMLElement>('.member-dial');
   dials.forEach(d => {
-    const g = d.dataset.group;
-    const i = Number(d.dataset.id);
-    const active = !isCurrent && g === group && i === id;
+    const active = isFavorite(d.dataset.group!, Number(d.dataset.id));
     d.classList.toggle('is-favorite', active);
     const btn = d.querySelector<HTMLButtonElement>('.member-fav');
     if (btn) btn.setAttribute('aria-pressed', active ? 'true' : 'false');

@@ -4,7 +4,7 @@ import { MEMBER_COLUMNS, MEMBER_NICKNAMES } from './bubudle-config';
 import { cutoutUrls } from './bubudle-card';
 import { FaceInfo, decorateMemberButton, face, portraitUrls } from './bubudle-faces';
 import { currentDateEst } from './bubudle-daily';
-import { getFavorite } from './favorite';
+import { getFavorites } from './favorite';
 import { addMarks, versusMarks } from './feat-marks';
 import { audioSources } from './game';
 import { MEMBER_COLORS, groupLabel, memberName } from './groups';
@@ -71,12 +71,12 @@ function roster(group: VersusGroup): number[] {
 
 const groupsIn = (s: VersusScope): readonly VersusGroup[] => (s === 'all' ? VERSUS_GROUPS : [s]);
 
-/** Your favourite member if this match has her group, else whoever you had, else someone from it. */
+/** Your favourite from a group in this match, the last one picked first, else whoever you had, else someone from it. */
 function defaultMember(s: VersusScope): Member {
   const inPlay = (m: { group: string; id: number } | null): m is Member =>
     !!m && (groupsIn(s) as readonly string[]).includes(m.group) && roster(m.group as VersusGroup).includes(m.id);
-  const fav = getFavorite();
-  if (inPlay(fav)) return fav;
+  const fav = getFavorites().find(inPlay);
+  if (fav) return fav;
   if (inPlay(me)) return me;
   const group = groupsIn(s)[0];
   return { group, id: roster(group)[0] };

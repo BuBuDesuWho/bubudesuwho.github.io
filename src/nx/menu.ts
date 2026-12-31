@@ -1,6 +1,6 @@
 import './menu.css';
 import { ACCOUNT_LINK } from '../account-link';
-import { getFavorite } from '../favorite';
+import { favoriteIn, getFavorite } from '../favorite';
 import { getStorage, onSaved, setOnLeaving, setStorage } from '../storage';
 import { setCoverSrc } from '../thumbs';
 import { PAGE_ICON } from './icons';
@@ -69,7 +69,7 @@ function groups(): Group[] {
 }
 
 let press: ((slug: string) => void) | null = null;
-/** What a group's logo does on a page that has groups of its own. Elsewhere it goes to that group's songs. */
+/** What a group's logo does on a page that has groups of its own. Elsewhere it only changes the menu. */
 export function setGroupPress(fn: ((slug: string) => void) | null): void { press = fn; redraw(); }
 
 /** A page showing something other than the saved group: '' for every group at once. */
@@ -128,7 +128,7 @@ function tile([key, label, href]: Page, group: string, hosts: Host[] | undefined
 }
 
 function castPanel(list: Group[], group: string, now: StatusOf): string {
-  const cast = castFor(group, getFavorite());
+  const cast = castFor(group, favoriteIn(group));
   return `<div class="nxm-cast">${GAMES.map((page) => tile(page, group, cast?.[page[0] as Slot], now)).join('')}</div>
     ${logos(list, showing ?? (isChosen() ? group : ''))}${small('cast')}`;
 }
@@ -184,7 +184,7 @@ function paintBar(): void {
     a.innerHTML = PAGE_ICON[key] + (s ? lamp(s) : '');
     a.setAttribute('aria-label', s ? `${label}, ${s.text}` : label);
   });
-  const lead = castFor(group, getFavorite())?.songs[0];
+  const lead = castFor(group, favoriteIn(group))?.songs[0];
   const face = bar.querySelector<HTMLElement>('.nxm-face')!;
   face.hidden = !lead;
   if (lead) {
@@ -223,8 +223,13 @@ export function focusMenu(): void {
 }
 
 function goToGroup(e: Event, slug: string): void {
-  // The songs page and the album both open on the saved group.
-  if (!press) { setOnLeaving('group', slug); return; }
+  if (!press) {
+    // The album's logos are links within it, and the songs page has no press until its list is in.
+    if (here() === 'album' || here() === 'play') setOnLeaving('group', slug);
+    // The menu redraws for the saved group and stays open. With storage blocked the link still goes to the songs.
+    else if (setStorage('group', slug)) e.preventDefault();
+    return;
+  }
   e.preventDefault();
   press(slug);
   setStorage('group', slug);

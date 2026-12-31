@@ -1,5 +1,5 @@
 import { describe, expect, it, beforeEach } from 'vitest';
-import { getFavorite, setFavorite, clearFavorite, isFavorite, onFavorite } from './favorite';
+import { getFavorite, getFavorites, favoriteIn, setFavorite, clearFavorite, isFavorite, onFavorite } from './favorite';
 
 function installLocalStorage(): Map<string, string> {
   const store = new Map<string, string>();
@@ -34,7 +34,7 @@ describe('favorite', () => {
 
   it('clearFavorite removes the stored value', () => {
     setFavorite('aqours', 5);
-    clearFavorite();
+    clearFavorite('aqours');
     expect(getFavorite()).toBeNull();
   });
 
@@ -59,8 +59,32 @@ describe('favorite', () => {
     const heard: unknown[] = [];
     onFavorite(() => heard.push(getFavorite()));
     setFavorite('liella', 3);
-    clearFavorite();
+    clearFavorite('liella');
     expect(heard).toEqual([{ group: 'liella', id: 3 }, null]);
+  });
+
+  it('keeps one per group, the last one picked in front', () => {
+    setFavorite('aqours', 5);
+    setFavorite('muse', 2);
+    setFavorite('aqours', 1);
+    expect(getFavorites()).toEqual([{ group: 'aqours', id: 1 }, { group: 'muse', id: 2 }]);
+    expect(favoriteIn('muse')).toEqual({ group: 'muse', id: 2 });
+    expect(favoriteIn('liella')).toBeNull();
+    expect([isFavorite('aqours', 1), isFavorite('aqours', 5), isFavorite('muse', 2)]).toEqual([true, false, true]);
+  });
+
+  it('clearing one group leaves the others, and the next is in front', () => {
+    setFavorite('muse', 2);
+    setFavorite('aqours', 5);
+    clearFavorite('liella');
+    expect(getFavorite()).toEqual({ group: 'aqours', id: 5 });
+    clearFavorite('aqours');
+    expect(getFavorites()).toEqual([{ group: 'muse', id: 2 }]);
+  });
+
+  it('skips others that can\'t be read', () => {
+    store.set('favorite-member', JSON.stringify({ group: 'muse', id: 2, others: [null, 7, { group: 'aqours' }, { group: 'muse', id: 3 }, { group: 'liella', id: 1 }] }));
+    expect(getFavorites()).toEqual([{ group: 'muse', id: 2 }, { group: 'liella', id: 1 }]);
   });
 
   it('isFavorite is false when nothing is set', () => {

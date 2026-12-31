@@ -1,7 +1,7 @@
 import { GROUP_ORDER, groupFront, loadAlbum, looksOf, ownPicture, pictureUrl } from '../album';
 import { ensureGroups } from '../config';
 import { h } from '../dom';
-import { getFavorite, onFavorite } from '../favorite';
+import { favoriteIn, onFavorite } from '../favorite';
 import { faceClass } from '../front-girls';
 import { memberName } from '../groups';
 import { pageColours, type Who } from '../page-colours';
@@ -34,8 +34,7 @@ const EVERYONE: Who[] = GROUP_ORDER.map((group) => ({ group, id: 1 }));
 function art(who: Who | null): HTMLElement[] {
   if (who?.id) return single(who);
   if (!who) return several(EVERYONE);
-  const fav = getFavorite();
-  return several(groupFront(who.group, fav?.group === who.group ? fav.id : undefined).map((id) => ({ group: who.group, id })));
+  return several(groupFront(who.group, favoriteIn(who.group)?.id).map((id) => ({ group: who.group, id })));
 }
 
 /** Colour the page for someone and stand them on its band. */

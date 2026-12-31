@@ -141,14 +141,15 @@ describe('two saves together', () => {
     expect(get(both, 'c-selections')).toEqual({ '1/2': [1] });
   });
   it('settings: this browser’s own, and the other’s where it has none', () => {
-    expect(both).toMatchObject({ theme: 'dark', volume: '0.3', palette: 'official', 'favorite-member': phone['favorite-member'], 'bubudle-daily-scope': 'group:muse' });
+    expect(both).toMatchObject({ theme: 'dark', volume: '0.3', palette: 'official', 'bubudle-daily-scope': 'group:muse' });
+    expect(get(both, 'favorite-member')).toEqual({ group: 'muse', id: 1, others: [{ group: 'aqours', id: 2 }] });
     expect(parseAlbum(both[ALBUM_KEY]).wear).toEqual({ girls: { 'muse/1': 'p1' }, outfits: { muse: 'snow' } });
     expect(get(both, 'learn-view')).toEqual({ romaji: false, song: 'a', recent: ['a', 'b', 'c'] });
   });
   it('every progress key above has a rule of its own', () => {
     // A key without one keeps this browser's value, which for progress would be a loss.
     const same = Object.keys(phone).filter((k) => k in laptop && both[k] === phone[k] && flipped[k] === laptop[k]);
-    expect(same.sort()).toEqual(SETTINGS.filter((k) => k in phone && k !== 'learn-view').sort());
+    expect(same.sort()).toEqual(SETTINGS.filter((k) => k in phone && k !== 'learn-view' && k !== 'favorite-member').sort());
   });
   it.each(['nonsense', 'null', '7', '[]', '{}', '{"won":7}'])('nothing is lost to a value that can’t be read: %s', (bad) => {
     const broken = Object.fromEntries(Object.keys(phone).filter((k) => !SETTINGS.includes(k) && !k.endsWith('hist')).map((k) => [k, bad]));

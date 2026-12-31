@@ -7,6 +7,7 @@
 import { localeDateOrder, parseStoredDate } from './achievements';
 import { mergeAlbums, parseAlbum } from './album-save';
 import { MAX_ATTEMPTS } from './bubudle-share';
+import { packFavorites, parseFavorites } from './favorite';
 import { dayAfter, parseCards, STEPS, type Card } from './learn/logic';
 import { isBetterWhosingsRun, isHistTuple, parseTryTuples, type WhosingsResults, type WhosingsRun } from './storage';
 
@@ -138,14 +139,20 @@ const mergeView: Merge = (a, b) => {
   return text({ ...table(b), ...table(a), recent });
 };
 
+/** Changed on two devices: the one syncing now has its own, and the other's for the groups it has none in. */
+const mergeFavorites: Merge = (a, b) => {
+  const mine = parseFavorites(a);
+  const all = [...mine, ...parseFavorites(b).filter((f) => !mine.some((m) => m.group === f.group))];
+  return all.length ? packFavorites(all) : a;
+};
+
 const RULES: [key: RegExp, merge: Merge][] = [
   [/^(extra:)?hist$/, mergeHist],
   [/^first-tries$/, (a, b) => text(mergeRecords(parseTryTuples(a), parseTryTuples(b)))],
   [/^learn-album$/, (a, b) => text(mergeAlbums(parseAlbum(a), parseAlbum(b)))],
   [/^(learn-known|play-cleared|feat-marks|(extra:)?fav-songs)$/, mergeSet],
   [/^learn-view$/, mergeView],
-  // Changed on two devices: the one syncing now has it.
-  [/^favorite-member$/, (a) => a],
+  [/^favorite-member$/, mergeFavorites],
   [/^learn-best$/, (a, b) => mergeTables(numbers(a), numbers(b), Math.max)],
   [/^learn-cards$/, (a, b) => mergeTables(parseCards(a), parseCards(b), (x, y) => better(x, y, (c) => [reviewed(c), c.box]))],
   [/^whosings-results$/, mergeWhosings],
