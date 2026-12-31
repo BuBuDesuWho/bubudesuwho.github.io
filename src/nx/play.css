@@ -77,8 +77,9 @@ html.dark-mode #nx-play #lyrics { background: none !important; }
 #nx-play .nx-song.both.native .lyric-under.romaji { display: inline-block; width: 100%; margin-bottom: .6em; font-size: .85em; line-height: 1.3; vertical-align: top; color: var(--ink2); cursor: pointer; }
 /* A theme's own lyric colour is made for its own sheet, and some are pale here. */
 #nx-play #lyrics { color: var(--ink2); }
-/* White lyrics need an edge on light paper, or a pale singer's glow loses them. */
-html:not(.dark-mode) #nx-play .lyric.lyric-active { -webkit-text-stroke: 2.5px color-mix(in srgb, #24193f 72%, transparent); paint-order: stroke fill; }
+/* White lyrics need an edge on light paper, or a pale singer's glow loses them.
+   A line nobody has answered is dark already, and an edge only muddies it. */
+html:not(.dark-mode) #nx-play .lyric.lyric-active:is(.lyric-solo, .lyric-gradient, .ans-all, .karaoke) { -webkit-text-stroke: 2.5px color-mix(in srgb, #24193f 72%, transparent); paint-order: stroke fill; }
 /* Group pastels in styles.css outrank the duet gradient unless the song has a theme. */
 #nx-play .lyric.lyric-active.lyric-gradient { color: #fff;
   text-shadow: 0 0 4px var(--glow1), 0 0 4px var(--glow1), 0 0 8px var(--glow2), 0 0 8px var(--glow2), 0 0 12px var(--glow3), 0 0 12px var(--glow3); }
