@@ -143,7 +143,7 @@ describe('two saves together', () => {
   it('settings: this browser’s own, and the other’s where it has none', () => {
     expect(both).toMatchObject({ theme: 'dark', volume: '0.3', palette: 'official', 'bubudle-daily-scope': 'group:muse' });
     expect(get(both, 'favorite-member')).toEqual({ group: 'muse', id: 1, others: [{ group: 'aqours', id: 2 }] });
-    expect(parseAlbum(both[ALBUM_KEY]).wear).toEqual({ girls: { 'muse/1': 'p1' }, outfits: { muse: 'snow' } });
+    expect(parseAlbum(both[ALBUM_KEY]).wear).toEqual({ girls: { 'muse/1': 'p1' }, outfits: { muse: 'snow' }, songs: {} });
     expect(get(both, 'learn-view')).toEqual({ romaji: false, song: 'a', recent: ['a', 'b', 'c'] });
   });
   it('every progress key above has a rule of its own', () => {

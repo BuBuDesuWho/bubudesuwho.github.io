@@ -104,6 +104,29 @@ describe('an album from before the achievements', () => {
   });
 });
 
+describe('one song’s outfit', () => {
+  const duo = { id: 'm1', group: 'muse', singers: [1, 2] };
+  it('is one they have that fits its singers, the song’s usual, or the album’s', async () => {
+    const { songChoices, wearSong, wearGirl, dressed, picksIn, unpick, undress, has } = await open();
+    const all = songChoices(duo);
+    expect(all.slice(0, 2).map((c) => [c.id, c.on])).toEqual([[undefined, true], ['usual', false]]);
+    const sets = all.slice(2).map((c) => looks.muse.sets.find((o) => o.id === c.id)!);
+    expect(sets.length).toBeGreaterThan(0);
+    for (const o of sets) for (const id of duo.singers) expect(has(o.wear[id])).toBe(true);
+    wearSong(duo, sets[0].id);
+    expect(songChoices(duo).filter((c) => c.on).map((c) => c.id)).toEqual([sets[0].id]);
+    expect(dressed(duo, [1])[0]).toContain(sets[0].wear[1]);
+    wearGirl('muse/2', sets[0].wear[2]);
+    const listed = () => picksIn('muse', () => 'Song One').map((p) => [p.name, p.what]);
+    expect(listed()).toEqual([['#2', sets[0].name], ['Song One', sets[0].name]]);
+    expect(picksIn('aqours', () => undefined)).toEqual([]);
+    unpick(picksIn('muse', () => undefined)[0]);
+    expect(listed()).toEqual([['Song One', sets[0].name]]);
+    undress('muse');
+    expect([listed(), songChoices(duo)[0].on]).toEqual([[], true]);
+  });
+});
+
 describe('what the page says', () => {
   it('how to win every picture nobody starts with', async () => {
     const { howToWin, gatherEvidence, has } = await open();

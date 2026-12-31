@@ -1,6 +1,6 @@
-// Who hosts which page in the cast menu. The pictures are ones every player
-// starts with, so the menu never shows an outfit still to be won. They're listed
-// here because outfits.json is too much to load on every page.
+// Who hosts which page in the cast menu, in what the player picked for her in the
+// album. The pictures here are ones every player starts with, so the menu never
+// shows an outfit still to be won. They're listed here because outfits.json is too much to load on every page.
 
 export interface Host { id: number; pic: string; colour: string }
 
@@ -36,8 +36,8 @@ const HOSTS: Record<string, Record<Slot, number[]>> = {
   liella: { songs: [1, 2], bubudle: [3], utadle: [4], versus: [5, 7], album: [9] },
 };
 
-/** The group's hosts, with the player's favorite in front on Songs. Null for a group with no pictures. */
-export function castFor(group: string, favorite: { group: string; id: number } | null): Record<Slot, Host[]> | null {
+/** The group's hosts, with the player's favorite in front on Songs. `wear`: a picture by `group/member`. Null for a group with no pictures. */
+export function castFor(group: string, favorite: { group: string; id: number } | null, wear: Record<string, string> = {}): Record<Slot, Host[]> | null {
   const people = PEOPLE[group];
   if (!people) return null;
   const lead = HOSTS[group].songs[0];
@@ -46,7 +46,7 @@ export function castFor(group: string, favorite: { group: string; id: number } |
   const swap = (id: number) => (id === lead ? star : id === star ? lead : id);
   return Object.fromEntries(SLOTS.map((slot) => [slot, HOSTS[group][slot].map(swap).map((id): Host => {
     const [pic, colour] = people[id];
-    return { id, pic, colour };
+    return { id, pic: wear[`${group}/${id}`] ?? pic, colour };
   })])) as Record<Slot, Host[]>;
 }
 

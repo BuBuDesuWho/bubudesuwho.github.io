@@ -1,11 +1,13 @@
 import './album.css';
-import { about, anyPicked, claimWins, gatherEvidence, girlWears, GROUP_ORDER, groupWears, has, howToWin, looksOf, pictureUrl, singerName, undress, wearers, wearGirl, wearGroup, wonText, type HowTo } from './album';
+import { about, claimWins, gatherEvidence, girlWears, GROUP_ORDER, groupWears, has, howToWin, looksOf, picksIn, pictureUrl, singerName, undress, unpick, wearers, wearGirl, wearGroup, wonText, type HowTo, type Pick } from './album';
 import { loadIndex } from './config';
 import { button, h, type Kid } from './dom';
 import type { Evidence } from './feats';
 import { groupLabel } from './groups';
 import { drawBand } from './nx/title-band';
 import { getStorage } from './storage';
+import { setCoverSrc } from './thumbs';
+import type { MenuSong } from './types';
 import { initThemeToggle } from './ui-about';
 import { buildMenu } from './ui-menu';
 import type { Outfit } from './wardrobe';
@@ -16,6 +18,7 @@ import type { Outfit } from './wardrobe';
 const main = document.getElementById('album')!;
 
 let evidence: Evidence;
+let songsById = new Map<string, MenuSong>();
 const goal = (pic: string): HowTo | undefined => howToWin(pic, evidence);
 
 /** Eager only where the picture is the point of what just opened. */
@@ -95,6 +98,31 @@ const groupTabs = (group: string): HTMLElement => h('nav', { class: 'al-groups',
 
 let news = '';
 
+/** The cover for a song, the singer in it for anything else. */
+function pickPicture(group: string, p: Pick): HTMLImageElement | undefined {
+  const cover = p.kind === 'songs' && songsById.get(p.who.slice(group.length + 1))?.cover;
+  if (!cover) return p.pic ? picture(group, p.pic) : undefined;
+  const img = h('img', { class: 'cover', alt: '', decoding: 'async' });
+  setCoverSrc(img, cover);
+  return img;
+}
+
+/** Everything picked for this group, each with its way off. */
+function wornList(group: string, redraw: () => void): HTMLElement {
+  const picks = picksIn(group, (id) => songsById.get(id)?.name);
+  const rows = picks.map((p, i) => h('li', {}, h('span', { class: 'al-mini' }, pickPicture(group, p)),
+    h('span', { class: 'al-who' }, p.link ? h('a', { href: p.link }, p.name) : h('b', {}, p.name), h('span', { class: 'al-got' }, p.what)),
+    button('btn btn-default', 'Stop wearing', () => {
+      unpick(p);
+      redraw();
+      const left = main.querySelectorAll<HTMLElement>('.al-worn li button');
+      (left[Math.min(i, left.length - 1)] ?? main.querySelector<HTMLElement>('.al-groups [aria-current]'))?.focus({ preventScroll: true });
+    }, { 'aria-label': `Stop wearing: ${p.name}` })));
+  return h('section', { class: 'al-worn' }, h('h2', {}, 'What you picked'),
+    picks.length ? h('ul', {}, ...rows) : h('p', { class: 'al-lead' }, 'Every song has its default outfits. Open a singer or an outfit to pick your own.'),
+    picks.length > 0 && button('btn btn-default', 'Use the default outfits for everything', () => { undress(group); redraw(); }));
+}
+
 function groupPage(group: string): void {
   const { sets, pictures } = looksOf(group);
   const outfitTile = (o: Outfit): HTMLElement => {
@@ -110,8 +138,9 @@ function groupPage(group: string): void {
   const draw = (): void => main.replaceChildren(
     groupTabs(group),
     h('p', { class: 'al-lead', role: 'status' }, news),
-    h('div', { class: 'al-head' }, h('p', { class: 'al-lead' }, `You have ${count(Object.values(pictures).flat())} pictures.`),
-      anyPicked(group) && button('btn btn-default', 'Let each song choose the outfits', () => { undress(group); draw(); })),
+    h('div', { class: 'al-head' }, h('p', { class: 'al-lead' }, `You have ${count(Object.values(pictures).flat())} pictures.`)),
+    wornList(group, draw),
+    h('h2', {}, 'Singers'),
     h('ul', { class: 'al-girls' }, ...Object.entries(pictures).map(([id, pics]) => {
       const mine = girlWears(`${group}/${id}`);
       return h('li', {}, h('a', { class: 'al-tile', href: `#${group}/${id}` }, picture(group, mine ?? pics.filter(has).slice(-1)[0] ?? pics[0]),
@@ -131,7 +160,8 @@ function girlPage(group: string, id: number): void {
     main.replaceChildren(
       groupTabs(group),
       h('h2', {}, name),
-      h('p', { class: 'al-lead' }, `You have ${count(pics)} pictures.`),
+      h('div', { class: 'al-head' }, h('p', { class: 'al-lead' }, `You have ${count(pics)} pictures.`),
+        worn && button('btn btn-default', 'Use her default outfits', () => { wearGirl(`${group}/${id}`); draw(); })),
       h('ul', { class: 'al-pics' }, ...[...pics.filter(has), ...missing()].map((pic) => {
         const text = has(pic) ? (pic === worn ? 'Wearing' : about(pic).outfit?.name) : goal(pic)?.text;
         return h('li', {}, button(`al-tile${pic === worn ? ' on' : ''}`, h('span', {}, picture(group, pic), h('span', { class: 'al-got' }, text)), () => openPicture(pic, () => { draw(); focusOn(pic); }),
@@ -161,6 +191,7 @@ export async function initAlbumPage(): Promise<void> {
   const songs = await loadIndex();
   buildMenu(songs);
   evidence = gatherEvidence(songs);
+  songsById = new Map(songs.map((s) => [s.id, s]));
   const won = claimWins(evidence);
   if (won.outfits.length || won.pics.length) news = `You won ${wonText(won)}.`;
   addEventListener('hashchange', show);

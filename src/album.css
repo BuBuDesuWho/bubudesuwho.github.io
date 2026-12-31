@@ -31,6 +31,15 @@ html.nx .al-page h2 { font-family: var(--disp); font-weight: 400; }
 html.dark-mode .al-page img.locked { filter: brightness(0) invert(.4); }
 .al-tile > img.locked, .al-tile > span > img.locked { background: none; }
 
+.al-worn ul { list-style: none; margin: 0 0 14px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 8px; }
+.al-worn li { display: flex; align-items: center; gap: 12px; padding: 8px 12px 8px 8px; background: var(--bg-surface); border-radius: 12px; }
+.al-mini { flex: none; width: 52px; height: 52px; border-radius: 8px; overflow: hidden; background: var(--bg-interactive); }
+.al-mini img { display: block; width: 130%; height: auto; margin-left: -15%; }
+.al-mini img.cover { width: 100%; height: 100%; margin: 0; object-fit: cover; }
+.al-who { flex: 1; min-width: 0; line-height: 1.35; }
+.al-who :is(a, b, .al-got) { display: block; overflow-wrap: anywhere; }
+.al-who a { font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+
 .al-dialog { border: 0; padding: 0; margin: auto; background: var(--bg-base); color: var(--text-base); border-radius: 18px; max-width: min(980px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; }
 .al-dialog::backdrop { background: #160f28b0; }
 .al-sheet { padding: 22px 26px 26px; display: grid; gap: 12px; justify-items: start; }

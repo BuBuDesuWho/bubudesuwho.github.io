@@ -1,6 +1,8 @@
 import './menu.css';
 import { ACCOUNT_LINK } from '../account-link';
+import { ALBUM_KEY, parseAlbum } from '../album-save';
 import { favoriteIn, getFavorite } from '../favorite';
+import { faceClass } from '../front-girls';
 import { getStorage, onSaved, setOnLeaving, setStorage } from '../storage';
 import { setCoverSrc } from '../thumbs';
 import { PAGE_ICON } from './icons';
@@ -17,8 +19,8 @@ import { GROUP_HEX } from './tint';
 const KPOP = import.meta.env.VITE_APP_MODE === 'kpop';
 const BASE = (import.meta.env.VITE_CONTENT_BASE || import.meta.env.BASE_URL) as string;
 
-type Page = [key: Slot | 'account' | 'stats' | 'guide' | 'changelog' | 'submission' | 'about', label: string, href: string];
-const ANIME_ONLY = new Set<Page[0]>(['utadle', 'versus', 'album', 'guide']);
+type Page = [key: Slot | 'account' | 'learn' | 'stats' | 'guide' | 'changelog' | 'submission' | 'about', label: string, href: string];
+const ANIME_ONLY = new Set<Page[0]>(['utadle', 'versus', 'album', 'learn', 'guide']);
 const onSite = ([key]: Page): boolean => !(KPOP && ANIME_ONLY.has(key));
 
 export const GAMES = ([
@@ -30,6 +32,7 @@ export const GAMES = ([
 ] as Page[]).filter(onSite);
 const OTHERS = ([
   ...(ACCOUNT_LINK ? [['account', 'Account', ACCOUNT_LINK]] : []),
+  ['learn', 'Learn', 'learn.html'],
   ['stats', 'Stats', 'stats.html'],
   ['guide', 'Voice guide', 'guide.html'],
   ['changelog', 'Changelog', 'changelog.html'],
@@ -124,11 +127,11 @@ function tile([key, label, href]: Page, group: string, hosts: Host[] | undefined
   const style = day && night ? ` style="--day:${day.back};--day-ink:${day.text};--night:${night.back};--night-ink:${night.text};--mask:url(${member(group, `${hosts[0].id}-mask`)})"` : '';
   return `<a class="nxm-tile ${key}${hosts ? '' : ' bare'}" href="${href}"${current(href)}${style}><i class="print">${hosts ? '' : PAGE_ICON[key as Slot]}</i>
     ${PAGE_ICON[key]}<b>${label}</b>${status(now[key as keyof StatusOf])}${(hosts ?? []).map(({ pic }) =>
-      `<img src="${BASE}css/images/thumbs/cutouts/${group}/${pic}.webp" alt="" decoding="async">`).join('')}</a>`;
+      `<img class="${faceClass(pic)}" src="${BASE}css/images/thumbs/cutouts/${group}/${pic}.webp" alt="" decoding="async">`).join('')}</a>`;
 }
 
 function castPanel(list: Group[], group: string, now: StatusOf): string {
-  const cast = castFor(group, favoriteIn(group));
+  const cast = castFor(group, favoriteIn(group), parseAlbum(getStorage(ALBUM_KEY)).wear.girls);
   return `<div class="nxm-cast">${GAMES.map((page) => tile(page, group, cast?.[page[0] as Slot], now)).join('')}</div>
     ${logos(list, showing ?? (isChosen() ? group : ''))}${small('cast')}`;
 }

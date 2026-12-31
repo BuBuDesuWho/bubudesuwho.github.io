@@ -261,12 +261,14 @@ export function mountPlay(root: HTMLElement, hooks: PlayHooks): PlayView {
   grip('pad', (v, _dx, dy) => v - dy * padPerPx, 0.1);
 
   // ─── Drawing ──────────────────────────────────────────────────────
-  let dressed: typeof import('../album').dressed | null = null;
+  let album: typeof import('../album') | null = null;
+  /** Goes up with every outfit picked here, so the lines are drawn again. */
+  let changes = 0;
   const isKnown = (s: Slot) => s.state === SlotState.Correct || s.revealed;
 
   function signature(r: PlayRow): string {
     const s = r.slot;
-    return [s === sel, state.jpLyrics, state.hints, !!dressed, s.state, s.revealed, s.choices.join('.'),
+    return [s === sel, state.jpLyrics, state.hints, !!album, changes, s.state, s.revealed, s.choices.join('.'),
       (isKnown(s) ? s.ans : s.choices).map(colorOf).join()].join('|');
   }
 
@@ -279,7 +281,7 @@ export function mountPlay(root: HTMLElement, hooks: PlayHooks): PlayView {
 
   /** Singers as pictures on their own colours, or faces where somebody has none. */
   function singersOf(ids: number[], pictures: boolean, cls = ''): HTMLElement {
-    const urls = pictures && state.song && dressed ? dressed({ ...state.song, group: state.group }, ids) : [];
+    const urls = pictures && state.song && album ? album.dressed({ ...state.song, group: state.group }, ids) : [];
     if (!urls.length || urls.some((u) => !u)) return facesOf(ids, cls);
     const box = make('span', `nx-cut ${cls}`);
     ids.forEach((id, i) => {
@@ -816,7 +818,43 @@ export function mountPlay(root: HTMLElement, hooks: PlayHooks): PlayView {
   menu.setAttribute('aria-label', 'Options');
   document.body.append(menu);
 
-  function drawMenu(): void {
+  let choosing = false;
+  /** Focus stays where it was, or goes to `to`: redrawing under the keyboard would drop it back to the page. */
+  function fillMenu(items: HTMLElement[], to = -1): void {
+    const focusable = () => [...menu.querySelectorAll<HTMLElement>('a, button, input')];
+    const at = to >= 0 ? to : focusable().indexOf(document.activeElement as HTMLElement);
+    menu.replaceChildren(...items);
+    if (at >= 0) focusable()[at]?.focus({ preventScroll: true });
+  }
+
+  /** The options turned over to what this song's singers wear. */
+  function drawOutfits(first = false): void {
+    if (!album || !state.song) return;
+    const song = { ...state.song, group: state.group };
+    const back = make('button', 'nx-of-back') as HTMLButtonElement;
+    back.innerHTML = `${ICON.back}<span>Outfits for this song</span>`;
+    back.setAttribute('aria-label', 'Back to options');
+    back.addEventListener('click', () => { choosing = false; drawMenu(true); });
+    fillMenu([back, ...album.songChoices(song).map(({ id, name, pic, on }) => {
+      const b = make('button', 'nx-of') as HTMLButtonElement;
+      const face = make('i', '');
+      if (pic) face.style.backgroundImage = `url(${pic})`;
+      b.append(face, make('span', '', name));
+      if (on) b.setAttribute('aria-current', 'true');
+      b.addEventListener('click', () => {
+        album!.wearSong(song, id);
+        changes++;
+        drawOutfits();
+        update();
+      });
+      return b;
+    })], first ? 0 : -1);
+    menu.querySelectorAll('button').forEach((b) => { b.type = 'button'; });
+    if (first) menu.scrollTop = 0;
+  }
+
+  function drawMenu(backFromOutfits = false): void {
+    if (choosing) { drawOutfits(); return; }
     const item = (text: string, onClick: () => void, pressed?: boolean, cls = '') => {
       const b = make('button', cls, text) as HTMLButtonElement;
       b.type = 'button';
@@ -828,6 +866,9 @@ export function mountPlay(root: HTMLElement, hooks: PlayHooks): PlayView {
       item('Check every line', () => { menu.hidePopover(); checkAll(); }, undefined, 'small-only'),
       item('Reset my picks', () => { menu.hidePopover(); reset(); }, undefined, 'small-only'),
     ];
+    const outfits = album && state.song && !state.editMode && album.songChoices({ ...state.song, group: state.group }).length
+      ? item('Outfits for this song', () => { choosing = true; drawOutfits(true); }, undefined, 'nx-of-open') : null;
+    if (outfits) items.push(outfits);
     for (const m of MENU) {
       if (m.id === 'whosings-button' && import.meta.env.VITE_APP_MODE !== 'kpop') {
         const guide = make('a', '', 'Voice guide') as HTMLAnchorElement;
@@ -884,14 +925,11 @@ export function mountPlay(root: HTMLElement, hooks: PlayHooks): PlayView {
     input.value = vol.value;
     input.addEventListener('input', () => setVolume(input.value));
     items.push(volume);
-    // Redrawing under the keyboard would drop focus back to the page.
-    const focusable = () => [...menu.querySelectorAll<HTMLElement>('a, button, input')];
-    const at = focusable().indexOf(document.activeElement as HTMLElement);
-    menu.replaceChildren(...items);
-    if (at >= 0) focusable()[at]?.focus();
+    fillMenu(items);
+    if (backFromOutfits) outfits?.focus();
   }
   menu.addEventListener('beforetoggle', (e) => {
-    if ((e as ToggleEvent).newState === 'open') { confirmReveal = false; drawMenu(); }
+    if ((e as ToggleEvent).newState === 'open') { confirmReveal = false; choosing = false; drawMenu(); }
   });
 
   function setVolume(value: string): void {
@@ -1029,10 +1067,10 @@ export function mountPlay(root: HTMLElement, hooks: PlayHooks): PlayView {
 
   /** The outfits come after the board, so nobody waits for them. */
   function loadPictures(): void {
-    if (dressed || import.meta.env.VITE_APP_MODE === 'kpop') return;
+    if (album || import.meta.env.VITE_APP_MODE === 'kpop') return;
     const load = () => import('../album').then((m) => {
       m.loadAlbum();
-      dressed = m.dressed;
+      album = m;
       if (shown) update();
     }, () => {});
     if ('requestIdleCallback' in window) requestIdleCallback(load, { timeout: 2000 });

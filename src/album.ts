@@ -11,7 +11,7 @@ import outfits from './outfits.json';
 import { finishedRounds } from './songguess-round';
 import { getStorage, hasLocalStorage, loadHistory, setStorage } from './storage';
 import type { MenuSong } from './types';
-import { dress, dressPicked, starting, type Looks, type Outfit, type Unit } from './wardrobe';
+import { AS_USUAL, dress, dressPicked, starting, type Looks, type Outfit, type Unit } from './wardrobe';
 
 // The person's album: which pictures they have, what playing has won them,
 // and what they picked for everybody to wear.
@@ -241,11 +241,53 @@ const set = (kind: keyof Wear, who: string, what?: string): void => change(({ we
 export const wearGirl = (who: string, pic?: string): void => set('girls', who, pic);
 export const wearGroup = (who: string, outfit?: string): void => set('outfits', who, outfit);
 
+/** One thing a song can be dressed in. No `id` leaves it to what was picked in the album. */
+export interface SongChoice { id?: string; name: string; pic?: string; on: boolean }
+
+/** What a song's singers can wear: as picked in the album, the song's usual, or an outfit they have that fits them all. */
+export function songChoices(song: { id: string; group: string; singers: number[] }): SongChoice[] {
+  const looks = looksOf(song.group);
+  const group = homeGroup(song.group);
+  const singers = song.singers.filter((id) => looks.pictures[id]);
+  if (!singers.length) return [];
+  const { songs, ...rest } = album.wear;
+  const lead = (pick?: string): string | undefined =>
+    dress(looks, { ...song, group }, [singers[0]], { ...rest, songs: pick ? { [`${group}/${song.id}`]: pick } : {} }, unitsOf(group))[0];
+  const picked = songs[`${group}/${song.id}`];
+  const fits = looks.sets.filter((o) => singers.every((id) => o.wear[id] && has(o.wear[id])));
+  return [{ name: 'My Album picks' }, { id: AS_USUAL, name: 'Song’s default' }, ...fits.map(({ id, name }) => ({ id, name }))]
+    .map((c: { id?: string; name: string }) => {
+      const pic = lead(c.id);
+      return { ...c, pic: pic && pictureUrl(group, pic), on: c.id === picked };
+    });
+}
+export const wearSong = (song: { id: string; group: string }, pick?: string): void => set('songs', `${homeGroup(song.group)}/${song.id}`, pick);
+
+/** One thing picked: `who` is a singer, whose songs an outfit is for, or a song. */
+export interface Pick { kind: keyof Wear; who: string; name: string; what: string; pic?: string; link?: string }
+
+/** Everything picked in a group: singers, then outfits, then songs. */
+export function picksIn(group: string, songName: (id: string) => string | undefined): Pick[] {
+  const { sets, pictures } = looksOf(group);
+  const at = (who: string): string => who.slice(group.length + 1);
+  const mine = (kind: keyof Wear): [string, string][] => Object.entries(album.wear[kind]).filter(([who]) => inGroup(group)(who));
+  const outfit = (id: string): Outfit | undefined => sets.find((o) => o.id === id);
+  const front = (o?: Outfit, ids?: number[]): string | undefined => o && (ids?.map((id) => o.wear[id]).find(Boolean) ?? Object.values(o.wear)[0]);
+  return [
+    ...mine('girls').map(([who, pic]): Pick => ({ kind: 'girls', who, name: singerName(group, Number(at(who))), link: `#${who}`,
+      what: sets.find((o) => o.wear[at(who)] === pic)?.name ?? '', pic: pictures[at(who)]?.includes(pic) ? pic : undefined })),
+    ...mine('outfits').map(([who, id]): Pick => ({ kind: 'outfits', who, name: `${at(who) || groupLabel(group)} songs`, what: outfit(id)?.name ?? '',
+      pic: front(outfit(id), unitsOf(group).find((u) => u.name === at(who))?.memberIds) })),
+    ...mine('songs').map(([who, id]): Pick => ({ kind: 'songs', who, name: songName(at(who)) ?? at(who), link: `play.html#${at(who)}`,
+      what: id === AS_USUAL ? 'Song’s default' : outfit(id)?.name ?? '', pic: front(outfit(id)) })),
+  ];
+}
+export const unpick = ({ kind, who }: Pick): void => set(kind, who);
+
 const inGroup = (group: string) => (who: string): boolean => who === group || who.startsWith(`${group}/`);
-export const anyPicked = (group: string): boolean => Object.keys({ ...album.wear.girls, ...album.wear.outfits }).some(inGroup(group));
 export function undress(group: string): void {
   change(({ wear }) => {
-    for (const picks of [wear.girls, wear.outfits]) for (const who of Object.keys(picks).filter(inGroup(group))) delete picks[who];
+    for (const picks of [wear.girls, wear.outfits, wear.songs]) for (const who of Object.keys(picks).filter(inGroup(group))) delete picks[who];
   });
 }
 

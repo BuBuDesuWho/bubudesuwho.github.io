@@ -30,6 +30,7 @@ export const PAGE_ICON = {
   album: svg('<path d="M8.500 5 9 3l12 3.300L18 18"/><path fill="currentColor" stroke="none" fill-rule="evenodd" d="M3 7h12.500v15H3zM9.250 9.800l1.400 2.900 3.200.4-2.350 2.200.6 3.200-2.850-1.600-2.850 1.600.6-3.200-2.350-2.200 3.200-.4z"/>'),
   account: svg('<path d="M8.500 8 12 2l3.500 6"/><rect x="4" y="8" width="16" height="13.500" rx="2"/><circle fill="currentColor" cx="12" cy="13" r="1.700"/><path fill="currentColor" d="M8.500 18.500c.3-1.700 1.600-2.200 3.500-2.200s3.200.5 3.500 2.200z"/>'),
   stats: svg('<path d="M3 21h18M5 13h3v5H5zM10.500 9h3v9h-3z"/><path fill="currentColor" d="M16 4h3v14h-3z"/>'),
+  learn: svg('<path d="M12 6.500C9.500 4.500 6.500 4 3 4v14.500c3.500 0 6.500.5 9 2.500 2.500-2 5.500-2.500 9-2.500V4c-3.500 0-6.500.5-9 2.500z"/><path fill="currentColor" d="M12 6.500C14.500 4.500 17.500 4 21 4v14.500c-3.500 0-6.500.5-9 2.500z"/>'),
   guide: svg('<path d="M4 15v-3a8 8 0 0 1 16 0v3"/><path fill="currentColor" d="M4 14.500h2.500v5.500H4zM17.500 14.500H20v5.500h-2.500z"/>'),
   changelog: svg('<path fill="currentColor" stroke-width="3" d="M5 5.500h.01M5 12h.01M5 18.500h.01"/><path d="M10.500 5.500H20M10.500 12H20M10.500 18.500H16"/>'),
   submission: svg('<path d="M12 20.500H4V3.500h13V8M7.500 8H13M7.500 12.500h3"/><path fill="currentColor" d="m13 17 6.500-6.500 2 2L15 19l-2.700.7z"/>'),

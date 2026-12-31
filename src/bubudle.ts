@@ -79,9 +79,9 @@ let wornBy: typeof import('./album').wornBy | null = null;
 
 /** Only someone who has picked something loads the album, and never in the way of the board. */
 function loadWorn(): void {
-  const { girls, outfits } = parseAlbum(getStorage(ALBUM_KEY)).wear;
+  const { wear } = parseAlbum(getStorage(ALBUM_KEY));
   wornBy = null;
-  if (!Object.keys(girls).length && !Object.keys(outfits).length) return;
+  if (!Object.values(wear).some((picks) => Object.keys(picks).length)) return;
   const load = () => import('./album').then((m) => {
     m.loadAlbum();
     wornBy = m.wornBy;

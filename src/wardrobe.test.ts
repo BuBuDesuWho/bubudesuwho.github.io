@@ -1,14 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { goalsOf, prizes, reached } from './learn/prizes';
-import { dress, dressPicked, songOutfits, starting, unitOf, type Looks, type Song } from './wardrobe';
+import { AS_USUAL, dress, dressPicked, songOutfits, starting, unitOf, type Looks, type Song } from './wardrobe';
 import type { Wear } from './album-save';
 
 const looks = JSON.parse(readFileSync('src/outfits.json', 'utf8')) as Record<string, Looks>;
 const art = JSON.parse(readFileSync('twitter/templates/outfit-art.json', 'utf8')) as Record<string, { face: number }>;
 const menu = new Set((JSON.parse(readFileSync('songs/index.anime.json', 'utf8')) as { id: string }[]).map((s) => s.id));
 const ids = (group: string): number[] => Object.keys(looks[group].pictures).map(Number);
-const nothing: Wear = { girls: {}, outfits: {} };
+const nothing: Wear = { girls: {}, outfits: {}, songs: {} };
 const song = (id: string, group = 'nijigasaki', singers = ids(group)): Song => ({ id, group, singers });
 const setOf = (group: string, id: number, pic?: string): string | undefined => looks[group].sets.find((o) => pic && o.wear[id] === pic)?.id;
 const some = Array.from({ length: 40 }, (_, i) => `song-${i}`);
@@ -55,7 +55,7 @@ describe('dress', () => {
   });
   it('puts her own picture first, then the unit’s outfit, then the group’s', () => {
     const units = [{ name: 'DiverDiva', memberIds: [4, 5] }];
-    const both: Wear = { girls: {}, outfits: { nijigasaki: 'suits', 'nijigasaki/DiverDiva': 'maids' } };
+    const both: Wear = { girls: {}, outfits: { nijigasaki: 'suits', 'nijigasaki/DiverDiva': 'maids' }, songs: {} };
     const duo = song('x', 'nijigasaki', [4, 5]);
     const n = looks.nijigasaki;
     expect(dress(n, duo, [4, 5], both, units).map((p, i) => setOf('nijigasaki', 4 + i, p))).toEqual(['maids', 'maids']);
@@ -63,8 +63,17 @@ describe('dress', () => {
     const hers = n.pictures[5][0];
     expect(dress(n, duo, [4, 5], { ...both, girls: { 'nijigasaki/5': hers } }, units)[1]).toBe(hers);
   });
+  it('puts the song’s own pick before everything, for that song only', () => {
+    const n = looks.nijigasaki;
+    const wear: Wear = { girls: { 'nijigasaki/4': n.pictures[4][0] }, outfits: { nijigasaki: 'suits' }, songs: { 'nijigasaki/x': 'maids' } };
+    expect(dress(n, song('x'), [4, 5], wear).map((p, i) => setOf('nijigasaki', 4 + i, p))).toEqual(['maids', 'maids']);
+    expect(dress(n, song('y'), [4, 5], wear)[0]).toBe(n.pictures[4][0]);
+    expect(dress(n, song('x'), [4, 5], { ...wear, songs: { 'nijigasaki/x': AS_USUAL } })).toEqual(dress(n, song('x'), [4, 5], nothing));
+    // Nobody but these two has a maid outfit: a line with someone else goes by the song.
+    expect(dress(n, song('x'), [1, 4], wear)).toEqual(dress(n, song('x'), [1, 4], nothing));
+  });
   it('passes over an outfit one of them has no picture of', () => {
-    const wear: Wear = { girls: {}, outfits: { nijigasaki: 'maids' } };
+    const wear: Wear = { girls: {}, outfits: { nijigasaki: 'maids' }, songs: {} };
     const got = dress(looks.nijigasaki, song('x'), [1, 4], wear);
     expect(got[1]).not.toBe(looks.nijigasaki.sets.find((o) => o.id === 'maids')!.wear[4]);
     expect(setOf('nijigasaki', 1, got[0])).toBe(setOf('nijigasaki', 4, got[1]));
@@ -88,18 +97,18 @@ describe('dressing only what was picked', () => {
   });
   it('puts her own picture first, whatever the rest wear', () => {
     const hers = n.pictures[5][0];
-    expect(dressPicked(n, song('x'), [4, 5], { girls: { 'nijigasaki/5': hers }, outfits: {} })).toEqual([undefined, hers]);
+    expect(dressPicked(n, song('x'), [4, 5], { girls: { 'nijigasaki/5': hers }, outfits: {}, songs: {} })).toEqual([undefined, hers]);
   });
   it('wears a unit’s outfit in its own songs only, and the group’s in the rest', () => {
-    const wear: Wear = { girls: {}, outfits: { nijigasaki: 'suits', 'nijigasaki/DiverDiva': 'maids' } };
+    const wear: Wear = { girls: {}, outfits: { nijigasaki: 'suits', 'nijigasaki/DiverDiva': 'maids' }, songs: {} };
     expect(dressPicked(n, song('x', 'nijigasaki', [4, 5]), [4], wear, units)).toEqual([n.sets.find((o) => o.id === 'maids')!.wear[4]]);
     expect(dressPicked(n, song('x'), [4], wear, units)).toEqual([n.sets.find((o) => o.id === 'suits')!.wear[4]]);
   });
   it('dresses nobody in an outfit one of the line has no picture of', () => {
-    expect(dressPicked(n, song('x'), [1, 4], { girls: {}, outfits: { nijigasaki: 'maids' } })).toEqual([undefined, undefined]);
+    expect(dressPicked(n, song('x'), [1, 4], { girls: {}, outfits: { nijigasaki: 'maids' }, songs: {} })).toEqual([undefined, undefined]);
   });
   it('has nothing for a guest', () => {
-    expect(dressPicked(looks.aqours, song('x', 'aqours', [1, 11]), [11], { girls: {}, outfits: {} })).toEqual([undefined]);
+    expect(dressPicked(looks.aqours, song('x', 'aqours', [1, 11]), [11], { girls: {}, outfits: {}, songs: {} })).toEqual([undefined]);
   });
 });
 

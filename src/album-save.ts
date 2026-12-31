@@ -5,8 +5,8 @@ import { getStorage, setStorage } from './storage';
 
 export const ALBUM_KEY = 'learn-album';
 
-/** What the person picked: a picture by `group/member`, an outfit by `group` or `group/unit`. */
-export interface Wear { girls: Record<string, string>; outfits: Record<string, string> }
+/** What the person picked: a picture by `group/member`, an outfit by `group` or `group/unit`, and one song's by `group/song`. */
+export interface Wear { girls: Record<string, string>; outfits: Record<string, string>; songs: Record<string, string> }
 
 export interface AlbumSave {
   /** Every picture won. It only ever grows: a word forgotten later, or new prize lists, take nothing back. */
@@ -23,12 +23,12 @@ const picks = (x: unknown): Record<string, string> =>
 
 /** Never throws: what can't be read is left out. */
 export function parseAlbum(raw: string | null | undefined): AlbumSave {
-  let was: { won?: unknown; fresh?: unknown; wear?: { girls?: unknown; outfits?: unknown } } = {};
+  let was: { won?: unknown; fresh?: unknown; wear?: { girls?: unknown; outfits?: unknown; songs?: unknown } } = {};
   try { was = (JSON.parse(raw ?? 'null') as typeof was | null) ?? {}; } catch { /* reads as an empty album */ }
   return {
     won: strings(was.won),
     fresh: strings(was.fresh),
-    wear: { girls: picks(was.wear?.girls), outfits: picks(was.wear?.outfits) },
+    wear: { girls: picks(was.wear?.girls), outfits: picks(was.wear?.outfits), songs: picks(was.wear?.songs) },
   };
 }
 
@@ -40,7 +40,10 @@ export function mergeAlbums(mine: AlbumSave, other: AlbumSave): AlbumSave {
   return {
     won: union(mine.won, other.won).sort(),
     fresh: union(mine.fresh, other.fresh).filter((pic) => !shown(mine, pic) && !shown(other, pic)).sort(),
-    wear: { girls: { ...other.wear.girls, ...mine.wear.girls }, outfits: { ...other.wear.outfits, ...mine.wear.outfits } },
+    wear: {
+      girls: { ...other.wear.girls, ...mine.wear.girls }, outfits: { ...other.wear.outfits, ...mine.wear.outfits },
+      songs: { ...other.wear.songs, ...mine.wear.songs },
+    },
   };
 }
 

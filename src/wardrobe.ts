@@ -23,6 +23,9 @@ export const unitOf = (units: Unit[], singers: number[]): Unit | undefined =>
 
 const covers = (o: Outfit, ids: number[]): boolean => ids.every((id) => o.wear[id]);
 
+/** Picked for a song: whatever it wears when nobody has picked anything. Otherwise an outfit's id. */
+export const AS_USUAL = 'usual';
+
 /** A song's outfits, the one it always wears first. The rest are for lines with someone that one has no picture of. */
 export function songOutfits(looks: Looks, song: Song): Outfit[] {
   const singers = song.singers.filter((id) => looks.pictures[id]);
@@ -37,16 +40,23 @@ export function songOutfits(looks: Looks, song: Song): Outfit[] {
 const pickedOutfits = (looks: Looks, group: string, wear: Wear, unit?: Unit): Outfit[] =>
   [unit && wear.outfits[`${group}/${unit.name}`], wear.outfits[group]].map((id) => looks.sets.find((o) => o.id === id)).filter((o): o is Outfit => !!o);
 
-/** Only what was picked: her own picture, else the picked outfit if it fits everyone left on the line. */
+/** Only what was picked: the song's outfit where it has one, else her own picture, else the picked outfit if it fits everyone left on the line. */
 export function dressPicked(looks: Looks, song: Song, ids: number[], wear: Wear, units: Unit[] = []): (string | undefined)[] {
+  const forSong = wear.songs[`${song.group}/${song.id}`];
+  if (forSong) {
+    const outfit = looks.sets.find((o) => o.id === forSong);
+    const fits = outfit && covers(outfit, ids.filter((id) => looks.pictures[id]));
+    return ids.map((id) => (fits ? outfit.wear[id] : undefined));
+  }
   const own = (id: number): string | undefined => wear.girls[`${song.group}/${id}`];
   const rest = ids.filter((id) => looks.pictures[id] && !own(id));
   const set = pickedOutfits(looks, song.group, wear, unitOf(units, song.singers)).find((o) => covers(o, rest));
   return ids.map((id) => own(id) ?? set?.wear[id]);
 }
 
-/** Everybody on a line, dressed. Her own picked picture comes first, then the outfit picked for the unit or the
- *  group, then the song's. An outfit missing one of them is passed over for the whole line, so they still match. */
+/** Everybody on a line, dressed. An outfit picked for the song comes first, then her own picked picture, then the
+ *  outfit picked for the unit or the group, then the song's own. An outfit missing one of them is passed over for the
+ *  whole line, so they still match. */
 export function dress(looks: Looks, song: Song, ids: number[], wear: Wear, units: Unit[] = []): (string | undefined)[] {
   const picked = dressPicked(looks, song, ids, wear, units);
   const rest = ids.filter((id, i) => looks.pictures[id] && !picked[i]);
