@@ -104,6 +104,15 @@ describe('an album from before the achievements', () => {
   });
 });
 
+describe('what’s worn in a save from elsewhere', () => {
+  it('is left out unless it is a plain id', async () => {
+    const { parseAlbum } = await import('./album-save');
+    const bad = '1" onerror="alert(1)';
+    const wear = { girls: { 'muse/1': bad, 'muse/2': '10020001n' }, outfits: { muse: bad }, songs: { 'muse/x': 'a) url(b', 'muse/y': 'usual' } };
+    expect(parseAlbum(JSON.stringify({ wear })).wear).toEqual({ girls: { 'muse/2': '10020001n' }, outfits: {}, songs: { 'muse/y': 'usual' } });
+  });
+});
+
 describe('one song’s outfit', () => {
   const duo = { id: 'm1', group: 'muse', singers: [1, 2] };
   it('is one they have that fits its singers, the song’s usual, or the album’s', async () => {

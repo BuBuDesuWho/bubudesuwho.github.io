@@ -18,8 +18,10 @@ export interface AlbumSave {
 
 const strings = (x: unknown): string[] => (Array.isArray(x) ? [...new Set(x.filter((s): s is string => typeof s === 'string'))] : []);
 const entries = (x: unknown): [string, unknown][] => (x && typeof x === 'object' && !Array.isArray(x) ? Object.entries(x) : []);
+/** A save can come from a file someone else made, and these end up in addresses and markup. */
+const ID = /^[\w-]+$/;
 const picks = (x: unknown): Record<string, string> =>
-  Object.fromEntries(entries(x).filter((e): e is [string, string] => typeof e[1] === 'string'));
+  Object.fromEntries(entries(x).filter((e): e is [string, string] => typeof e[1] === 'string' && ID.test(e[1])));
 
 /** Never throws: what can't be read is left out. */
 export function parseAlbum(raw: string | null | undefined): AlbumSave {
