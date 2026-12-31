@@ -3,7 +3,7 @@ import { getContentBase } from '../config';
 import { getGroupColors, state } from '../game';
 import { memberName, parentGroupOf } from '../groups';
 import type { Slot } from '../types';
-import { keyOfSinger } from '../singer-keys';
+import { keyOfSinger, singerOfKey } from '../singer-keys';
 import { fillLastRow, inLine, seats, SMALL_CAST, type PhoneFill } from './pad-board';
 import { padColumns } from './play-rows';
 
@@ -29,6 +29,8 @@ export interface Pad {
   el: HTMLElement;
   /** Show a line's picks; null dims the pad. */
   show(slot: Slot | null, locked: boolean): void;
+  /** The singer a key picks here. A few singers in one row count from the left; more go by their number in the group. */
+  singerOf(key: string): number | null;
 }
 
 /** The seiyuu's nickname, from classic's "Honoka (Emitsun)". */
@@ -92,6 +94,7 @@ export function buildPad(sample: Slot, onPick: (value: string) => void): Pad {
   pad.className = `nx-pad${!board && cast.length > 9 ? ' many' : ''}`;
   pad.setAttribute('role', 'group');
   pad.setAttribute('aria-label', 'Who is singing?');
+  const inRow = !board && small ? (members.length ? inLine(members, cast) : cast) : null;
   const add = (id: number): HTMLElement => {
     const b = document.createElement('button');
     b.type = 'button';
@@ -109,7 +112,7 @@ export function buildPad(sample: Slot, onPick: (value: string) => void): Pad {
       b.title = `${nameOf(id)} (${nick})`;
     }
     b.append(memberFace(id), name);
-    const key = keyOfSinger(id);
+    const key = keyOfSinger(inRow ? inRow.indexOf(id) + 1 : id);
     if (key) {
       const cap = document.createElement('kbd');
       cap.className = 'nx-key';
@@ -135,7 +138,7 @@ export function buildPad(sample: Slot, onPick: (value: string) => void): Pad {
       if (fill) b.style.setProperty('--fill', fill.singers[i]);
     });
   } else {
-    (members.length ? inLine(members, cast) : cast).forEach(add);
+    (inRow ?? (members.length ? inLine(members, cast) : cast)).forEach(add);
   }
   pad.style.setProperty('--cols', String(cols));
   pad.style.setProperty('--cols-s', String(colsPhone));
@@ -172,6 +175,10 @@ export function buildPad(sample: Slot, onPick: (value: string) => void): Pad {
 
   return {
     el,
+    singerOf(key) {
+      const n = singerOfKey(key);
+      return n !== null && inRow ? inRow[n - 1] ?? null : n;
+    },
     show(slot, locked) {
       el.classList.toggle('locked', locked || !slot);
       const on = new Set(slot?.choices ?? []);

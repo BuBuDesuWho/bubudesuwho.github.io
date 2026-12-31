@@ -142,7 +142,9 @@ html.dark-mode #nx-cast .nxm-logos a { background: #ffffffc4; }
   html.nx[data-menu=side][data-rail=open] .nx-dock { grid-template-columns: 162px minmax(0, 1fr) auto; gap: 12px 14px; }
   html.nx[data-menu=side][data-rail=open] .nx-mb { padding: 0 8px 0 5px; gap: 7px; }
   html.nx[data-menu=side][data-rail=open] .nx-mb .nx-fc.bf-face { width: calc(34px * var(--ps, 1)); height: calc(34px * var(--ps, 1)); }
-  html.nx[data-menu=side][data-rail=open] .nx-key { display: none; }
+  /* In the button's corner, so the name keeps the width. */
+  html.nx[data-menu=side][data-rail=open] .nx-mb { position: relative; }
+  html.nx[data-menu=side][data-rail=open] .nx-mb .nx-key { position: absolute; right: 14px; bottom: 5px; font-size: 11px; line-height: 1; }
   /* On a row of its own, or there's nothing left of it to drag. */
   html.nx[data-menu=side][data-rail=open] .nx-dock .nx-vol { flex: 1 0 100%; min-height: 36px; }
 }

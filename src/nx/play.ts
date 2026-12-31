@@ -1173,7 +1173,10 @@ export function mountPlay(root: HTMLElement, hooks: PlayHooks): PlayView {
       else if (k === 'v') { if (sel) toggleReveal(sel); }
       else if (k === 'l') loop();
       else if (k === 's') { extras.cycleRate(); update(); }
-      else if (singerOfKey(e.key) !== null) pick(String(singerOfKey(e.key)));
+      else if (singerOfKey(e.key) !== null) {
+        const id = pad?.singerOf(e.key) ?? null;
+        if (id !== null) pick(String(id));
+      }
       else return 'no';
       return 'yes';
     },
