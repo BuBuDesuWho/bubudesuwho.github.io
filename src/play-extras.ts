@@ -23,7 +23,7 @@ import {
 } from './game';
 import {
   scoreLines, bestFromHistory, buildResultShareText, SongResult,
-  nextRate, normalizeRate, rateLabel, loopAction, loopStart,
+  nextRate, normalizeRate, rateLabel, loopAction, loopStart, loopEntry,
 } from './play-results';
 
 export interface PlayExtrasHooks {
@@ -176,7 +176,8 @@ export function toggleLoop(line?: Slot): void {
   slot.element?.classList.add('px-looping');
   setPressed(document.getElementById('loop-button'), true);
   loopRestartedAt = performance.now();
-  player.play(loopStart(loop.range));
+  const from = loopEntry(player.getCurrentTime(), loop.range);
+  if (from !== undefined || !player.isPlaying()) player.play(from);
   hooks.syncPlayPause();
 }
 

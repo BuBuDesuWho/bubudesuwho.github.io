@@ -37,6 +37,8 @@ export interface Results {
 }
 
 const LISTED = 6;
+/** How long a button that asks for a second tap waits for it. */
+const ASK_MS = 4000;
 
 function make<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''): HTMLElementTagNameMap[K] {
   const el = document.createElement(tag);
@@ -120,7 +122,16 @@ export function createResults(root: HTMLElement, hooks: ResultsHooks): Results {
     });
   }
 
-  const replayButton = () => button('nx-ghost', 'Play it again', () => { close(); hooks.replay(); });
+  /** Replaying clears the picks, so it takes a second tap. */
+  function replayButton(): HTMLButtonElement {
+    let asked = false;
+    return button('nx-ghost', 'Play it again', (b) => {
+      if (asked || !state.slots.some((s) => s.choices.length)) { close(); hooks.replay(); return; }
+      asked = true;
+      b.textContent = 'Clear your picks? Tap again';
+      setTimeout(() => { asked = false; b.textContent = 'Play it again'; }, ASK_MS);
+    });
+  }
 
   function unfinished(slots: Slot[]): void {
     const { cleared, total, open } = progressOf(slots);

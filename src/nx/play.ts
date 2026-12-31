@@ -177,7 +177,10 @@ export function mountPlay(root: HTMLElement, hooks: PlayHooks): PlayView {
     lines: visible, label, selected: () => sel,
     goTo: (slot) => { select(slot); resume(); if (!player.isPlaying()) playFromHere(); },
     replay: () => {
+      const undo = snapshotPicks();
+      const had = state.slots.some((s) => s.choices.length);
       extras.replay();
+      if (had) sayCleared(undo);
       resume();
       startAtSel = false;
       const first = visible()[0];
@@ -725,6 +728,10 @@ export function mountPlay(root: HTMLElement, hooks: PlayHooks): PlayView {
     if (!state.slots.some((s) => s.choices.length || s.revealed)) { say('Nothing picked yet'); return; }
     const undo = snapshotPicks();
     resetChoices();
+    sayCleared(undo);
+  }
+
+  function sayCleared(undo: () => void): void {
     // Getting a cleared song back isn't clearing it.
     say('All your picks are cleared', () => { undo(); celebrated = true; });
   }

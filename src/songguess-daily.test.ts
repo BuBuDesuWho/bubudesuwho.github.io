@@ -116,9 +116,13 @@ describe('the pinned manifest', () => {
     const ps = poolSong({ ...JSON.parse(read(e.file)), id: e.id, group: e.group, hidden: e.hidden }, e);
     return ps ? [ps] : [];
   });
-  const songs = guessSongs(index, pool);
+  const songs = guessSongs(index, pool, (g) => JSON.parse(read(`${g}/group.json`)).excludeFrom?.includes('bubudle') ?? false);
   const manifest = JSON.parse(read('song-guess-manifest.json')) as GuessManifest;
   const byId = new Map(songs.map((s) => [s.id, s]));
+
+  it('asks only about Love Live! songs', () => {
+    expect(songs.some((s) => s.group === 'wug')).toBe(false);
+  });
 
   it('only pins songs that are in the game, never a hidden one', () => {
     const hidden = new Set(index.filter((e) => e.hidden).map((e) => e.id));

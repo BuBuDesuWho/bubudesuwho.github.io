@@ -52,14 +52,14 @@ export interface GuessPick {
 
 /**
  * The songs the game uses: listed (not a hidden second copy) songs that have
- * timed lines. Sorted by id so the draw doesn't depend on the order the index
+ * timed lines, from the groups `excluded` lets through. Sorted by id so the draw doesn't depend on the order the index
  * or pool happen to be written in.
  */
-export function guessSongs(index: MenuSong[], pool: PoolSong[]): GuessSong[] {
+export function guessSongs(index: MenuSong[], pool: PoolSong[], excluded: (group: string) => boolean = () => false): GuessSong[] {
   const lines = new Map(pool.map((p) => [p.id, p.lines.map((l): [number, number] => [l[0], l[1]])]));
   const singers = new Map(pool.map((p) => [p.id, p.singers]));
   return index
-    .filter((s) => !s.hidden && !s.sameAs && lines.has(s.id))
+    .filter((s) => !s.hidden && !s.sameAs && !excluded(s.group) && lines.has(s.id))
     .map((s) => ({ id: s.id, name: s.name, name_jp: s.name_jp, group: s.group, album: s.album, subunit: s.subunit, released: s.released, singers: singers.get(s.id), cover: s.cover, lines: lines.get(s.id)! }))
     .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   markLine, scoreLines, bestFromHistory, buildResultShareText,
-  nextRate, normalizeRate, loopAction, loopStart, LOOP_PREROLL,
+  nextRate, normalizeRate, loopAction, loopStart, loopEntry, LOOP_PREROLL,
 } from './play-results';
 
 describe('markLine', () => {
@@ -92,6 +92,18 @@ describe('rates', () => {
     expect(normalizeRate(NaN)).toBe(1);
     expect(normalizeRate(3)).toBe(1);
     expect(normalizeRate(0.75)).toBe(0.75);
+  });
+});
+
+describe('loopEntry', () => {
+  const range: [number, number] = [10, 14];
+  it('plays on when the song is already in the line', () => {
+    expect(loopEntry(12, range)).toBeUndefined();
+    expect(loopEntry(loopStart(range), range)).toBeUndefined();
+  });
+  it('goes to the line from anywhere else', () => {
+    expect(loopEntry(3, range)).toBe(loopStart(range));
+    expect(loopEntry(14, range)).toBe(loopStart(range));
   });
 });
 

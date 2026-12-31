@@ -137,3 +137,9 @@ export function loopAction(time: number, range: [number, number], didSeek: boole
 export function loopStart(range: [number, number]): number {
   return Math.max(0, range[0] - LOOP_PREROLL);
 }
+
+/** Where to seek when a loop is switched on: nowhere if the song is already in
+ *  the line, so it plays on and goes back only at the end. */
+export function loopEntry(time: number, range: [number, number]): number | undefined {
+  return time >= loopStart(range) && time < range[1] ? undefined : loopStart(range);
+}

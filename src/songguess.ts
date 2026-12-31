@@ -10,7 +10,7 @@ import { currentDateEst, formatDailyDate, formatHms, msUntilNextEstMidnight, rol
 import { getStorage, setStorage } from './storage';
 import { announce } from './notice';
 import { trackSongGuessFinish, trackSongGuessStart } from './events';
-import { getAllGroups, getGroup, groupLabel, labelForAns, memberName, menuSectionLabel, parentGroupOf } from './groups';
+import { getAllGroups, getGroup, groupLabel, isExcludedFrom, labelForAns, memberName, menuSectionLabel, parentGroupOf } from './groups';
 import { penlightWave, clearPenlights } from './penlights';
 import { shake } from './bubudle-reveal';
 import { reducedMotion } from './motion';
@@ -166,7 +166,7 @@ export async function initSongGuessPage(): Promise<void> {
   player.setPreload('metadata');
 
   const [index, pool, pins] = await Promise.all([loadIndex(), loadBubudlePool(), loadManifest()]);
-  songs = guessSongs(index, pool);
+  songs = guessSongs(index, pool, (g) => isExcludedFrom(g, 'bubudle'));
   byId = new Map(songs.map((s) => [s.id, s]));
   for (const s of songs) fieldCache.set(s.id, guessFields(s, searchWho(s)));
   unitBySong = new Map(songs.map((s) => [s.id, unitOf(s)]));

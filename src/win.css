@@ -4,7 +4,8 @@
 .al-win b { font-size: 17px; }
 .al-win a:not(.al-win-pic) { color: inherit; text-decoration: underline; text-decoration-color: var(--ac, var(--accent)); text-decoration-thickness: 2px; text-underline-offset: 3px; display: inline-block; padding: 4px 0; }
 .al-win-pic { flex: none; width: 76px; height: 96px; overflow: hidden; border-radius: 10px; background: var(--panel, var(--bg-surface)); }
-.al-win-pic.three { display: flex; width: 156px; }
+/* Not stretched, or the row's height squashes the pictures. */
+.al-win-pic.three { display: flex; align-items: flex-start; width: 156px; }
 .al-win-pic.three img { width: 76px; }
 .al-win-pic.three img + img { margin-left: -36px; }
 .al-win-pic:hover { background: var(--panel2, var(--bg-interactive)); }
