@@ -1,10 +1,9 @@
-import { about, addFresh, dressed as dressedFor, has, homeGroup, loadAlbum, LOOKS, pictureUrl, singerName, takeFresh, type HowTo } from '../album';
-import { loadIndex } from '../config';
+import { about, addFresh, dressed as dressedFor, has, homeGroup, loadAlbum, LOOKS, pictureUrl, singerName, takeFresh } from '../album';
 import { EASE, reducedMotion } from '../motion';
 import type { Song } from '../wardrobe';
 import { h } from './dom';
 import { goalsOf, prizes, reached, type Goal } from './prizes';
-import { json, loadSaved, progress, store, studyData, titleOf } from './store';
+import { progress, store } from './store';
 
 // What learning wins for the album (album.ts), and who stands on a song's lines.
 
@@ -68,27 +67,4 @@ export function nextPicture(song: string, known: number): string | null {
   const more = next.goal.need - known;
   return next.goal.kind === 'round' ? `Get ${next.goal.need} of 10 to win ${names.length > 1 ? 'pictures' : 'a picture'} of ${who}.`
     : `Know ${more} more ${more === 1 ? 'word' : 'words'} from this song to win ${names.length > 1 ? 'pictures' : 'a picture'} of ${who}.`;
-}
-
-// ─── On the album page ──────────────────────────────────────────────
-/** For someone who learns here: counts what they know, then says how each picture left to learning is won. */
-export async function lessons(): Promise<(pic: string) => HowTo | undefined> {
-  loadSaved();
-  const [menu, list] = await Promise.all([loadIndex(), json<typeof store.list>('songs.json'), studyData()]);
-  store.index = new Map(menu.map((s) => [s.id, s]));
-  store.list = list;
-  loadPrizes();
-  claim();
-  const songOfPic = new Map([...prizeOf].flatMap(([song, goals]) => goals.flat().map((pic) => [pic, song] as const)));
-  return (pic) => {
-    const song = songOfPic.get(pic);
-    const prize = song && prizesOf(song).find((p) => p.pics.includes(pic));
-    if (!prize) return undefined;
-    const { goal } = prize;
-    const title = titleOf(prize.song);
-    return {
-      text: goal.kind === 'words' ? `Know ${goal.need} words from ${title}. You know ${progress(prize.song).known}.` : `Get ${goal.need} of 10 in Fill the gap for ${title}.`,
-      link: `learn.html#${prize.song}${goal.kind === 'round' ? '/gap' : ''}`, label: 'Open the song',
-    };
-  };
 }

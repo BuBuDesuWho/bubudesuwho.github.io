@@ -1,6 +1,6 @@
-import { hash, starting, type Looks, type Song } from '../wardrobe';
+import { hash, type Looks, type Song } from '../wardrobe';
 
-// Which pictures learning a song wins. The rest are won in the games (rewards.ts).
+// Which pictures learning a song wins: only ones in no outfit, which playing wins too (feats.ts).
 
 /** Words of the song known, or the best round of Fill the gap. */
 export interface Goal { kind: 'words' | 'round'; need: number }
@@ -18,12 +18,11 @@ export const reached = (g: Goal, known: number, best: number): boolean => (g.kin
 const perGoal = (pictures: number, songs: number): number => Math.max(1, Math.min(3, Math.ceil(pictures / (songs * GOALS || 1))));
 
 /** The pictures each goal of each song wins; none once its singers have no more to give. Every song gets its
- *  first before any gets a second. A song's own outfit comes first, then whoever has won least, in album order.
- *  What the games win is left to them, whatever songs there are. */
+ *  first before any gets a second, and whoever has won least comes first. Outfits are left to the achievements. */
 export function prizes(all: Record<string, Looks>, songs: Song[]): Map<string, string[][]> {
   const out = new Map(songs.map((s) => [s.id, Array.from({ length: GOALS }, () => [] as string[])]));
   for (const [group, looks] of Object.entries(all)) {
-    const taken = new Set([...starting(looks), ...Object.values(looks.games).flat()]);
+    const taken = new Set(looks.sets.flatMap((o) => Object.values(o.wear)));
     const left = new Map(Object.entries(looks.pictures).map(([id, pics]) => [Number(id), pics.filter((p) => !taken.has(p))]));
     const won = new Map<number, number>();
     const mine = songs.filter((s) => s.group === group);
@@ -31,13 +30,11 @@ export function prizes(all: Record<string, Looks>, songs: Song[]): Map<string, s
     for (let turn = 0; turn < GOALS * each; turn++) {
       for (const song of mine) {
         const got = out.get(song.id)!;
-        const own = looks.sets.find((o) => o.songs?.includes(song.id))?.wear;
         const best = song.singers.flatMap((id, i) => {
           const pics = left.get(id) ?? [];
           if (!pics.length) return [];
-          const hers = own && pics.includes(own[id]);
           const before = got.flat().filter((p) => looks.pictures[id].includes(p)).length;
-          return [{ id, pic: hers ? own[id] : pics[0], rank: [before, hers ? 0 : 1, won.get(id) ?? 0, (i + hash(song.id)) % song.singers.length] }];
+          return [{ id, pic: pics[0], rank: [before, won.get(id) ?? 0, (i + hash(song.id)) % song.singers.length] }];
         }).sort((a, b) => a.rank.map((n, k) => n - b.rank[k]).find((n) => n) ?? 0)[0];
         if (!best) continue;
         got[Math.floor(turn / each)].push(best.pic);

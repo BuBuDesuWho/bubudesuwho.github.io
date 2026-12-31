@@ -157,6 +157,7 @@ export function createResults(root: HTMLElement, hooks: ResultsHooks): Results {
         () => { close(); hooks.goTo(resume); }),
       copyButton(slots), replayButton());
     el.replaceChildren(head, strip, list, acts);
+    void wonBySong().then((won) => { if (won) strip.after(won); });
   }
 
   function clear(slots: Slot[]): void {

@@ -62,12 +62,15 @@ export interface HistRecord {
   /** Set on a single line answered in Bubudle: its position in a play-page play
    *  of the song, -1 if unknown. Such a record is not a play of the song. */
   line?: number;
+  /** Which of `slots` had their answer shown before they were right. */
+  shown?: number[];
 }
 
 // On-disk shape. The song id rides at the end so older builds, which only
 // read the first three fields, still understand newer records. A Bubudle line
 // is marked inside the id ("yozora#3"): older builds drop a record with more
-// fields, but don't find that id and go by the name.
+// fields, but don't find that id and go by the name. Lines whose answer was
+// shown are listed there too ("yozora~0.4").
 type HistSlots = [number[], number[]][];
 export type HistTuple = [string, string, HistSlots] | [string, string, HistSlots, string];
 
@@ -95,14 +98,19 @@ export function writeHistTuples(arr: HistTuple[]): boolean {
 export function loadHistory(): HistRecord[] {
   return readHistTuples().map(([date, songName, slots, storedId]) => {
     if (!storedId) return { date, songName, slots };
-    const [songId, line] = storedId.split('#');
-    return line ? { date, songName, songId, slots, line: Number(line) } : { date, songName, songId, slots };
+    const [rest, line] = storedId.split('#');
+    const [songId, shown] = rest.split('~');
+    return {
+      date, songName, songId, slots,
+      ...(line ? { line: Number(line) } : {}),
+      ...(shown ? { shown: shown.split('.').map(Number) } : {}),
+    };
   });
 }
 
-function toTuple({ date, songName, slots, songId, line }: HistRecord): HistTuple {
+function toTuple({ date, songName, slots, songId, line, shown }: HistRecord): HistTuple {
   if (!songId) return [date, songName, slots];
-  return [date, songName, slots, line === undefined ? songId : `${songId}#${line}`];
+  return [date, songName, slots, `${songId}${shown?.length ? `~${shown.join('.')}` : ''}${line === undefined ? '' : `#${line}`}`];
 }
 
 /** Add a record, or put it in place of one saved earlier (`replaces`). One
@@ -258,10 +266,12 @@ export function loadWhosingsResults(): WhosingsResults {
   }
 }
 
-/** Full runs only; more right lines wins, and the score breaks a tie. */
+/** Full runs only. One without a mistake beats one with any, then more right lines wins, and the score breaks a tie. */
 export function isBetterWhosingsRun(run: WhosingsRun, prev: WhosingsRun | undefined): boolean {
   if (run.partial) return false;
   if (!prev) return true;
+  const [clean, prevClean] = [run, prev].map((r) => r.correct === r.total);
+  if (clean !== prevClean) return clean;
   if (run.correct !== prev.correct) return run.correct > prev.correct;
   return (run.score ?? 0) > (prev.score ?? 0);
 }

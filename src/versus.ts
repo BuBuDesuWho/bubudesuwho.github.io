@@ -5,6 +5,7 @@ import { cutoutUrls } from './bubudle-card';
 import { FaceInfo, decorateMemberButton, face, portraitUrls } from './bubudle-faces';
 import { currentDateEst } from './bubudle-daily';
 import { getFavorite } from './favorite';
+import { addMarks, versusMarks } from './feat-marks';
 import { audioSources } from './game';
 import { MEMBER_COLORS, groupLabel, memberName } from './groups';
 import { announce } from './notice';
@@ -20,6 +21,7 @@ import { Ended, Room, createRoom, openRoom } from './versus-client';
 import type { Strength } from './versus-cpu';
 import type { CpuRoom } from './versus-cpu-room';
 import { ANSWER_MS, CODE_RE, Clip, Mark, MatchView, Member, PlayerView, ROUNDS, VERSUS_GROUPS, VersusGroup, VersusScope, isScope } from './versus-protocol';
+import { startWin } from './win-start';
 import { setWallWhenIdle } from './nx/cover-wall';
 import { setPageGroup } from './nx/page-base';
 import { songColours, tintPage } from './nx/tint';
@@ -611,6 +613,11 @@ function drawOver(v: MatchView, moved: boolean): void {
     return row;
   }));
   if (live) tintPage(live.clip.song);
+  $('vs-won').replaceChildren();
+  if (cpu && won > 0) {
+    addMarks(versusMarks(v.scope, v.you.marks.map((m) => m.points), v.them!.marks.map((m) => m.points)));
+    void startWin(v).then((section) => { if (section && view?.phase === 'over') $('vs-won').replaceChildren(section); });
+  }
   if (won > 0) penlightWave([colourOf(v.you.member) ?? songColours(v.played[0].clip.song).ac]);
 }
 

@@ -323,6 +323,16 @@ describe('whosings results storage', () => {
     expect(loadWhosingsResults().s.best?.correct).toBe(4);
   });
 
+  it('keeps a run without a mistake over a longer one with some', () => {
+    const of = (correct: number, total: number): WhosingsRun => ({ ...run(correct), total });
+    saveWhosingsRun('s', of(10, 10));
+    saveWhosingsRun('s', of(28, 30));
+    expect(loadWhosingsResults().s.best).toMatchObject({ correct: 10, total: 10 });
+    saveWhosingsRun('s', of(30, 30));
+    saveWhosingsRun('s', of(10, 10));
+    expect(loadWhosingsResults().s.best).toMatchObject({ correct: 30, total: 30 });
+  });
+
   it('breaks a tie on right lines by score', () => {
     const scored = (correct: number, score?: number): WhosingsRun => ({ ...run(correct), score });
     expect(isBetterWhosingsRun(scored(5, 900), scored(5, 800))).toBe(true);

@@ -24,6 +24,7 @@ import { RoundState, RoundStatus, buildShareText, dailyStats, gradeGuess, loadRo
 import {
   NO_UNITS, RunSettings, RunState, buildRunShareText, cycleUnit, loadBest, loadRun, newRun, nextSong, recordBest, runOver, runPool, runScore, sameSettings, saveRun,
 } from './songguess-run';
+import { addMarks } from './feat-marks';
 import { startWin } from './win-start';
 import { Strip, clipLevels, loadEnvelope, mountStrip } from './songguess-viz';
 import './songguess.css';
@@ -49,7 +50,7 @@ interface Board {
   round: RoundState;
   /** Seed of the clip strip's shape. */
   wave: string;
-  /** What naming the song won for the album; only for a daily solved on this visit. */
+  /** What naming the song won for the album; only for a round solved on this visit. */
   won?: Promise<HTMLElement | null>;
 }
 
@@ -519,7 +520,7 @@ function showAnswer(b: Board, status: RoundStatus, animate: boolean): void {
   $('sg-copied').textContent = '';
   $('sg-won').replaceChildren();
   // Today's goes in the stats, which open by themselves; an older day's don't.
-  if (b.date !== currentDateEst()) void b.won?.then((won) => { if (won && board === b) $('sg-won').replaceChildren(won); });
+  if (endless || b.date !== currentDateEst()) void b.won?.then((won) => { if (won && board === b) $('sg-won').replaceChildren(won); });
   showDiscCover(b.song.cover ?? null, animate);
   tintPage(b.song.id);
   const result = $('sg-result');
@@ -547,7 +548,13 @@ function update(next: RoundState): void {
     saveRound(b.kind, b.date, next);
   }
   const after = roundStatus(next);
-  if (before === 'playing' && after === 'won' && b.tab !== 'endless') b.won = startWin({ game: 'utadle', song: b.song.id }, b);
+  if (before === 'playing' && after === 'won') {
+    if (b.tab === 'endless') {
+      // The best is only saved once the run is over, so five in a row is noted as it happens.
+      addMarks([`utadle:${b.song.group}`, ...(runScore(run!) >= 5 ? [`five:${run!.group}`] : [])]);
+    }
+    b.won = startWin(b);
+  }
   render(before === 'playing' && after !== 'playing');
   renderStreak();
   if (before === 'playing' && after !== 'playing') {

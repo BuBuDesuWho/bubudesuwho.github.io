@@ -1679,7 +1679,7 @@ function checkAnswer(): void {
     updateShareButton();
     if (bubudleMode === 'daily') {
       const daily = dailyKey();
-      solved = { daily, won: startWin({ game: 'bubudle', song: current.song.id }, daily) };
+      solved = { daily, won: startWin(daily) };
       showDailyStatsSoon();
     }
 

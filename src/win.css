@@ -4,10 +4,15 @@
 .al-win b { font-size: 17px; }
 .al-win a:not(.al-win-pic) { color: inherit; text-decoration: underline; text-decoration-color: var(--ac, var(--accent)); text-decoration-thickness: 2px; text-underline-offset: 3px; display: inline-block; padding: 4px 0; }
 .al-win-pic { flex: none; width: 76px; height: 96px; overflow: hidden; border-radius: 10px; background: var(--panel, var(--bg-surface)); }
+.al-win-pic.three { display: flex; width: 156px; }
+.al-win-pic.three img { width: 76px; }
+.al-win-pic.three img + img { margin-left: -36px; }
 .al-win-pic:hover { background: var(--panel2, var(--bg-interactive)); }
 .al-win-pic img { display: block; width: 100%; height: auto; padding-top: 4px; }
 .bbs-dialog .al-win { margin: 0 0 16px; }
 :is(.bbs-dialog, .sg-answer) .al-win-pic { background: color-mix(in oklab, currentColor 10%, transparent); }
+.nx-res.part:has(> .al-win) { grid-template-rows: auto auto auto minmax(44px, 1fr) auto; }
+#vs-won .al-win { justify-content: center; margin: 14px 0; }
 .px-results-card .al-win { margin: 0 0 14px; }
 .sg-answer .al-win { margin-top: 12px; }
 @media (prefers-reduced-motion: no-preference) {

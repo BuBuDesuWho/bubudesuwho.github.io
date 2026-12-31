@@ -142,7 +142,7 @@ const RULES: [key: RegExp, merge: Merge][] = [
   [/^(extra:)?hist$/, mergeHist],
   [/^first-tries$/, (a, b) => text(mergeRecords(parseTryTuples(a), parseTryTuples(b)))],
   [/^learn-album$/, (a, b) => text(mergeAlbums(parseAlbum(a), parseAlbum(b)))],
-  [/^(learn-known|play-cleared|(extra:)?fav-songs)$/, mergeSet],
+  [/^(learn-known|play-cleared|feat-marks|(extra:)?fav-songs)$/, mergeSet],
   [/^learn-view$/, mergeView],
   // Changed on two devices: the one syncing now has it.
   [/^favorite-member$/, (a) => a],

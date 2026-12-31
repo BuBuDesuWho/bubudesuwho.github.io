@@ -13,8 +13,6 @@ export interface AlbumSave {
   won: string[];
   /** Won on the Learn page and not shown yet. */
   fresh: string[];
-  /** The pictures each game has given, by `game/group`. */
-  games: Record<string, string[]>;
   wear: Wear;
 }
 
@@ -25,30 +23,23 @@ const picks = (x: unknown): Record<string, string> =>
 
 /** Never throws: what can't be read is left out. */
 export function parseAlbum(raw: string | null | undefined): AlbumSave {
-  let was: { won?: unknown; fresh?: unknown; games?: unknown; wear?: { girls?: unknown; outfits?: unknown } } = {};
+  let was: { won?: unknown; fresh?: unknown; wear?: { girls?: unknown; outfits?: unknown } } = {};
   try { was = (JSON.parse(raw ?? 'null') as typeof was | null) ?? {}; } catch { /* reads as an empty album */ }
   return {
     won: strings(was.won),
     fresh: strings(was.fresh),
-    games: Object.fromEntries(entries(was.games).map(([k, v]) => [k, strings(v)])),
     wear: { girls: picks(was.wear?.girls), outfits: picks(was.wear?.outfits) },
   };
 }
 
 const union = (a: string[], b: string[]): string[] => [...new Set([...a, ...b])];
 
-function allGames(a: AlbumSave['games'], b: AlbumSave['games']): AlbumSave['games'] {
-  return Object.fromEntries(union(Object.keys(a), Object.keys(b)).map((k) => [k, union(a[k] ?? [], b[k] ?? [])]));
-}
-
 /** Both albums' pictures, the same whichever comes first. Where they picked different clothes, `mine` stays. */
 export function mergeAlbums(mine: AlbumSave, other: AlbumSave): AlbumSave {
   const shown = (s: AlbumSave, pic: string): boolean => s.won.includes(pic) && !s.fresh.includes(pic);
-  const games = allGames(mine.games, other.games);
   return {
     won: union(mine.won, other.won).sort(),
     fresh: union(mine.fresh, other.fresh).filter((pic) => !shown(mine, pic) && !shown(other, pic)).sort(),
-    games: Object.fromEntries(Object.keys(games).sort().map((k) => [k, games[k].sort()])),
     wear: { girls: { ...other.wear.girls, ...mine.wear.girls }, outfits: { ...other.wear.outfits, ...mine.wear.outfits } },
   };
 }
@@ -59,7 +50,6 @@ export function changeAlbum(mine: AlbumSave, change: (album: AlbumSave) => void)
   const raw = getStorage(ALBUM_KEY);
   const now = raw === null ? structuredClone(mine) : parseAlbum(raw);
   now.won = union(now.won, mine.won);
-  now.games = allGames(now.games, mine.games);
   change(now);
   setStorage(ALBUM_KEY, JSON.stringify(now));
   return now;

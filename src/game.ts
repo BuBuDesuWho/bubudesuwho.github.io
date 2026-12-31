@@ -7,14 +7,15 @@ import { slotState, applySlotClasses } from './answer';
 import { prefs } from './prefs';
 import {
   getStorage, setStorage, saveHistory, loadChoicesForSong, saveChoicesForSong,
-  loadCheckedForSong, saveCheckedForSong, saveTries, type HistRecord, type TryLine, type TryPlay,
+  loadCheckedForSong, loadHistory, saveCheckedForSong, saveTries, type HistRecord, type TryLine, type TryPlay,
 } from './storage';
 import * as player from './player';
 import { state, songPageTitle, getActivePool, setActivePool } from './game-state';
 import { slotFor } from './slot-graph';
 import { revealClasses, applyClasses, Reveal } from './reveal';
 import { lyricPresentation, applyLyricPresentation } from './lyric-view';
-import { histDate } from './hist';
+import { addMarks, clearMarks } from './feat-marks';
+import { histDate, isPerfectPlay } from './hist';
 import { setPressed } from './a11y';
 import { announce } from './notice';
 import { inkOn } from './motion';
@@ -387,6 +388,7 @@ export function snapshotPicks(): () => void {
   const songId = state.song?.id;
   const ofRun = run;
   const ofTries = tries.save();
+  const ofShown = shown;
   const saved = state.slots.map((s) => ({ choices: [...s.choices], mark: s.state, revealed: s.revealed }));
   return () => {
     if (state.song?.id !== songId || state.slots.length !== saved.length) return;
@@ -402,6 +404,7 @@ export function snapshotPicks(): () => void {
     });
     run = ofRun;
     tries.restore(ofTries);
+    shown = ofShown;
     revealLyrics();
     updateMeter();
     storeChoices();
@@ -445,6 +448,7 @@ export function resetChoices(): void {
     );
   }
   run = null;
+  shown = new WeakSet();
   tries.clear();
   resetFullComboTracking();
   revealLyrics();
@@ -512,6 +516,7 @@ export function toggleChoice(button: HTMLElement, slot: Slot): void {
 export function toggleReveal(slot: Slot, val?: boolean): void {
   slot.revealed = val ?? !slot.revealed;
   if (slot.revealed && countsTries()) tries.show(slot.id);
+  if (slot.revealed && slot.state !== SlotState.Correct) shown.add(slot);
   if (!slot.element) return;
 
   const revealBtn = slot.element.querySelector<HTMLElement>('.reveal-button');
@@ -906,6 +911,8 @@ export function songLineIndex(song: Pick<Song, 'slotsBase'>, slot: Pick<Slot, 'r
  *  different lines and keep a best each, so each gets its own. */
 interface Run { board: Slot[]; records: Map<number, HistRecord>; done: HistRecord[] }
 let run: Run | null = null;
+/** Lines whose answer was shown in this go before they were right. */
+let shown = new WeakSet<Slot>();
 
 /** One go at the song on the board, or null before anything's been checked. */
 export const thisRun = (): object | null => (run?.board === state.slots ? run : null);
@@ -937,11 +944,25 @@ function saveHist(): void {
     });
     // Carrying on past midnight is play on the new day too.
     if (before && before.date !== about.date) { run.done.push(before); before = undefined; }
-    const record = { ...about, slots };
+    const seen = asked.flatMap((s, i) => (shown.has(s) ? [i] : []));
+    const record = { ...about, slots, ...(seen.length ? { shown: seen } : {}) };
     saved = saveHistory(record, before);
-    if (saved) run.records.set(state.diff, record);
+    if (saved) {
+      run.records.set(state.diff, record);
+      if (isPerfectPlay(record) && !seen.length) addMarks(clearMarks(state.song, new Date().getHours(), clearedAllLevels(state.song.id, about.date)));
+    }
   }
   if (!saved) console.warn('Play history not saved: browser storage is full or unavailable.');
+}
+
+/** Whether every level of the song on the board has been cleared today. Levels that ask the same lines are one. */
+function clearedAllLevels(songId: string, today: string): boolean {
+  const sizes = new Set(state.slots.map((s) => state.slots.filter((t) => t.diff <= s.diff).length));
+  if (sizes.size < 2) return false;
+  for (const rec of loadHistory()) {
+    if (rec.songId === songId && rec.date === today && !rec.shown && isPerfectPlay(rec)) sizes.delete(rec.slots.length);
+  }
+  return !sizes.size;
 }
 
 // ─── First tries ────────────────────────────────────────────────────

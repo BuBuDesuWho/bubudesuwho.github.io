@@ -17,8 +17,8 @@ const phone: Save = {
   hist: text([PLAY('9/27/2026', 'old'), PLAY('2026-12-01', 'a', false), PLAY('2026-12-01', 'a'), PLAY('2026-12-01', 'a'), PLAY('2026-12-09', 'b')]),
   'extra:hist': text([PLAY('2026-12-03', 'x')]),
   'first-tries': text([TRY('2026-12-01', 'a'), TRY('2026-12-09', 'b')]),
-  'play-cleared': text(['b', 'a']),
-  [ALBUM_KEY]: album({ won: ['p1', 'p2', 'p3'], fresh: ['p3'], games: { 'play/muse': ['p1', 'p2'] }, wear: { girls: { 'muse/1': 'p1' } } }),
+  'play-cleared': text(['b', 'a']), 'feat-marks': text(['versus:liella']),
+  [ALBUM_KEY]: album({ won: ['p1', 'p2', 'p3'], fresh: ['p3'], wear: { girls: { 'muse/1': 'p1' } } }),
   'learn-known': text(['夢', '空']),
   'learn-best': text({ a: 9, b: 4 }),
   'learn-cards': text({ 夢: { box: 4, due: '2027-01-20', song: 'a', line: 1 }, 空: { box: 0, due: '2026-12-31', song: 'a', line: 2 } }),
@@ -41,8 +41,8 @@ const laptop: Save = {
   hist: text([PLAY('2026-12-01', 'a'), PLAY('2026-12-05', 'c')]),
   'extra:hist': text([PLAY('2026-12-01', 'y')]),
   'first-tries': text([TRY('2026-12-01', 'a'), TRY('2026-12-05', 'c')]),
-  'play-cleared': text(['c', 'a']),
-  [ALBUM_KEY]: album({ won: ['p4', 'p3'], fresh: ['p4'], games: { 'play/muse': ['p4'], 'utadle/muse': ['p3'] }, wear: { girls: { 'muse/1': 'p4' }, outfits: { muse: 'snow' } } }),
+  'play-cleared': text(['c', 'a']), 'feat-marks': text(['late:muse']),
+  [ALBUM_KEY]: album({ won: ['p4', 'p3'], fresh: ['p4'], wear: { girls: { 'muse/1': 'p4' }, outfits: { muse: 'snow' } } }),
   'learn-known': text(['海', '夢']),
   'learn-best': text({ a: 7, c: 10 }),
   // Seen on 25 January, later than the phone's 6 January, though known less well.
@@ -100,7 +100,7 @@ describe('two saves together', () => {
   });
   it('pictures, known words, cleared songs and favourites: all of both', () => {
     expect(parseAlbum(both[ALBUM_KEY]).won).toEqual(['p1', 'p2', 'p3', 'p4']);
-    expect(parseAlbum(both[ALBUM_KEY]).games).toEqual({ 'play/muse': ['p1', 'p2', 'p4'], 'utadle/muse': ['p3'] });
+    expect(get(both, 'feat-marks')).toEqual(['late:muse', 'versus:liella']);
     expect(parseAlbum(both[ALBUM_KEY]).fresh).toEqual(['p4']);
     expect(new Set(get<string[]>(both, 'learn-known'))).toEqual(new Set(['夢', '空', '海']));
     expect(get(both, 'play-cleared')).toEqual(['a', 'b', 'c']);

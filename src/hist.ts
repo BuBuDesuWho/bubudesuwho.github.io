@@ -84,8 +84,8 @@ export function gradePlay(slots: HistRecord['slots']): PlayGrade {
 export function withoutRecords(hist: HistRecord[], records: HistRecord[]): HistRecord[] {
   const out = [...hist];
   for (const rec of records) {
-    const key = JSON.stringify([rec.date, rec.songId, rec.slots, rec.line]);
-    const at = findLastIndex(out, (r) => JSON.stringify([r.date, r.songId, r.slots, r.line]) === key);
+    const key = JSON.stringify([rec.date, rec.songId, rec.slots, rec.line, rec.shown]);
+    const at = findLastIndex(out, (r) => JSON.stringify([r.date, r.songId, r.slots, r.line, r.shown]) === key);
     if (at >= 0) out.splice(at, 1);
   }
   return out;

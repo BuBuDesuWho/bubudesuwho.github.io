@@ -215,7 +215,7 @@ function buildPlay(resolve: PlayResolver<MenuSong>) {
   };
 }
 
-function aggregateMembers(plays: PlayAggregate[], catalogTotals: CatalogTotals): MemberStat[] {
+export function aggregateMembers(plays: PlayAggregate[], catalogTotals: CatalogTotals): MemberStat[] {
   const stats = new Map<string, MemberStat>();
 
   // Numerator + Member-Mastery denominator: drawn from play history.
@@ -231,7 +231,7 @@ function aggregateMembers(plays: PlayAggregate[], catalogTotals: CatalogTotals):
     const songId = p.song?.id;
     p.entry.slots.forEach(([chosen, ans], slotIdx) => {
       const attempted = chosen.length > 0;
-      const chosenSet = new Set(chosen);
+      const right = isLineRight(chosen, ans);
       for (const id of ans) {
         const canon = canonicalMember(p.group!, id);
         const canonGroup = getGroup(canon.group);
@@ -247,10 +247,8 @@ function aggregateMembers(plays: PlayAggregate[], catalogTotals: CatalogTotals):
         }
         if (attempted) {
           s.attempted += 1;
-          // chosen ids are in the song's group id-space; canonicalization
-          // preserves the id where applicable, so direct membership still works.
           const at = linePosition(p.entry, slotIdx);
-          if (chosenSet.has(id) && songId && at >= 0) {
+          if (right && songId && at >= 0) {
             let bag = correctSlotKeys.get(key);
             if (!bag) { bag = new Set(); correctSlotKeys.set(key, bag); }
             bag.add(`${songId}:${at}`);

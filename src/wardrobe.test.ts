@@ -118,16 +118,10 @@ describe('prizes', () => {
   });
   it('is the same every time', () => { expect([...prizes(looks, songs)]).toEqual([...won]); });
   it('gives every song a first picture before any song a second', () => {
-    const lots = Array.from({ length: 150 }, (_, i) => song(`s${i}`, 'aqours'));
+    const lots = Array.from({ length: 100 }, (_, i) => song(`s${i}`, 'aqours'));
     const got = [...prizes(looks, lots).values()];
     expect(got.every((g) => g[0].length === 1)).toBe(true);
     expect(got.some((g) => !g[1].length)).toBe(true);
-  });
-  it('starts a song with its own outfit', () => {
-    const own = song('colorful-dreams-colorful-smiles');
-    const first = prizes(looks, [own]).get(own.id)![0][0];
-    const outfit = looks.nijigasaki.sets.find((o) => o.songs?.includes(own.id))!;
-    expect(Object.values(outfit.wear)).toContain(first);
   });
 });
 

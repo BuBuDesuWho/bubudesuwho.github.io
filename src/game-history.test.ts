@@ -7,7 +7,7 @@ vi.stubGlobal('location', { search: '' });
 vi.stubGlobal('document', { getElementById: () => null, querySelector: () => null });
 
 const {
-  checkChoices, checkSlot, clearMark, loadSong, makeSlotsFromBase, resetChoices, restoreMarks, runRecords, snapshotPicks, storeChoices,
+  checkChoices, checkSlot, clearMark, loadSong, makeSlotsFromBase, resetChoices, restoreMarks, runRecords, snapshotPicks, storeChoices, toggleReveal,
 } = await import('./game');
 const { state } = await import('./game-state');
 const { loadCheckedForSong, loadHistory, saveHistory } = await import('./storage');
@@ -67,6 +67,34 @@ describe('play history', () => {
     answer(1, [1]);
     expect(loadHistory().slice(0, 2)).toEqual([earlier, { date: '1/2/2020', songName: 'Old', slots: [[[1], [1]]] }]);
     expect(loadHistory()).toHaveLength(3);
+  });
+
+  it('notes the lines shown before they were right, until the picks are cleared', () => {
+    toggleReveal(state.slots[0], true);
+    answer(0, [1]);
+    answer(1, [1]);
+    toggleReveal(state.slots[1], true);
+    expect(loadHistory()).toMatchObject([{ songId: 'a', shown: [0] }]);
+    const undo = snapshotPicks();
+    resetChoices();
+    undo();
+    checkChoices();
+    expect(loadHistory()).toMatchObject([{ songId: 'a', shown: [0] }]);
+    resetChoices();
+    answer(0, [1]);
+    expect(loadHistory()[1]).toEqual({ date: '2026-06-01', songName: 'a', songId: 'a', slots: [[[1], [1]], [[], [1]]] });
+  });
+
+  it('marks the hour a song was cleared, and a day with all its levels', () => {
+    const marks = () => JSON.parse(localStorage.getItem('feat-marks') ?? '[]') as string[];
+    vi.setSystemTime(new Date(2026, 5, 1, 22, 30));
+    answer(0, [1]);
+    expect(marks()).toEqual([]);
+    answer(1, [1]);
+    expect(marks()).toEqual(['late:aqours']);
+    state.diff = 2;
+    answer(2, [1]);
+    expect(marks()).toEqual(['late:aqours', 'levels:aqours']);
   });
 
   it("doesn't count a pick nobody has checked", () => {

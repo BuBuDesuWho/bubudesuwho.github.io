@@ -1,23 +1,25 @@
+import { localeDateOrder, parseStoredDate } from './achievements';
 import { ALBUM_KEY, changeAlbum, parseAlbum, type AlbumSave, type Wear } from './album-save';
-import { loadAllResults } from './bubudle-stats';
+import { loadScopeResults } from './bubudle-stats';
 import { getContentBase } from './config';
+import { loadMarks } from './feat-marks';
+import { clearedSongs, FEATS, linesFor, type Evidence, type Play } from './feats';
 import { frontGirls } from './front-girls';
-import { getGroup, groupLabel, memberName, parentGroupOf } from './groups';
-import { playResolver } from './hist';
+import { canonicalMember, getGroup, groupLabel, memberName, parentGroupOf } from './groups';
+import { isLineRight, linePosition, playResolver } from './hist';
 import outfits from './outfits.json';
-import { clearedSongs, countFor, due, GAMES, perGroup, stepsAt, type Game } from './rewards';
 import { finishedRounds } from './songguess-round';
-import { getStorage, loadHistory, setStorage } from './storage';
+import { getStorage, hasLocalStorage, loadHistory, setStorage } from './storage';
 import type { MenuSong } from './types';
 import { dress, dressPicked, starting, type Looks, type Outfit, type Unit } from './wardrobe';
 
-// The person's album: which pictures they have, what the games have won them,
+// The person's album: which pictures they have, what playing has won them,
 // and what they picked for everybody to wear.
 
 // Not every outfit has everybody, which the JSON's own type can't say in Outfit's terms.
 export const LOOKS = outfits as object as Record<string, Looks>;
 export const GROUP_ORDER = ['nijigasaki', 'aqours', 'liella', 'muse'];
-const NO_LOOKS: Looks = { sets: [], pictures: {}, games: { play: [], bubudle: [], utadle: [] } };
+const NO_LOOKS: Looks = { sets: [], pictures: {} };
 
 const start = new Set(Object.values(LOOKS).flatMap((l) => [...starting(l)]));
 let album: AlbumSave = parseAlbum(null);
@@ -84,76 +86,137 @@ export function takeFresh(): string[] {
   return all;
 }
 
+// ─── What playing has won ───────────────────────────────────────────
 const CLEARED_KEY = 'play-cleared';
-export type Counts = Record<Game, Record<string, number>>;
 
-/** What counts so far in each game, by group. `justCleared` is a song on the board that the history may not have whole. */
-export function gameCounts(songs: MenuSong[], justCleared?: string): Counts {
-  const byId = new Map(songs.map((s) => [s.id, s]));
-  let kept: unknown;
-  try { kept = JSON.parse(getStorage(CLEARED_KEY) ?? '[]'); } catch { /* the history still has the recent ones */ }
-  const before = Array.isArray(kept) ? kept as string[] : [];
-  const cleared = clearedSongs(loadHistory(), playResolver(songs), before);
-  if (justCleared && byId.get(justCleared) && !byId.get(justCleared)!.hidden) cleared.add(justCleared);
+function keptCleared(): string[] {
+  try {
+    const kept: unknown = JSON.parse(getStorage(CLEARED_KEY) ?? '[]');
+    return Array.isArray(kept) ? kept as string[] : [];
+  } catch { return []; }
+}
+
+/** The longest Endless run saved for each group, whatever its clip length and units. */
+function endlessBests(): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (!hasLocalStorage()) return out;
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i)!;
+    const group = /^songguess-best-(?:intro|place)-([a-z]+)/.exec(key)?.[1];
+    if (group) out[group] = Math.max(out[group] ?? 0, Number(localStorage.getItem(key)) || 0);
+  }
+  return out;
+}
+
+/** Everything the achievements look at, from what's saved. */
+export function gatherEvidence(songs: MenuSong[]): Evidence {
+  const byId = new Map(songs.map((s) => [s.id, { group: homeGroup(s.group), subunit: s.subunit }]));
+  const hist = loadHistory();
+  const resolve = playResolver(songs);
+  const kept = keptCleared();
+  const cleared = clearedSongs(hist, resolve, kept);
   // The history drops its oldest plays once it's full, so what they cleared is kept apart.
-  if (cleared.size > before.length) setStorage(CLEARED_KEY, JSON.stringify([...cleared].sort()));
-  const groupOf = (id: string): string | undefined => { const s = byId.get(id); return s && homeGroup(s.group); };
-  // A song that has left the library still counts for the group whose daily it was.
-  const scopeGroup = (id: string): string | undefined => { const g = /^group:(.+)/.exec(id)?.[1]; return g && homeGroup(g); };
-  const solved = (['intro', 'place'] as const).flatMap(finishedRounds).filter((r) => r.result.correct);
+  if (cleared.size > kept.length) setStorage(CLEARED_KEY, JSON.stringify([...cleared].sort()));
+
+  const plays: Play[] = [];
+  const lines: Record<string, Set<string>> = {};
+  const order = localeDateOrder();
+  for (const rec of hist) {
+    const song = resolve(rec);
+    if (!song || song.hidden) continue;
+    if (rec.line === undefined && rec.slots.length > 1) {
+      plays.push({ song: song.id, group: homeGroup(song.group), date: parseStoredDate(rec.date, order) ?? '', slots: rec.slots, shown: rec.shown });
+    }
+    rec.slots.forEach(([picks, ans], n) => {
+      const at = linePosition(rec, n);
+      if (at < 0 || rec.shown?.includes(n) || !isLineRight(picks, ans)) return;
+      for (const id of ans) {
+        const who = canonicalMember(song.group, id);
+        (lines[`${who.group}/${who.id}`] ??= new Set()).add(`${song.id}:${at}`);
+      }
+    });
+  }
+
+  const marks = [...loadMarks()].map((m) => {
+    const [what, of] = m.split(':');
+    return `${what}:${homeGroup(of)}`;
+  });
+  const named = (['intro', 'place'] as const).flatMap(finishedRounds).filter((r) => r.result.correct).map((r) => byId.get(r.result.songId)?.group);
   return {
-    play: perGroup(cleared, groupOf),
-    bubudle: perGroup(loadAllResults().filter((d) => d.result.correct).map((d) => (byId.has(d.result.songId) ? d.result.songId : d.scope)), (id) => groupOf(id) ?? scopeGroup(id)),
-    utadle: perGroup(solved.map((r) => r.result.songId), groupOf),
+    plays, cleared, songs: byId,
+    dailies: Object.fromEntries(GROUP_ORDER.map((group) => [group, loadScopeResults({ kind: 'group', group })
+      .filter((d) => !d.result.archive).sort((a, b) => a.date.localeCompare(b.date)).map((d) => d.result.correct)])),
+    named: new Set([...named, ...marks.map((m) => /^utadle:(.+)/.exec(m)?.[1])].filter((g): g is string => !!g)),
+    endless: endlessBests(),
+    marks: new Set(marks),
+    lines: Object.fromEntries(Object.entries(lines).map(([who, at]) => [who, at.size])),
   };
 }
 
-/** Hands over every picture the games owe, and says which list each came from. */
-export function claimGames(counts: Counts): { game: Game; group: string; pics: string[] }[] {
+const outfitOf = (group: string, id: string): Outfit => LOOKS[group].sets.find((o) => o.id === id)!;
+
+/** A girl's pictures that belong to no outfit, in album order. */
+const loose = new Map(Object.entries(LOOKS).flatMap(([group, { sets, pictures }]) => {
+  const worn = new Set(sets.flatMap((o) => Object.values(o.wear)));
+  return Object.entries(pictures).map(([id, pics]) => [`${group}/${id}`, pics.filter((p) => !worn.has(p))] as const);
+}));
+
+/** How many of her lines a picture in no outfit takes. */
+function linesNeeded(pic: string, group: string, id: number): number {
+  const pics = loose.get(`${group}/${id}`)!;
+  return linesFor(group, id, pics.indexOf(pic), pics.length);
+}
+
+/** What was just won: whole outfits, and pictures in none. */
+export interface Won { outfits: { group: string; outfit: Outfit }[]; pics: string[] }
+
+/** Puts everything the achievements have earned in the album, and says what was new. */
+export function claimWins(evidence: Evidence): Won {
   loadAlbum();
-  const owed = (a: AlbumSave): { game: Game; group: string; pics: string[] }[] => {
+  const feats = FEATS.filter((f) => f.done(evidence)).map((f) => ({ group: f.group, outfit: outfitOf(f.group, f.outfit) }));
+  const earned = [...loose].flatMap(([who, pics]) => {
+    const [group, id] = who.split('/');
+    return pics.filter((_, i) => (evidence.lines[who] ?? 0) >= linesFor(group, Number(id), i, pics.length));
+  });
+  const owed = (a: AlbumSave): Won => {
     const had = new Set([...start, ...a.won]);
-    return GAMES.flatMap((game) => Object.keys(LOOKS).map((group) => ({
-      game, group, pics: due(LOOKS[group].games[game], a.games[`${game}/${group}`] ?? [], (p) => had.has(p), stepsAt(game, counts[game][group] ?? 0)),
-    }))).filter((o) => o.pics.length);
+    return {
+      outfits: feats.filter(({ outfit }) => Object.values(outfit.wear).some((p) => !had.has(p))),
+      pics: earned.filter((p) => !had.has(p)),
+    };
   };
-  if (!owed(album).length) return [];
-  let got: ReturnType<typeof owed> = [];
+  let got = owed(album);
+  if (!got.outfits.length && !got.pics.length) return got;
   change((a) => {
     got = owed(a);
-    for (const { game, group, pics } of got) {
-      a.won.push(...pics);
-      (a.games[`${game}/${group}`] ??= []).push(...pics);
-    }
+    a.won = [...new Set([...a.won, ...got.outfits.flatMap(({ outfit }) => Object.values(outfit.wear)), ...got.pics])];
   });
   return got;
 }
 
-/** How many it takes for the next picture of a list, or for `pic`; nothing if it isn't one of the list's still to win. */
-export function needed(game: Game, group: string, pic?: string): number | undefined {
-  const left = LOOKS[group].games[game].filter((p) => !has(p));
-  const at = pic ? left.indexOf(pic) : left.length ? 0 : -1;
-  return at < 0 ? undefined : countFor(game, (album.games[`${game}/${group}`] ?? []).length + at + 1);
+const listed = (names: string[]): string => (names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0]);
+
+/** What was won, in a line: outfits by name, up to three of them. */
+export function wonText({ outfits, pics }: Won): string {
+  const names = outfits.map(({ outfit }) => outfit.name);
+  const more = names.length > 3 ? names.splice(2).length : 0;
+  const girls = [...new Set(pics.map((p) => { const { group, id } = about(p); return singerName(group, id); }))];
+  const count = pics.length === 1 ? 'a picture' : `${pics.length} pictures`;
+  return listed([...names, ...(more ? [`${more} more outfits`] : []), ...(pics.length ? [girls.length < 4 ? `${count} of ${listed(girls)}` : count] : [])]);
 }
 
-/** `left`: songs or dailies still to go. */
+/** `left`: lines still to go. */
 export interface HowTo { text: string; link: string; label: string; left?: number }
 
-/** How a game wins a picture that's still missing, and how far along it is. */
-export function howToWin(pic: string, counts: Counts): HowTo | undefined {
-  const { group } = about(pic);
-  const game = GAMES.find((g) => LOOKS[group].games[g].includes(pic));
-  const need = game && needed(game, group, pic);
-  if (!game || !need) return undefined;
-  const name = groupLabel(group);
-  const one = `${/^[aeiou]/i.test(name) ? 'an' : 'a'} ${name}`;
-  const now = counts[game][group] ?? 0;
-  const have = need > 1 ? ` You have ${now}.` : '';
-  return { left: need - now, ...{
-    play: { text: `Get every line right in ${need > 1 ? `${need} ${name} songs` : `${one} song`} in Play.${have}`, link: 'play.html', label: 'Open Play' },
-    bubudle: { text: `Solve ${need > 1 ? `${need} ${name} dailies` : `${one} daily`} in Bubudle.${have}`, link: `bubudle.html?daily=${group}`, label: 'Open Bubudle' },
-    utadle: { text: `Name ${need > 1 ? `${need} ${name} songs` : `${one} song`} in Utadle’s dailies.${have}`, link: 'utadle.html', label: 'Open Utadle' },
-  }[game] };
+/** How to win a picture that's still missing. */
+export function howToWin(pic: string, evidence: Evidence): HowTo | undefined {
+  const { group, id, outfit } = about(pic);
+  if (outfit) {
+    const feat = FEATS.find((f) => f.group === group && f.outfit === outfit.id);
+    return feat && { text: feat.how, link: feat.link, label: feat.label };
+  }
+  const [need, have] = [linesNeeded(pic, group, id), evidence.lines[`${group}/${id}`] ?? 0];
+  return { left: need - have, text: `Get ${need} of ${singerName(group, id)}’s lines right.${have ? ` You have ${have}.` : ''}`, link: 'play.html', label: 'Open Play' };
 }
 
 // ─── What they wear ─────────────────────────────────────────────────

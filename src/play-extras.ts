@@ -11,7 +11,7 @@ import * as player from './player';
 import { prefs } from './prefs';
 import { loadHistory } from './storage';
 import { loadIndex } from './config';
-import { isPerfectPlay, playResolver, withoutRecords, type PlayResolver } from './hist';
+import { gradePlay, playResolver, withoutRecords, type PlayResolver } from './hist';
 import { trapTab } from './focus-trap';
 import { countUp, EASE, reducedMotion } from './motion';
 import { penlightWave } from './penlights';
@@ -97,12 +97,10 @@ function bestBefore(total: number): number | null {
   return bestFromHistory(withoutRecords(loadHistory(), runRecords()).filter((r) => songOf?.(r)?.id === id), total);
 }
 
-/** What clearing the song on the board won. The same answer however often the results are opened. */
+/** What playing the song on the board has won. The same answer however often the results are opened. */
 export async function wonBySong(): Promise<HTMLElement | null> {
-  const id = state.song?.id;
-  if (!id || !state.recordProgress) return null;
-  const again = withoutRecords(loadHistory(), runRecords()).some((r) => isPerfectPlay(r) && r.slots.length > 1 && songOf?.(r)?.id === id);
-  return startWin({ game: 'play', song: id, again }, thisRun() ?? state.slots);
+  if (!state.song || !state.recordProgress) return null;
+  return startWin(thisRun() ?? state.slots, runRecords().reduce((n, r) => n + gradePlay(r.slots).correct, 0));
 }
 
 export function onTick(time: number, didSeek: boolean): void {
@@ -370,7 +368,7 @@ function showResults(): void {
 
     const grid = gridEl(result);
     body.append(grid, membersEl(result));
-    if (result.total > 0 && result.correct === result.total) void wonBySong().then((won) => { if (won) grid.before(won); });
+    void wonBySong().then((won) => { if (won) grid.before(won); });
     body.append(actionsEl(song, result, newBest));
   }));
   showOverlay(el);

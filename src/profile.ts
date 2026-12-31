@@ -2,6 +2,7 @@
 // browser, in one file. What two saves make together is save-merge.ts's rule.
 
 import { parseAlbum, ALBUM_KEY } from './album-save';
+import { MARKS_KEY } from './feat-marks';
 import { mergeSaves, type Save } from './save-merge';
 import { hasLocalStorage, isHistTuple, parseTryTuples, setStorage, TRIES_KEY, writeHistTuples, writeTryTuples, type HistTuple } from './storage';
 
@@ -15,7 +16,7 @@ const PROFILE_STATIC_KEYS = new Set<string>([
   'whosings-results',
   'favorite-member',
   'bubudle-streak', 'bubudle-open',
-  'play-cleared', ALBUM_KEY,
+  'play-cleared', MARKS_KEY, ALBUM_KEY,
   // Game preferences (play.html)
   'autoscroll', 'arrows-seek', 'themed', 'hints', 'inline', 'diff', 'calls', 'callSFX', 'jpLyrics', 'both-scripts', 'lyrics',
   'playbackRate',

@@ -7,9 +7,7 @@ import type { Wear } from './album-save';
 export interface Outfit {
   id: string; name: string; start?: boolean; casual?: boolean; apart?: boolean; songs?: string[]; wear: Record<string, string>;
 }
-export type Game = 'play' | 'bubudle' | 'utadle';
-/** games: the pictures each game wins, in order. */
-export interface Looks { sets: Outfit[]; pictures: Record<string, string[]>; games: Record<Game, string[]> }
+export interface Looks { sets: Outfit[]; pictures: Record<string, string[]> }
 export interface Song { id: string; group: string; singers: number[] }
 export interface Unit { name: string; memberIds: number[] }
 

@@ -65,7 +65,7 @@ describe('bringing a device and the account together', () => {
 
 describe('what travels', () => {
   it('is progress and the favorite singer, and no setting', () => {
-    for (const key of ['hist', 'extra:hist', 'learn-album', 'learn-cards', 'favorite-member', 'a-song-checked', 'bubudle-daily-muse-2026-12-30', 'songguess-place-2026-12-30']) expect(isProgress(key), key).toBe(true);
+    for (const key of ['hist', 'extra:hist', 'learn-album', 'feat-marks', 'learn-cards', 'favorite-member', 'a-song-checked', 'bubudle-daily-muse-2026-12-30', 'songguess-place-2026-12-30']) expect(isProgress(key), key).toBe(true);
     for (const key of ['theme', 'volume', 'ui', 'bubudle-mode', 'account', 'account-synced', 'whosings-settings']) expect(isProgress(key), key).toBe(false);
   });
   it('sets aside what this version of the site does not know', () => {

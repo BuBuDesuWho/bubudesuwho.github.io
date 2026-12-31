@@ -5,7 +5,7 @@ import type { MenuSong } from './types';
 
 const looks = JSON.parse(readFileSync('src/outfits.json', 'utf8')) as Record<string, Looks>;
 const song = (id: string, group: string, more = {}): MenuSong => ({ id, name: id, group, ...more }) as unknown as MenuSong;
-const songs = [...Array.from({ length: 40 }, (_, i) => song(`m${i}`, 'muse')), song('a1', 'aqours'), song('s1', 'saint-aqours-snow'), song('w1', 'wug'), song('h1', 'muse', { hidden: true })];
+const songs = [...Array.from({ length: 40 }, (_, i) => song(`m${i}`, 'muse')), song('a1', 'aqours'), song('s1', 'saint-aqours-snow'), song('w1', 'wug'), song('h1', 'muse', { hidden: true }), song('wonrush', 'muse'), song('mogyu', 'muse')];
 
 let store: Map<string, string>;
 beforeEach(() => {
@@ -25,110 +25,97 @@ async function open() {
   }
   const album = await import('./album');
   album.loadAlbum();
-  return { ...album, claim: (just?: string) => album.claimGames(album.gameCounts(songs, just)) };
+  return { ...album, claim: () => { const { outfits, pics } = album.claimWins(album.gatherEvidence(songs)); return { outfits: outfits.map((o) => `${o.group}/${o.outfit.id}`), pics }; } };
 }
 
 const clear = (...ids: string[]) => store.set('hist', JSON.stringify([...JSON.parse(store.get('hist') ?? '[]'), ...ids.map((id) => ['2026-12-20', id, [[[1], [1]], [[2], [2]]], id])]));
-const solve = (n: number, id = 'm0', scope = 'group:muse', from = 0) => {
-  for (let i = from; i < from + n; i++) store.set(`bubudle-daily-${scope}-2026-11-${String(i + 1).padStart(2, '0')}`, JSON.stringify({ guesses: ['1'], correct: true, songId: id, archive: i % 2 === 0 }));
-};
-const saved = () => JSON.parse(store.get('learn-album') ?? '{"won":[],"games":{}}') as { won: string[]; games: Record<string, string[]> };
+const daily = (day: number, more = {}, scope = 'group:muse') => store.set(`bubudle-daily-${scope}-2026-11-${String(day).padStart(2, '0')}`, JSON.stringify({ guesses: ['1'], correct: true, songId: 'm0', ...more }));
+const saved = () => JSON.parse(store.get('learn-album') ?? '{"won":[]}') as { won: string[] };
+const wear = (group: string, id: string) => Object.values(looks[group].sets.find((o) => o.id === id)!.wear);
 
-describe('pictures from the games', () => {
-  it('Play gives the next one for each different song cleared', async () => {
-    clear('m1', 'm1', 'm2', 'h1', 'w1');
-    const { claim } = await open();
-    expect(claim()).toEqual([{ game: 'play', group: 'muse', pics: looks.muse.games.play.slice(0, 2) }]);
-    expect(claim()).toEqual([]);
-    expect(claim('m3')).toEqual([{ game: 'play', group: 'muse', pics: looks.muse.games.play.slice(2, 3) }]);
-    expect(JSON.parse(store.get('play-cleared')!)).toEqual(['m1', 'm2', 'm3', 'w1']);
-  });
-  it('a cleared song still counts once the history has dropped it', async () => {
-    clear('m1', 'm2');
-    (await open()).claim();
-    store.set('hist', '[]');
-    const { claim } = await open();
-    expect(claim('m9')[0].pics).toEqual(looks.muse.games.play.slice(2, 3));
-  });
-  it('Bubudle gives on the 1st, 3rd and 6th, from any daily with the group’s song', async () => {
-    const seen: number[] = [];
-    for (let n = 1; n <= 6; n++) {
-      solve(1, 'm0', n % 2 ? 'group:muse' : 'mode:anime', n);
-      seen.push((await open()).claim().reduce((all, g) => all + g.pics.length, 0));
-    }
-    expect(seen).toEqual([1, 0, 1, 0, 0, 1]);
-    expect(saved().games['bubudle/muse']).toEqual(looks.muse.games.bubudle.slice(0, 3));
-  });
-  it('a lost daily or an open Utadle round gives nothing, and guests count for the group they join', async () => {
-    store.set('bubudle-daily-group:aqours-2026-12-01', JSON.stringify({ guesses: ['1', '2', '3', '4'], correct: false, songId: 'a1' }));
-    store.set('songguess-intro-2026-12-21', JSON.stringify({ songId: 'a1', guesses: ['m1'], gaveUp: false }));
-    expect((await open()).claim()).toEqual([]);
-    store.set('songguess-place-2026-12-21', JSON.stringify({ songId: 's1', guesses: ['s1'], gaveUp: false }));
-    expect((await open()).claim()).toEqual([{ game: 'utadle', group: 'aqours', pics: looks.aqours.games.utadle.slice(0, 1) }]);
-  });
-  it('gives nothing for a group without pictures', async () => {
-    clear('w1');
-    solve(6, 'w1', 'group:wug');
-    expect((await open()).claim()).toEqual([]);
-  });
-  it('two tabs finishing at once don’t win the same picture twice, or lose one', async () => {
-    const [one, two] = [await open(), await open()];
-    clear('m1');
-    one.claim();
-    clear('m2');
-    two.claim();
-    expect(saved().games['play/muse']).toEqual(looks.muse.games.play.slice(0, 2));
-    expect(new Set(saved().won).size).toBe(saved().won.length);
-  });
-});
-
-describe('an album from before the games won pictures', () => {
-  const list = looks.muse.games.play;
-  const theirs = [list[0], list[2], looks.aqours.games.bubudle[0], looks.liella.games.utadle[5]];
-  const before = () => store.set('learn-album', JSON.stringify({ won: theirs, fresh: [theirs[0]], wear: { girls: { 'muse/1': list[0] }, outfits: {} } }));
-
-  it('keeps every picture, what’s worn, and what hasn’t been shown', async () => {
-    before();
-    const { claim, has, girlWears, takeFresh } = await open();
-    clear('m1');
-    claim();
-    for (const pic of theirs) expect(has(pic)).toBe(true);
-    expect(saved().won).toEqual(expect.arrayContaining(theirs));
-    expect(girlWears('muse/1')).toBe(list[0]);
-    expect(takeFresh()).toEqual([theirs[0]]);
-  });
-  it('wins pictures it doesn’t have, never ones it does', async () => {
-    before();
-    clear('m1', 'm2');
-    expect((await open()).claim()).toEqual([{ game: 'play', group: 'muse', pics: [list[1], list[3]] }]);
-  });
-});
-
-describe('how to win one', () => {
-  it('says how many it takes and how many there are', async () => {
-    solve(4);
-    const { claim, gameCounts, howToWin, needed } = await open();
-    claim();
-    const list = looks.muse.games.bubudle;
-    expect(howToWin(list[2], gameCounts(songs))?.text).toBe('Solve 6 μ’s dailies in Bubudle. You have 4.');
-    expect(needed('bubudle', 'muse')).toBe(6);
-    expect(howToWin(looks.muse.games.play[0], gameCounts(songs))?.text).toBe('Get every line right in a μ’s song in Play.');
-    expect(howToWin(looks.aqours.games.utadle[0], gameCounts(songs))?.text).toBe('Name an Aqours song in Utadle’s dailies.');
-    expect(howToWin(list[0], gameCounts(songs))).toBeUndefined();
-  });
-  it('comes true: playing that many wins it', async () => {
-    const pic = looks.muse.games.bubudle[4];
-    solve(12);
+describe('what playing wins', () => {
+  it('a whole outfit at once, once', async () => {
+    clear('wonrush');
     const { claim, has } = await open();
-    claim();
-    expect(has(pic)).toBe(true);
-    solve(1, 'm0', 'group:muse', 12);
-    expect(looks.muse.games.bubudle.filter(has)).toHaveLength(5);
+    expect(claim()).toEqual({ outfits: ['muse/rush'], pics: [] });
+    expect(wear('muse', 'rush').every(has)).toBe(true);
+    expect(claim()).toEqual({ outfits: [], pics: [] });
   });
-  it('says nothing for one that learning wins', async () => {
-    const inGames = new Set(Object.values(looks.aqours.games).flat());
-    const { has, howToWin, gameCounts } = await open();
-    const other = Object.values(looks.aqours.pictures).flat().find((p) => !inGames.has(p) && !has(p))!;
-    expect(howToWin(other, gameCounts(songs))).toBeUndefined();
+  it('stays won once the history has dropped the play', async () => {
+    clear('wonrush');
+    (await open()).gatherEvidence(songs);
+    store.set('hist', '[]');
+    expect((await open()).claim().outfits).toEqual(['muse/rush']);
+  });
+  it('three dailies in a row, missed days and all, but not from the archive', async () => {
+    daily(1); daily(4); daily(9, { archive: true }); daily(10, {}, 'mode:anime');
+    expect((await open()).claim().outfits).toEqual([]);
+    daily(12);
+    expect((await open()).claim().outfits).toEqual(['muse/animals']);
+  });
+  it('a song named in Utadle, guests counting for the group they join', async () => {
+    store.set('songguess-intro-2026-12-21', JSON.stringify({ songId: 'a1', guesses: ['m1'], gaveUp: false }));
+    expect((await open()).claim().outfits).toEqual([]);
+    store.set('songguess-place-2026-12-21', JSON.stringify({ songId: 's1', guesses: ['s1'], gaveUp: false }));
+    store.set('feat-marks', JSON.stringify(['utadle:muse']));
+    expect((await open()).claim().outfits.sort()).toEqual(['aqours/parade', 'muse/plaid']);
+  });
+  it('an Endless run of five, whatever its settings', async () => {
+    store.set('songguess-best-intro-all', '9');
+    store.set('songguess-best-place-nijigasaki-2s', '4');
+    expect((await open()).claim().outfits).toEqual([]);
+    store.set('songguess-best-intro-nijigasaki-5s-uqu4rtz~', '5');
+    expect((await open()).claim().outfits).toEqual(['nijigasaki/black']);
+  });
+  it('her pictures, by how many different lines of hers were right', async () => {
+    const line = (at: number, more = '') => ['2026-12-20', 'm1', [[[1], [1]]], `m1${more}#${at}`];
+    store.set('hist', JSON.stringify([...Array.from({ length: 9 }, (_, i) => line(i)), line(0), line(20, '~0')]));
+    const { claim, howToWin, gatherEvidence, about } = await open();
+    expect(claim().pics).toEqual([]);
+    store.set('hist', JSON.stringify(Array.from({ length: 10 }, (_, i) => line(i))));
+    const { pics } = claim();
+    expect(pics.length).toBeGreaterThan(0);
+    expect(pics.every((p) => about(p).id === 1 && about(p).group === 'muse' && !about(p).outfit)).toBe(true);
+    const worn = new Set(looks.muse.sets.flatMap((o) => Object.values(o.wear)));
+    const next = looks.muse.pictures[1].find((p) => !worn.has(p) && !pics.includes(p))!;
+    expect(howToWin(next, gatherEvidence(songs))?.text).toBe('Get 30 of #1’s lines right. You have 10.');
+  });
+  it('two tabs finishing at once don’t win the same thing twice, or lose one', async () => {
+    const [one, two] = [await open(), await open()];
+    clear('wonrush');
+    one.claim();
+    clear('mogyu');
+    expect(two.claim().outfits).toEqual(['muse/mogyu']);
+    expect(saved().won.sort()).toEqual([...wear('muse', 'rush'), ...wear('muse', 'mogyu')].sort());
+  });
+});
+
+describe('an album from before the achievements', () => {
+  it('keeps every picture and what’s worn, and an outfit begun is filled up', async () => {
+    const some = [...wear('muse', 'rush').slice(0, 2), ...wear('liella', 'robots').slice(0, 1)];
+    store.set('learn-album', JSON.stringify({ won: some, fresh: [some[0]], games: { 'play/muse': some }, wear: { girls: { 'muse/1': some[0] }, outfits: {} } }));
+    clear('wonrush');
+    const { claim, has, girlWears, takeFresh } = await open();
+    expect(claim().outfits).toEqual(['muse/rush']);
+    expect([...some, ...wear('muse', 'rush')].every(has)).toBe(true);
+    expect(wear('liella', 'robots').filter(has)).toHaveLength(1);
+    expect(girlWears('muse/1')).toBe(some[0]);
+    expect(takeFresh()).toEqual([some[0]]);
+  });
+});
+
+describe('what the page says', () => {
+  it('how to win every picture nobody starts with', async () => {
+    const { howToWin, gatherEvidence, has } = await open();
+    const e = gatherEvidence(songs);
+    for (const pic of Object.values(looks).flatMap((l) => Object.values(l.pictures).flat())) if (!has(pic)) expect(howToWin(pic, e)?.text, pic).toBeTruthy();
+    expect(howToWin(wear('muse', 'rush')[0], e)).toEqual({ text: 'Get every line right in Wonderful Rush.', link: 'play.html#wonrush', label: 'Open the song' });
+  });
+  it('names up to three things won', async () => {
+    const { wonText } = await open();
+    const outfits = ['rush', 'snow', 'plaid', 'pajamas'].map((id) => ({ group: 'muse', outfit: looks.muse.sets.find((o) => o.id === id)! }));
+    expect(wonText({ outfits: outfits.slice(0, 1), pics: [] })).toBe('Wonderful Rush');
+    expect(wonText({ outfits: outfits.slice(0, 3), pics: [] })).toBe('Wonderful Rush, Snow halation and Red plaid');
+    expect(wonText({ outfits, pics: looks.muse.pictures[1].slice(0, 2) })).toBe('Wonderful Rush, Snow halation, 2 more outfits and 2 pictures of #1');
   });
 });
