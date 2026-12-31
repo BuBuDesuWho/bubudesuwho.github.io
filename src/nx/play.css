@@ -80,16 +80,11 @@ html.dark-mode #nx-play #lyrics { background: none !important; }
 /* What a line everyone sings glows in: its song's group colour, as on the menu.
    The page's own group class can be another group's when a song opens from a link. */
 #nx-play .lyric.group-muse { --all: #e4007f; } #nx-play .lyric.group-aqours { --all: #00a0e9; } #nx-play .lyric.group-nijigasaki { --all: #f39800; } #nx-play .lyric.group-liella { --all: #a3469d; }
-/* White lyrics need an edge on light paper, or a pale singer's glow loses them.
-   The edge is the first shadow, not a text stroke: browsers paint the glow over
-   a stroke, which turns it to mud. It is the singer's own colour, darkened. */
+/* On light paper the glow is the singer's own colour, with no outline on the letters. */
 html:not(.dark-mode) #nx-play .lyric.lyric-active:is(.lyric-solo, .lyric-gradient, .ans-all, .karaoke) {
   --g1: var(--solo-color, var(--glow1, var(--all, var(--ac)))); --g2: var(--glow2, var(--g1)); --g3: var(--glow3, var(--g1));
-  --edge: color-mix(in oklab, var(--g1) 22%, #24193f);
   color: #fff;
-  text-shadow: 1.2px 0 var(--edge), -1.2px 0 var(--edge), 0 1.2px var(--edge), 0 -1.2px var(--edge),
-    .85px .85px var(--edge), -.85px .85px var(--edge), .85px -.85px var(--edge), -.85px -.85px var(--edge),
-    0 0 5px var(--g1), 0 0 5px var(--g1), 0 0 9px var(--g2), 0 0 14px var(--g3), 0 0 14px var(--g3); }
+  text-shadow: 0 0 5px var(--g1), 0 0 5px var(--g1), 0 0 9px var(--g2), 0 0 14px var(--g3), 0 0 14px var(--g3); }
 /* Group pastels in styles.css outrank the duet gradient unless the song has a theme. */
 #nx-play .lyric.lyric-active.lyric-gradient { color: #fff;
   text-shadow: 0 0 4px var(--glow1), 0 0 4px var(--glow1), 0 0 8px var(--glow2), 0 0 8px var(--glow2), 0 0 12px var(--glow3), 0 0 12px var(--glow3); }
