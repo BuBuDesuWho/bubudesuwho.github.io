@@ -8,6 +8,7 @@ import { initKofi } from './kofi';
 import { buildMenu, releaseSearchFocus, toggleMenu } from './ui-menu';
 import { setPressed } from './a11y';
 import { shortcutAllowed } from './shortcuts';
+import { keyOfSinger, singerOfKey } from './singer-keys';
 import { hasGroup, getGroup, isExcludedFrom, parentGroupOf } from './groups';
 import * as player from './player';
 import { getStorage, setStorage } from './storage';
@@ -633,6 +634,17 @@ export async function initBubudlePage(): Promise<void> {
     } else if ((e.key === 'Enter' || e.key === 'c') && !e.repeat) {
       if (!checked) checkAnswer();
       else if (bubudleMode === 'infinite') pickRandom();
+    } else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.repeat && bubudleMode === 'daily') {
+      // A slider in use moves by these keys itself.
+      if ((e.target as Element | null)?.matches?.('input[type=range]') || document.querySelector(':popover-open')) return;
+      const btn = document.getElementById(e.key === 'ArrowLeft' ? 'bubudle-daily-prev' : 'bubudle-daily-next');
+      if (btn?.offsetParent) btn.click();
+    } else if (singerOfKey(e.key) !== null && !e.repeat && !checked && !document.querySelector(':popover-open')) {
+      // The same keys as the play page. A singer a hint took out has no working button.
+      const btn = document.querySelector<HTMLElement>(`#slots:not([inert]) .slot-body button[data-value="${singerOfKey(e.key)}"]:not(.disabled)`);
+      if (!btn) return;
+      e.preventDefault();
+      btn.click();
     }
   });
 
@@ -967,6 +979,20 @@ async function showPick(pick: PoolCandidate, answered: boolean, initial: boolean
   renderCandidate(c, answered, initial);
 }
 
+/** Each singer's key in the corner of her button. Only a screen with a keyboard shows it (bubudle.css). */
+function labelKeys(slotEl: HTMLElement): void {
+  slotEl.querySelectorAll<HTMLElement>('.slot-body button[data-value]').forEach((btn) => {
+    const key = keyOfSinger(Number(btn.dataset.value));
+    if (!key) return;
+    const cap = document.createElement('kbd');
+    cap.className = 'nx-key nx-only';
+    cap.textContent = key;
+    cap.setAttribute('aria-hidden', 'true');
+    btn.setAttribute('aria-keyshortcuts', key);
+    btn.append(cap);
+  });
+}
+
 function renderCandidate(c: LyricCandidate, answered: boolean, initial = false): void {
   // In any all-groups scope, the picked song determines the displayed group.
   if (isAllScope()) {
@@ -1017,6 +1043,7 @@ function renderCandidate(c: LyricCandidate, answered: boolean, initial = false):
   container.innerHTML = '';
   const el = createBubudleSlot(currentSlot, state.singers);
   currentSlot.element = el;
+  labelKeys(el);
   container.appendChild(el);
 
   document.getElementById('bubudle-lyric')!.textContent = c.lyric;
@@ -1371,8 +1398,15 @@ function stepDailyDate(days: number): void {
   if (target > today) target = today;
   if (target < ARCHIVE_START) target = ARCHIVE_START;
   if (target === dailyDate) return;
-  pinDailyDate(target);
-  void loadDailyWithManifest();
+  void turnTo(target);
+}
+
+/** A day someone asked for plays as soon as it's up, like the next song in Infinite. */
+async function turnTo(date: string): Promise<void> {
+  pinDailyDate(date);
+  await loadDailyWithManifest();
+  // Turned on past it while it loaded, or into Infinite, or it couldn't be shown.
+  if (current && bubudleMode === 'daily' && dailyDate === date) playClip(true);
 }
 
 // The manifest is only needed once you leave today, so it's fetched here rather
@@ -1386,9 +1420,7 @@ async function loadDailyWithManifest(): Promise<void> {
 }
 
 function goToTodaysDaily(): void {
-  if (!isPastDaily()) return;
-  pinDailyDate(currentDateEst());
-  void loadDailyWithManifest();
+  if (isPastDaily()) void turnTo(currentDateEst());
 }
 
 function shareLabelFor(scope: DailyScope): string {

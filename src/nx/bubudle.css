@@ -171,6 +171,8 @@ html.nx .bubudle-page .slot-body .btn { float: none; width: 100%; margin: 0 !imp
 html.nx .bubudle-page .slot-body .btn.bf-tile { height: 52px; min-height: 0; gap: 10px; padding: 0 12px 0 7px; font-size: 16px; }
 html.nx .bubudle-page .bf-face { width: 38px; height: 38px; }
 html.nx .bubudle-page .bf-text { text-align: left; }
+html.nx .bubudle-page .nx-key { display: none; position: absolute; right: 13px; top: 50%; translate: 0 -50%; padding: 0; border: 0; background: none; box-shadow: none; color: inherit; font: 700 12px var(--nx-body); opacity: .75; }
+@media (min-width: 1101px) and (hover: hover) and (pointer: fine) { html.nx .bubudle-page .slot-body .btn:not(.disabled) .nx-key { display: block; } }
 html.nx .bubudle-page .bf-nick { font-size: 12.5px; line-height: 1.3; font-weight: 500; opacity: .75; }
 html.nx .bubudle-page .bubudle-mobile-shortcut-group .bf-nick { display: none; }
 html.nx .bubudle-page .bf-name { font-weight: 700; white-space: nowrap; }
