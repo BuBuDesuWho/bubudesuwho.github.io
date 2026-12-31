@@ -78,6 +78,18 @@ html.nx #changelog .change-entry:not(.day) .change-date { visibility: hidden; }
 html.nx .info-content .change-song-name { color: inherit; text-shadow: none; font-weight: 700; text-decoration: underline 3px var(--gc, var(--ac)); text-underline-offset: 3px; }
 
 /* stats */
+html.nx :is(#setlist-filters, .one-group > .every-group) { display: none; }
+.st-groups { display: flex; gap: 6px; margin: 0 0 26px; }
+.st-groups[hidden] { display: none; }
+.st-groups button { min-width: 64px; height: 44px; padding: 5px 14px; border: 0; border-radius: 22px; background: #ffffff80; color: #24193f; font-weight: 700; display: grid; place-items: center; }
+.st-groups img { display: block; height: 28px; width: auto; max-width: 100%; object-fit: contain; }
+html.dark-mode .st-groups button { background: #ffffffcc; }
+.st-groups button:is(:hover, [aria-pressed=true]) { background: #fff; }
+.st-groups button[aria-pressed=true] { box-shadow: inset 0 0 0 3px var(--ac); }
+@media (max-width: 760px) {
+  .st-groups button { flex: 1; min-width: 0; padding: 5px 6px; }
+  .st-groups img { height: 24px; }
+}
 html.nx .stats-page { font-size: 16px; overflow-x: clip; }
 html.nx .stats-section-title { font-size: 22px; border: 0; padding: 0; }
 html.nx .stats-section-hint { font: 500 15px var(--nx-body); font-style: normal; }

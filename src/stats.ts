@@ -5,7 +5,7 @@ import { buildMenu } from './ui-menu';
 import { initThemeToggle } from './ui-about';
 import { loadHistory, HistRecord, saveMasteryCache, masteryPct, loadWhosingsResults, WhosingsResults, WhosingsRun } from './storage';
 import { backupName, exportProfileDoc, importProfileDoc } from './profile';
-import { canonicalMember, getGroup, isExcludedFrom } from './groups';
+import { canonicalMember, getGroup, isExcludedFrom, parentGroupOf } from './groups';
 import { getGroupColor } from './labels';
 import { MenuSong, GroupName } from './types';
 import { getFavorite, setFavorite, clearFavorite } from './favorite';
@@ -78,11 +78,11 @@ export async function initStatsPage(): Promise<void> {
     document.getElementById('stats-empty')?.classList.add('hidden');
     document.getElementById('stats-body')?.classList.remove('hidden');
 
-    renderRibbon(plays, catalogTotals);
-    renderMastery(members);
-    renderTries(songs);
-    renderSetlist(plays);
-    renderUntried(songs, plays);
+    // Snapshot for the buddy on other pages — gates idolization at 20%.
+    saveMasteryCache(members.map(s => ({
+      group: s.group, id: s.id,
+      correct: s.correctAttempted, attempted: s.attempted, totalLines: s.totalLines,
+    })));
     wireResetBuddy();
   }
 
@@ -90,7 +90,18 @@ export async function initStatsPage(): Promise<void> {
   // it renders independent of the quiz empty-state gate above — someone who
   // has only played Live still gets to see their results.
   const songsById = new Map(songs.map(s => [s.id, s]));
-  renderWhosings(songsById);
+  const draw = (group: GroupName | null): void => {
+    const own = (slug?: GroupName) => !group || (!!slug && baseGroup(slug) === group);
+    renderWhosings(songsById, own);
+    if (!plays.length) return;
+    const ownSongs = songs.filter(s => own(s.group));
+    const ownPlays = plays.filter(p => own(p.group));
+    renderRibbon(ownPlays, catalogTotals, own);
+    renderMasteryInto('total-mastery', 'total-mastery-section', sortedForMode(members.filter(m => own(m.group)), 'total'), 'total');
+    renderTries(ownSongs);
+    renderSetlist(ownPlays);
+    renderUntried(ownSongs, ownPlays);
+  };
 
   // Achievements and streaks span quiz, Live and Bubudle, so like Live they
   // render outside the quiz empty-state gate.
@@ -106,6 +117,17 @@ export async function initStatsPage(): Promise<void> {
       .map(m => masteryPct(m.correctAttempted, m.totalLines)),
     whosings: loadWhosingsResults(),
   });
+
+  if (plays.length) {
+    const { mountStatsGroups } = await import('./nx/stats-groups');
+    mountStatsGroups(draw);
+  } else draw(null);
+}
+
+/** Aqours with a guest is Aqours. */
+function baseGroup(slug: GroupName): GroupName {
+  const parent = parentGroupOf(slug);
+  return parent ? baseGroup(parent) : slug;
 }
 
 function wireProfileIO(): void {
@@ -316,7 +338,9 @@ function correctSlotKeys(plays: PlayAggregate[]): Set<string> {
   return correctSlots;
 }
 
-function aggregateCompletion(plays: PlayAggregate[], catalogTotals: CatalogTotals): number {
+type Owns = (slug?: GroupName) => boolean;
+
+function aggregateCompletion(plays: PlayAggregate[], catalogTotals: CatalogTotals, own: Owns): number {
   // Ribbon "Lines completed" — coverage across the whole catalog.
   // Numerator: distinct (songId, slotIdx) pairs you got correct in any play
   // (replays don't help; hidden songs excluded so we stay bounded ≤ 100%).
@@ -324,7 +348,7 @@ function aggregateCompletion(plays: PlayAggregate[], catalogTotals: CatalogTotal
   const correctSlots = correctSlotKeys(plays);
   let total = 0;
   for (const [g, n] of Object.entries(catalogTotals.slotCountByGroup)) {
-    if (isExcludedFrom(g, 'stats')) continue;
+    if (isExcludedFrom(g, 'stats') || !own(g)) continue;
     total += n ?? 0;
   }
   if (total === 0) return 0;
@@ -333,30 +357,19 @@ function aggregateCompletion(plays: PlayAggregate[], catalogTotals: CatalogTotal
 
 // ─── Rendering ──────────────────────────────────────────────────────
 
-function renderRibbon(plays: PlayAggregate[], catalogTotals: CatalogTotals): void {
+function renderRibbon(plays: PlayAggregate[], catalogTotals: CatalogTotals, own: Owns): void {
   const playsCell = document.getElementById('stat-plays');
   const accCell = document.getElementById('stat-accuracy');
   if (playsCell) playsCell.textContent = plays.length >= 10000 ? '10k+' : String(plays.length);
-  if (accCell) accCell.textContent = `${aggregateCompletion(plays, catalogTotals)}%`;
-}
-
-function renderMastery(all: MemberStat[]): void {
-  // Snapshot for the buddy on other pages — gates idolization at 20%.
-  saveMasteryCache(all.map(s => ({
-    group: s.group, id: s.id,
-    correct: s.correctAttempted, attempted: s.attempted, totalLines: s.totalLines,
-  })));
-  renderMasteryInto('total-mastery', 'total-mastery-section', sortedForMode(all, 'total'), 'total');
+  if (accCell) accCell.textContent = `${aggregateCompletion(plays, catalogTotals, own)}%`;
 }
 
 function renderMasteryInto(containerId: string, sectionId: string, stats: MemberStat[], mode: MasteryMode): void {
   const container = document.getElementById(containerId);
   const section = document.getElementById(sectionId);
   if (!container || !section) return;
-  if (stats.length === 0) {
-    section.classList.add('hidden');
-    return;
-  }
+  section.classList.toggle('hidden', stats.length === 0);
+  container.replaceChildren();
   for (const s of stats) {
     container.appendChild(buildDial(s, mode));
   }
@@ -480,6 +493,10 @@ function renderSetlist(plays: PlayAggregate[]): void {
   const list = document.getElementById('setlist');
   const filterRow = document.getElementById('setlist-filters');
   if (!list || !filterRow) return;
+  list.closest('.stats-section')?.classList.toggle('hidden', plays.length === 0);
+  list.replaceChildren();
+  filterRow.replaceChildren();
+  filterRow.onclick = null;
 
   // Filter chips — built only from groups actually present in history.
   const groupsPresent: { slug: GroupName; name: string }[] = [];
@@ -496,7 +513,7 @@ function renderSetlist(plays: PlayAggregate[]): void {
     for (const g of groupsPresent) {
       filterRow.appendChild(buildChip(g.slug, g.name, getGroupColor(g.slug), false));
     }
-    filterRow.addEventListener('click', (ev) => {
+    filterRow.onclick = (ev) => {
       const btn = (ev.target as HTMLElement).closest<HTMLButtonElement>('button.chip');
       if (!btn) return;
       filterRow.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
@@ -505,10 +522,9 @@ function renderSetlist(plays: PlayAggregate[]): void {
       for (const row of list.querySelectorAll<HTMLElement>('.setlist-row')) {
         row.classList.toggle('filtered-out', sel !== 'all' && row.dataset.group !== sel);
       }
-    });
-  } else {
-    filterRow.classList.add('hidden');
+    };
   }
+  filterRow.classList.toggle('hidden', groupsPresent.length < 2);
 
   // Rows — one per song, most recent attempt wins. Walk newest→oldest and
   // skip any song already rendered.
@@ -611,10 +627,8 @@ function renderUntried(songs: MenuSong[], plays: PlayAggregate[]): void {
   const triedIds = new Set<string>();
   for (const p of plays) if (p.song) triedIds.add(p.song.id);
   const candidates = songs.filter(s => !s.hidden && !triedIds.has(s.id));
-  if (candidates.length === 0) {
-    section.classList.add('hidden');
-    return;
-  }
+  section.classList.toggle('hidden', candidates.length === 0);
+  list.replaceChildren();
   // Reservoir-style random pick (Fisher–Yates partial shuffle).
   const picked: MenuSong[] = [];
   const pool = candidates.slice();
@@ -681,12 +695,13 @@ export function aggregateWhosingsTotals(results: WhosingsResults): { songsPlayed
   return { songsPlayed, linesCorrect, linesAttempted };
 }
 
-function renderWhosings(songsById: Map<string, MenuSong>): void {
+function renderWhosings(songsById: Map<string, MenuSong>, own: Owns): void {
   const section = document.getElementById('whosings-section');
   const list = document.getElementById('whosings-list');
   if (!section || !list) return;
 
-  const results = loadWhosingsResults();
+  const results = Object.fromEntries(Object.entries(loadWhosingsResults()).filter(([id]) => own(songsById.get(id)?.group)));
+  list.replaceChildren();
   const entries = Object.entries(results);
   if (entries.length === 0) {
     section.classList.add('hidden');

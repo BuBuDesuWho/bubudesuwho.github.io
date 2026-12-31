@@ -8,7 +8,7 @@ import {
   type MenuFilter, type SearchFields, type SongProgress, type SongStatus,
 } from './menu-discovery';
 import { actAsButton, setPressed } from './a11y';
-import { uiMode } from './ui-mode';
+import { onUiMode, uiMode } from './ui-mode';
 import '../css/menu-discovery.css';
 
 // Menu-wide state. buildMenu runs once per page, so these are filled there
@@ -117,8 +117,23 @@ export function setMenuQuery(query: string): void {
   const input = document.getElementById('menu-search') as HTMLInputElement | null;
   if (!input || input.value === query) return;
   input.value = query;
+  if (!query) everyGroup = false;
   renderList();
 }
+
+/** The new look searches the open group, and the others too once asked. Classic always searches them all. */
+let everyGroup = false;
+export const searchesEveryGroup = (): boolean => everyGroup;
+export function searchEveryGroup(on: boolean): void {
+  if (on === everyGroup) return;
+  everyGroup = on;
+  renderList();
+}
+const inSearch = (s: MenuSong, every = everyGroup || uiMode() === 'classic'): boolean =>
+  searchable(s) && (every || (s.menu ?? s.group) === state.group);
+/** How many songs match in the groups that aren't open, whatever the filter. */
+export const menuHitsElsewhere = (): number =>
+  rankSongs(allSongs.filter((s) => inSearch(s, true) && !inSearch(s, false)), getMenuQuery(), undefined, fieldCache).length;
 
 export function setMenuGroup(group: GroupName): void {
   if (hasGroup(group)) switchGroup(group);
@@ -162,11 +177,11 @@ export function menuFilterCounts(): Record<MenuFilter, number> {
   return counts;
 }
 
-/** Songs per filter that match the search, from every group, capped as the list is.
+/** Songs per filter that match the search, capped as the list is.
  *  Classic's chips count the group whatever is typed; song select shows these instead. */
 export function menuSearchCounts(): Record<MenuFilter, number> {
   const counts: Record<MenuFilter, number> = { all: 0, unplayed: 0, progress: 0, mastered: 0, favorites: 0 };
-  const hits = rankSongs(allSongs.filter(searchable), getMenuQuery(), undefined, fieldCache);
+  const hits = rankSongs(allSongs.filter((s) => inSearch(s)), getMenuQuery(), undefined, fieldCache);
   for (const { song } of hits) {
     counts.all++;
     counts[statusOf(song.id)]++;
@@ -215,6 +230,7 @@ export function attachInstantTip(el: HTMLElement, text: string): void {
 
 export function buildMenu(songs: MenuSong[]): void {
   loadDiscoveryState(songs);
+  onUiMode(() => { if (getMenuQuery()) renderList(); });
   const savedGroup = getStorage('group') as GroupName | null;
   if (savedGroup) state.group = savedGroup;
 
@@ -583,17 +599,16 @@ function passesFilter(song: MenuSong): boolean {
   return matchesFilter(menuFilter, statusOf(song.id), favorites.has(song.id));
 }
 
-/** Search spans every group in this build. */
+/** What a search over every group in this build can find. */
 const searchable = (s: MenuSong): boolean => !s.hidden && hasGroup(s.menu ?? s.group);
 
-/** Ranked cross-group results while a query is typed, the grouped and sorted
+/** Ranked results while a query is typed, the grouped and sorted
  *  list otherwise. */
 function listItems(query: string): MenuItem[] {
   const group = state.group;
   if (query) {
-    // Search spans every group in this build so a title from another group
-    // is one keystroke away; the active group gets a nudge to rank first.
-    const pool = allSongs.filter((s) => searchable(s) && passesFilter(s));
+    // Over every group, the open one gets a nudge to rank first.
+    const pool = allSongs.filter((s) => inSearch(s) && passesFilter(s));
     return rankSongs(pool, query, (s) => ((s.menu ?? s.group) === group ? 15 : 0), fieldCache)
       .slice(0, SEARCH_LIMIT)
       .map(({ song }) => ({ song, section: '', foreign: (song.menu ?? song.group) !== group }));

@@ -1,7 +1,7 @@
 import './menu.css';
 import { ACCOUNT_LINK } from '../account-link';
 import { getFavorite } from '../favorite';
-import { getStorage, onSaved, setStorage } from '../storage';
+import { getStorage, onSaved, setOnLeaving, setStorage } from '../storage';
 import { setCoverSrc } from '../thumbs';
 import { PAGE_ICON } from './icons';
 import { castFor, contrast, paint, type Host, type Slot } from './menu-cast';
@@ -146,8 +146,9 @@ function fill(kind: MenuKind): void {
   const group = savedGroup(list);
   const now = menuStatus(group);
   const html = kind === 'side' ? sidebar(list, group, now) : castPanel(list, group, now);
-  if (drawn[kind] === html) return;
-  drawn[kind] = html;
+  // The picture at the foot is the group's too, and isn't in the text.
+  if (drawn[kind] === group + html) return;
+  drawn[kind] = group + html;
   const menu = menus[kind];
   const had = menu.contains(document.activeElement) ? document.activeElement : null;
   const at = had && had !== menu ? [...menu.querySelectorAll('a, button')].indexOf(had) : -1;
@@ -222,12 +223,12 @@ export function focusMenu(): void {
 }
 
 function goToGroup(e: Event, slug: string): void {
-  if (press) {
-    e.preventDefault();
-    press(slug);
-  }
   // The songs page and the album both open on the saved group.
+  if (!press) { setOnLeaving('group', slug); return; }
+  e.preventDefault();
+  press(slug);
   setStorage('group', slug);
+  for (const kind of ['side', 'cast'] as const) if (isOpen(kind)) menus[kind].hidePopover();
 }
 
 /** The menu button, the phone's two dailies, and both menus. The bar decides where the buttons go. */

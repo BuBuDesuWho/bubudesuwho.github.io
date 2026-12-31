@@ -21,7 +21,7 @@ export function getStorage(key: string): string | null {
 }
 
 const savedListeners: ((key: string) => void)[] = [];
-/** Told of every key the site writes, for syncing and the menu. */
+/** Told of every key the site writes or removes, for syncing and the menu. */
 export function onSaved(tell: (key: string) => void): void { savedListeners.push(tell); }
 
 /** False when the write didn't stick, most often QuotaExceededError once
@@ -35,6 +35,19 @@ export function setStorage(key: string, value: string): boolean {
   } catch {
     return false;
   }
+}
+
+/** For a choice made on the way to another page: this one is about to go and shouldn't redraw for it. */
+export function setOnLeaving(key: string, value: string): void {
+  try { localStorage.setItem(storageKey(key), value); } catch { /* storage blocked or full: the next page opens on its own default */ }
+}
+
+export function removeStorage(key: string): void {
+  if (!hasLocalStorage()) return;
+  try {
+    localStorage.removeItem(storageKey(key));
+    savedListeners.forEach((tell) => tell(storageKey(key)));
+  } catch { /* storage blocked: there was nothing to remove */ }
 }
 
 export interface HistRecord {

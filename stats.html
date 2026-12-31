@@ -40,6 +40,8 @@
 
   <div class="container"><div class="row"><div class="col-xs-12 stats-page">
 
+    <div id="stats-groups" class="st-groups nx-only" role="group" aria-label="Group" hidden></div>
+
     <section id="stats-empty" class="stats-empty hidden">
       <p class="stats-empty-quote">"You haven't played anything yet."</p>
       <p class="stats-empty-cta">
@@ -87,7 +89,7 @@
 
     </div>
 
-    <section id="streak-section" class="stats-section hidden">
+    <section id="streak-section" class="stats-section every-group hidden">
       <h2 class="stats-section-title">Streaks <span class="stats-section-hint">days you played the quiz, Live, or the daily Bubudle</span></h2>
       <div class="stats-ribbon streak-ribbon">
         <div class="stat-cell">
@@ -108,7 +110,7 @@
       <div id="activity-heatmap" class="activity-heatmap" role="img" aria-label="Plays per day over the last six months"></div>
     </section>
 
-    <section id="achievements-section" class="stats-section">
+    <section id="achievements-section" class="stats-section every-group">
       <h2 class="stats-section-title">Achievements <span class="stats-section-hint" id="achievements-count"></span></h2>
       <div id="achievements"></div>
     </section>

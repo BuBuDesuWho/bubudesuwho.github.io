@@ -8,6 +8,19 @@ html:not(.dark-mode) #nx-bar { --mg-ground: var(--mg); --mg-text: var(--mg-ink);
 /* Bootstrap's nav { display: block } would keep a closed popover open. */
 #nx-side:not(:popover-open), #nx-cast:not(:popover-open) { display: none; }
 
+/* Both slide in and out as popovers; beside the page the sidebar just stands there. */
+@media (prefers-reduced-motion: no-preference) {
+  :is(#nx-side, #nx-cast), :is(#nx-side, #nx-cast)::backdrop { transition: opacity .2s, translate .24s var(--ease), display .24s allow-discrete, overlay .24s allow-discrete; }
+  #nx-cast:not(:popover-open) { opacity: 0; translate: 0 -12px; }
+  #nx-side:not(:popover-open) { translate: -100% 0; }
+  :is(#nx-side, #nx-cast):not(:popover-open)::backdrop { opacity: 0; }
+  @starting-style {
+    #nx-cast:popover-open { opacity: 0; translate: 0 -12px; }
+    #nx-side:popover-open { translate: -100% 0; }
+    :is(#nx-side, #nx-cast):popover-open::backdrop { opacity: 0; }
+  }
+}
+
 /* ---------- in the bar ---------- */
 html.nx[data-menu=side] #nx-bar { background: var(--mg-ground); color: var(--mg-text); }
 html.nx[data-menu=side] #nx-bar .nx-links a:hover { background: color-mix(in srgb, currentColor 14%, #0000); }
@@ -115,7 +128,7 @@ html.dark-mode #nx-cast .nxm-logos a { background: #ffffffc4; }
 @media (min-width: 1384px) and (min-height: 600px) {
   html.nx[data-menu=side][data-rail=open] { --rail: 280px; }
   html.nx[data-menu=side][data-rail=open] body { padding-left: var(--rail); }
-  html.nx[data-menu=side][data-rail=open] #nx-side { display: flex; }
+  html.nx[data-menu=side][data-rail=open] #nx-side { display: flex; translate: none; transition: none; }
   /* All of these are in the sidebar. */
   html.nx[data-menu=side][data-rail=open] #nx-bar :is(.nxm-open, .nx-mark, .nx-links) { display: none; }
   /* Fixed to the window, so the padding doesn't move them. */

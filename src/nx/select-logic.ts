@@ -42,17 +42,21 @@ export function effectiveDiff(levels: DiffLevel[], saved: number): number {
   return open.filter((d) => d <= saved).pop() ?? open[0] ?? 1;
 }
 
-export interface EmptyList { text: string; button: string; keepSearch: boolean }
+export interface EmptyList { text: string; button: string; keepSearch: boolean; elsewhere?: boolean }
 
 /** What an empty list says and offers. `hits` is how many songs the search finds with
- *  no filter on, `unfilled` the filter's own words for having nothing in it yet. */
-export function emptyList(filter: MenuFilter, query: string, hits: number, unfilled: string): EmptyList {
+ *  no filter on, `unfilled` the filter's own words for having nothing in it yet,
+ *  `elsewhere` how many songs match in the groups that weren't searched. */
+export function emptyList(filter: MenuFilter, query: string, hits: number, unfilled: string, elsewhere = 0): EmptyList {
   if (query && hits) {
     return {
       text: `${NO_MATCH[filter]} “${query}”`,
       button: hits === 1 ? 'Show the 1 song that does' : `Show the ${hits} songs that do`,
       keepSearch: true,
     };
+  }
+  if (query && elsewhere) {
+    return { text: `${NO_MATCH.all} “${query}” in this group`, button: `Show ${elsewhere} from other groups`, keepSearch: true, elsewhere: true };
   }
   return { text: query ? `${NO_MATCH.all} “${query}”` : unfilled || 'No songs here', button: 'Show all songs', keepSearch: false };
 }

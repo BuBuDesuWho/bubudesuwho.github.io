@@ -2,6 +2,7 @@
 // server (workers/accounts). The rules for bringing two saves together are in
 // sync-plan.ts. Loaded only on the account page and for someone logged in.
 
+import { FAVORITE_KEY, tellFavorite } from './favorite';
 import { isProgress, type Save } from './save-merge';
 import { bringTogether, pack, prints, samePrints, split, unpack, type Prints } from './sync-plan';
 
@@ -129,6 +130,7 @@ function putHere(save: Save): boolean {
     for (const [key, value] of Object.entries(was)) localStorage.setItem(key, value);
     throw err;
   }
+  if (was[FAVORITE_KEY] !== save[FAVORITE_KEY]) tellFavorite();
   return gone.length + news.length > 0;
 }
 
@@ -143,12 +145,14 @@ async function run(): Promise<Outcome> {
     let last = stored<Synced>(SYNCED);
     if (last?.id !== who.id) last = null;
 
-    const now = await call<{ rev: number; save: string | null; sync: boolean }>('GET', `/save?have=${last?.rev ?? -1}`);
+    // Set aside by an older version of the site and known to this one: time to take it in.
+    const takeIn = !!last && Object.keys(last.rest).some(isProgress);
+    const now = await call<{ rev: number; save: string | null; sync: boolean }>('GET', `/save?have=${last && !takeIn ? last.rev : -1}`);
     if (!now.sync) return { off: true, changed };
     const mineAtFirst = here();
     if (!last && Object.keys(mineAtFirst).length) await call('POST', '/copies', { kind: 'first', save: await pack(mineAtFirst) });
 
-    if (!last || now.rev !== last.rev) {
+    if (!last || takeIn || now.rev !== last.rev) {
       const { known, rest } = split(now.save ? await unpack(now.save) : {});
       // From here to the write nothing waits, so a game can't save in between.
       if (putHere(bringTogether(here(), known, last?.prints ?? {}))) changed = true;

@@ -96,3 +96,17 @@ html.dark-mode .nx-theme svg:first-child, html:not(.dark-mode) .nx-theme svg:las
 @media (prefers-reduced-motion: reduce) {
   html.nx *, html.nx *::before, html.nx *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* From page to page (VIEW_BOOT in partials/vite-plugin.ts turns it on): the bar
+   stays put and the new page comes in over the old one. */
+#nx-bar { view-transition-name: nx-bar; }
+html.nx::view-transition-group(*) { animation-duration: .24s; }
+html.nx::view-transition-old(root) { animation: none; mix-blend-mode: normal; }
+html.nx::view-transition-new(root) { animation: nx-arrive .24s var(--ease) both; mix-blend-mode: normal; }
+/* Between two screens of one page. */
+.nx-app { animation: nx-arrive .24s var(--ease); }
+@keyframes nx-arrive { from { opacity: 0; transform: translateY(10px); } }
+@media (prefers-reduced-motion: reduce) {
+  html.nx::view-transition-group(*), html.nx::view-transition-old(*), html.nx::view-transition-new(*) { animation: none; }
+  html.nx::view-transition-old(*) { display: none; }
+}

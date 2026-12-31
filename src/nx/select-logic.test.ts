@@ -55,6 +55,11 @@ describe('emptyList', () => {
     expect(emptyList('favorites', 'zzz', 0, 'None yet')).toEqual(
       { text: 'No songs match “zzz”', button: 'Show all songs', keepSearch: false });
   });
+  it('offers the other groups when only they match', () => {
+    expect(emptyList('favorites', 'snow', 0, 'None yet', 2)).toEqual(
+      { text: 'No songs match “snow” in this group', button: 'Show 2 from other groups', keepSearch: true, elsewhere: true });
+    expect(emptyList('favorites', 'snow', 3, 'None yet', 2).elsewhere).toBeUndefined();
+  });
   it('uses the filter’s own words when nothing is typed', () => {
     expect(emptyList('favorites', '', 0, 'None yet').text).toBe('None yet');
     expect(emptyList('all', '', 0, '').text).toBe('No songs here');

@@ -10,8 +10,8 @@ import { setCoverSrc } from '../thumbs';
 import { whenThemesReady } from '../song-theme';
 import { pickRandom, recentSongIds, type MenuFilter } from '../menu-discovery';
 import {
-  EMPTY_FILTER_TEXT, getMenuFilter, getMenuItems, getMenuQuery, isFavorite, MENU_FILTERS, menuFilterCounts,
-  menuGroups, menuSearchCounts, onMenuChange, refreshMenuProgress, setMenuFilter, setMenuGroup, setMenuQuery, setMenuSort,
+  EMPTY_FILTER_TEXT, getMenuFilter, getMenuItems, getMenuQuery, isFavorite, MENU_FILTERS, menuFilterCounts, menuHitsElsewhere,
+  menuGroups, menuSearchCounts, onMenuChange, refreshMenuProgress, searchesEveryGroup, searchEveryGroup, setMenuFilter, setMenuGroup, setMenuQuery, setMenuSort,
   songProgressOf, songStatusOf, toggleFavorite, toggleMenuGrouping, type MenuItem,
 } from '../ui-menu';
 import { setBarContent } from './bar';
@@ -143,6 +143,8 @@ export function mountSelect(root: HTMLElement, songs: MenuSong[], open: (id: str
     b.dataset.filter = f.value;
     return b;
   });
+  const everyBtn = button('nx-chip', 'Other groups<span></span>', () => searchEveryGroup(!searchesEveryGroup()));
+  everyBtn.hidden = true;
   const diceBtn = button('nx-round', ICON.dice, random, 'Random song');
   const soundBtn = button('nx-round', ICON.sound, () => {
     prefs.selectPreview.set(!prefs.selectPreview.get());
@@ -150,7 +152,7 @@ export function mountSelect(root: HTMLElement, songs: MenuSong[], open: (id: str
     if (prefs.selectPreview.get()) { if (song) playPreview(song); } else stopPreview();
   }, 'Play previews');
   const gap = div('gap');
-  tools.append(views, diceBtn, soundBtn, sortBtn, subunitBtn, albumBtn, gap, ...filters);
+  tools.append(everyBtn, views, diceBtn, soundBtn, sortBtn, subunitBtn, albumBtn, gap, ...filters);
 
   // Where the row doesn't fit it scrolls, and an arrow on the side with more says so.
   // The chips themselves take focus, so the arrows stay out of the tab order.
@@ -190,8 +192,10 @@ export function mountSelect(root: HTMLElement, songs: MenuSong[], open: (id: str
   const none = div('nxs-none');
   const noneText = document.createElement('h2');
   let keepSearch = false;
+  let elsewhere = false;
   const noneBtn = button('nx-ghost', '', () => {
     if (!keepSearch) { input.value = ''; setMenuQuery(''); }
+    if (elsewhere) searchEveryGroup(true);
     setMenuFilter('all');
   });
   none.append(noneText, noneBtn);
@@ -535,12 +539,17 @@ export function mountSelect(root: HTMLElement, songs: MenuSong[], open: (id: str
 
   function paintControls(): void {
     const searching = !!getMenuQuery();
-    tabs.querySelectorAll<HTMLElement>('button').forEach((b) => press(b, b.dataset.group === state.group && !searching));
+    tabs.querySelectorAll<HTMLElement>('button').forEach((b) => press(b, b.dataset.group === state.group && !searchesEveryGroup()));
     search.classList.toggle('has', !!input.value);
     views.querySelectorAll<HTMLElement>('button').forEach((b) => press(b, b.dataset.layout === layout));
     sortBtn.textContent = SORT_NAME[state.sortMode];
     press(subunitBtn, state.groupBy.subunit);
     press(albumBtn, state.groupBy.album);
+    const others = searching ? menuHitsElsewhere() : 0;
+    everyBtn.hidden = !others;
+    everyBtn.querySelector('span')!.textContent = String(others);
+    press(everyBtn, searchesEveryGroup());
+    input.placeholder = `Search ${groupLabel(state.group)}`;
     const counts = searching ? menuSearchCounts() : menuFilterCounts();
     for (const b of filters) {
       const f = b.dataset.filter as MenuFilter;
@@ -549,10 +558,11 @@ export function mountSelect(root: HTMLElement, songs: MenuSong[], open: (id: str
     }
     paintArrows();
     if (!items.length) {
-      const empty = emptyList(getMenuFilter(), getMenuQuery(), searching ? counts.all : 0, UNFILLED[getMenuFilter()]);
+      const empty = emptyList(getMenuFilter(), getMenuQuery(), searching ? counts.all : 0, UNFILLED[getMenuFilter()], others);
       noneText.textContent = empty.text;
       noneBtn.textContent = empty.button;
       keepSearch = empty.keepSearch;
+      elsewhere = !!empty.elsewhere;
     }
   }
 
@@ -701,10 +711,14 @@ export function mountSelect(root: HTMLElement, songs: MenuSong[], open: (id: str
     showFilter();
   }
 
+  /** What's typed stays, and is looked for in the group picked. */
   function pickGroup(slug: string): void {
-    input.value = '';
-    setMenuQuery('');
+    const other = slug !== state.group;
+    searchEveryGroup(false);
     setMenuGroup(slug);
+    if (other && !reducedMotion()) {
+      for (const el of [stage, wall]) el.animate([{ opacity: 0, transform: 'translateY(10px)' }, {}], { duration: 240, easing: 'cubic-bezier(.2, .8, .2, 1)' });
+    }
   }
 
   /** Where a fresh visit starts: the last song played here, else anywhere but the

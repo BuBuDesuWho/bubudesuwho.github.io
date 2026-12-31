@@ -47,11 +47,20 @@ export function drawBand(who: Who | null): void {
   box.replaceChildren(...art(who));
 }
 
+let draw: (() => void) | null = null;
+let group: string | null = null;
+/** Stats: one group's band while it shows only them. */
+export function bandGroup(slug: string | null): void {
+  if (slug === group) return;
+  group = slug;
+  draw?.();
+}
+
 /** For a page that belongs to nobody in particular. */
 export async function mountTitleBand(): Promise<void> {
   await ensureGroups();
   loadAlbum();
-  const draw = (): void => drawBand(pageColours()?.who() ?? null);
+  draw = () => drawBand(group ? { group, id: 0 } : pageColours()?.who() ?? null);
   draw();
   onFavorite(draw);
 }

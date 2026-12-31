@@ -144,6 +144,8 @@ const RULES: [key: RegExp, merge: Merge][] = [
   [/^learn-album$/, (a, b) => text(mergeAlbums(parseAlbum(a), parseAlbum(b)))],
   [/^(learn-known|play-cleared|(extra:)?fav-songs)$/, mergeSet],
   [/^learn-view$/, mergeView],
+  // Changed on two devices: the one syncing now has it.
+  [/^favorite-member$/, (a) => a],
   [/^learn-best$/, (a, b) => mergeTables(numbers(a), numbers(b), Math.max)],
   [/^learn-cards$/, (a, b) => mergeTables(parseCards(a), parseCards(b), (x, y) => better(x, y, (c) => [reviewed(c), c.box]))],
   [/^whosings-results$/, mergeWhosings],
@@ -155,7 +157,7 @@ const RULES: [key: RegExp, merge: Merge][] = [
   [/^(bubudle-streak|songguess-best-.+)$/, higher],
 ];
 
-/** Progress, as against a setting: what syncing carries between devices. */
+/** Progress and the favorite singer, as against a setting: what syncing carries between devices. */
 export const isProgress = (key: string): boolean => RULES.some(([k]) => k.test(key)) || /^.+-(selections|checked)$/.test(key);
 
 const picked = (p: unknown): boolean => Array.isArray(p) && p.length > 0;

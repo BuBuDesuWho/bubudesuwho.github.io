@@ -1,6 +1,22 @@
 [
   {
     "date": "12/30/2026",
+    "change": "Stats can show one group at a time: pick it at the top, or in the menu"
+  },
+  {
+    "date": "12/30/2026",
+    "change": "In the new look, searching for a song looks in the group that's open. If other groups have matches too, a button shows them"
+  },
+  {
+    "date": "12/30/2026",
+    "change": "Your favorite singer follows you to your other devices when you're logged in"
+  },
+  {
+    "date": "12/30/2026",
+    "change": "In the new look, pages and the menu slide in instead of jumping"
+  },
+  {
+    "date": "12/30/2026",
     "change": "The new look has a lot more color. Every song brings its own, including the 18 with special themes like Koi ni Naritai AQUARIUM. Pick your favorite singer on the Account page and pages without a song take her color, with her at the top"
   },
   {

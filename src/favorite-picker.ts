@@ -1,7 +1,7 @@
 import { GROUP_ORDER } from './album';
 import { initBuddy } from './buddy';
 import { button, h } from './dom';
-import { clearFavorite, getFavorite, setFavorite } from './favorite';
+import { clearFavorite, getFavorite, onFavorite, setFavorite } from './favorite';
 import { getGroup, groupLabel } from './groups';
 import { getStorage } from './storage';
 
@@ -10,16 +10,16 @@ import { getStorage } from './storage';
 export function favoritePicker(): HTMLElement {
   const tabs = h('div', { class: 'fav-tabs', role: 'group', 'aria-label': 'Group' });
   const faces = h('div', { class: 'fav-faces', role: 'group', 'aria-label': 'Singer' });
-  const none = button('btn btn-default', 'No favorite', () => pick(() => clearFavorite()));
+  const none = button('btn btn-default', 'No favorite', () => clearFavorite());
   let group = [getFavorite()?.group, getStorage('group')].find((g) => g && GROUP_ORDER.includes(g)) ?? GROUP_ORDER[0];
 
   /** The buddy is mounted for whoever was the favorite when the page opened. */
-  function pick(change: () => void): void {
-    change();
+  onFavorite(() => {
     document.getElementById('buddy')?.remove();
     initBuddy();
-    mark();
-  }
+    group = getFavorite()?.group ?? group;
+    drawFaces();
+  });
   function mark(): void {
     const fav = getFavorite();
     for (const b of tabs.children) b.setAttribute('aria-pressed', String((b as HTMLElement).dataset.group === group));
@@ -28,7 +28,7 @@ export function favoritePicker(): HTMLElement {
   }
   function drawFaces(): void {
     faces.replaceChildren(...(getGroup(group)?.members ?? []).map((m) => button('fav-face', h('span', {}, h('img', { alt: '', width: 200, height: 200, src: `css/images/members/${group}/${m.id}.webp` })),
-      () => pick(() => setFavorite(group, m.id)), { 'data-id': m.id, style: `--c:${m.color}` })));
+      () => setFavorite(group, m.id), { 'data-id': m.id, style: `--c:${m.color}` })));
     [...faces.children].forEach((b, i) => b.append(getGroup(group)!.members[i].name));
     mark();
   }

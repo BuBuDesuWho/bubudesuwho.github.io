@@ -72,7 +72,7 @@ export function pageColoursBoot(page: string, table: ColourTable): string {
   const whose: Record<string, string> = {
     'album.html': opensIn(['nijigasaki', 'aqours', 'liella', 'muse'], `location.hash.slice(1).split('/')[0]`),
     'versus.html': `get('group')==='all'?who():${opensIn(['aqours', 'muse', 'nijigasaki', 'liella'], 'null')}`,
-    'stats.html': `who()||(P?{group:'aqours',id:7}:null)`,
+    'stats.html': `P?who()||{group:'aqours',id:7}:of(location.hash.slice(1),0)?{group:location.hash.slice(1),id:0}:who()`,
   };
   return `<script>(function(){var T=${JSON.stringify(table)},d=document.documentElement;`
     + `function get(k){try{return localStorage.getItem(k)}catch(e){return null}}`
