@@ -2,6 +2,7 @@ import './nx/nx.css';
 import { prefs } from './prefs';
 import { mountBar } from './nx/bar';
 import { focusMenu } from './nx/menu';
+import { followBar } from './nx/status-bar';
 
 // The site has two views of every page: the new look (html.nx) and classic.
 // Both stay in the document over the same game state, so switching only changes
@@ -65,4 +66,5 @@ export function initUiMode(): void {
   btn.title = 'Switch to the new look';
   btn.addEventListener('click', () => setUiMode('new'));
   document.getElementById('theme-toggle')?.before(btn);
+  followBar();
 }

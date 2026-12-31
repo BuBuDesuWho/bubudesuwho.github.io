@@ -1,6 +1,10 @@
 [
   {
     "date": "12/30/2026",
+    "change": "On a phone, the strip behind the clock matches the page instead of always being pink"
+  },
+  {
+    "date": "12/30/2026",
     "change": "Stats can show one group at a time: pick it at the top, or in the menu"
   },
   {

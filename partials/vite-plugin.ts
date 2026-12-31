@@ -17,7 +17,7 @@ export function keepGroupButtons(html: string, groups: string[]): string {
 // Runs before the first paint: the saved view (see src/ui-mode.ts) decides which
 // half of the page is visible, so waiting for the bundle would flash the other.
 // Only the new look moves between pages (nx.css): the rule for it can't be scoped to a class, so it's added here.
-const VIEW_BOOT = `<script>(function(){var d=document.documentElement,c=false;try{c=localStorage.getItem('ui')==='classic'}catch(e){}if(c)return;d.classList.add('nx');var s=document.createElement('style');s.textContent='@view-transition{navigation:auto}';document.head.append(s)})()</script>`;
+const VIEW_BOOT = `<script>(function(){var d=document.documentElement,c=false;try{c=localStorage.getItem('ui')==='classic'}catch(e){}if(c)return;d.classList.add('nx');var s=document.createElement('style');s.textContent='@view-transition{navigation:auto}';document.head.append(s);var m=document.querySelector('meta[name=theme-color]'),k;try{k=localStorage.getItem('strip-colour')}catch(e){}if(!m){m=document.createElement('meta');m.name='theme-color';document.head.append(m)}m.dataset.classic=m.content;m.content=k||'#d9d3ee'})()</script>`;
 
 // The same for the menu: whether the page starts beside the open sidebar. Must
 // agree with src/nx/menu-mode.ts, which takes over from it.
