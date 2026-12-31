@@ -21,7 +21,7 @@ export interface DailyStats {
   /** distribution[i] = wins in i + 1 guesses; length MAX_ATTEMPTS. */
   distribution: number[];
   losses: number;
-  /** Old dailies played from the archive; shown, but kept out of the numbers above. */
+  /** How many of `played` were old dailies from the archive. They count in everything but the streaks. */
   archivePlayed: number;
 }
 
@@ -35,16 +35,16 @@ function isLive(r: DailyResult): boolean {
 }
 
 export function computeDailyStats(entries: DatedResult[], today: string): DailyStats {
-  const live = entries.filter((e) => isLive(e.result)).sort((a, b) => a.date.localeCompare(b.date));
   const distribution = new Array<number>(MAX_ATTEMPTS).fill(0);
   let wins = 0;
-  for (const { result } of live) {
+  for (const { result } of entries) {
     if (!result.correct) continue;
     wins++;
     const n = Math.min(Math.max(result.guesses.length, 1), MAX_ATTEMPTS);
     distribution[n - 1]++;
   }
 
+  const live = entries.filter((e) => isLive(e.result)).sort((a, b) => a.date.localeCompare(b.date));
   let maxStreak = 0;
   let run = 0;
   let prevDate: string | null = null;
@@ -64,7 +64,7 @@ export function computeDailyStats(entries: DatedResult[], today: string): DailyS
     cursor = shiftDate(cursor, -1);
   }
 
-  const played = live.length;
+  const played = entries.length;
   return {
     played,
     wins,
@@ -73,7 +73,7 @@ export function computeDailyStats(entries: DatedResult[], today: string): DailyS
     maxStreak,
     distribution,
     losses: played - wins,
-    archivePlayed: entries.length - live.length,
+    archivePlayed: played - live.length,
   };
 }
 

@@ -1,5 +1,21 @@
 [
   {
+    "date": "12/31/2026",
+    "change": "Sing & Smile!! and Twinkle Town: lines that were cut after their first word are whole again, like \"Te o tsunagu\""
+  },
+  {
+    "date": "12/31/2026",
+    "change": "In Bubudle, left and right change the day while the answer popup is open too"
+  },
+  {
+    "date": "12/31/2026",
+    "change": "Past days you play in Bubudle and Utadle now count in your played total, win % and guess distribution. Streaks still only count dailies played on the day"
+  },
+  {
+    "date": "12/31/2026",
+    "change": "In Bubudle, the last hint no longer looks like you got it right. The cover shows dimmed behind the question mark, and it only flips over in full color when you name the singers"
+  },
+  {
     "date": "12/30/2026",
     "change": "In Play, songs with five singers or fewer number their keys from the left, so Manatsu wa Dare no Mono? is 1 for Ruby and 2 for Dia. The key shows on each singer's button with the sidebar open too"
   },

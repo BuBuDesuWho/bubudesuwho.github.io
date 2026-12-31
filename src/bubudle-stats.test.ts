@@ -69,13 +69,14 @@ describe('computeDailyStats', () => {
     expect(s.maxStreak).toBe(2);
   });
 
-  it('keeps archive plays out of the numbers but reports them', () => {
+  it('counts archive plays in everything but the streaks', () => {
     const s = computeDailyStats([
-      day('2026-09-25', true, 1, true),
+      day('2026-09-24', false, 4, true),
+      day('2026-09-25', true, 2, true),
       day('2026-09-26', true),
     ], '2026-09-27');
-    expect(s.played).toBe(1);
-    expect(s.currentStreak).toBe(1);
-    expect(s.archivePlayed).toBe(1);
+    expect(s).toMatchObject({ played: 3, wins: 2, losses: 1, winPct: 67, archivePlayed: 2 });
+    expect(s.distribution).toEqual([1, 1, 0, 0]);
+    expect(s).toMatchObject({ currentStreak: 1, maxStreak: 1 });
   });
 });

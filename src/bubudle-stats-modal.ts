@@ -7,6 +7,7 @@ import { DailyStats } from './bubudle-stats';
 import { MAX_ATTEMPTS } from './bubudle-share';
 import { formatHms, msUntilNextEstMidnight } from './bubudle-daily';
 import { trapTab } from './focus-trap';
+import { shortcutAllowed } from './shortcuts';
 import { CardSinger, buildHand, dealHand } from './bubudle-card';
 import { EASE, countUp, reducedMotion } from './motion';
 
@@ -31,6 +32,8 @@ export interface StatsModalOptions {
   animate?: boolean;
   onShare?: (btn: HTMLButtonElement) => void;
   onPractice?: () => void;
+  /** Left or right was pressed. Returns whether there was a day to turn to; the dialog closes if so. */
+  onTurn?: (days: -1 | 1) => boolean;
   /** The practice button's text; Bubudle's names its Infinite mode. */
   practiceLabel?: string;
   /** A link to the site's other daily game, under the buttons. */
@@ -38,6 +41,7 @@ export interface StatsModalOptions {
 }
 
 let root: HTMLElement | null = null;
+let onTurn: StatsModalOptions['onTurn'];
 let timer: number | null = null;
 let counts: number[] = [];
 let returnFocus: HTMLElement | null = null;
@@ -77,6 +81,8 @@ function ensureRoot(): HTMLElement {
       closeStatsModal();
     } else if (e.key === 'Tab') {
       trapTab(e, root!);
+    } else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.repeat && shortcutAllowed(e)) {
+      if (onTurn?.(e.key === 'ArrowLeft' ? -1 : 1)) closeStatsModal();
     }
     e.stopImmediatePropagation();
   }, true);
@@ -150,6 +156,7 @@ export function openStatsModal(opts: StatsModalOptions): void {
   const host = ensureRoot();
   stopTimers();
   const { stats, outcome } = opts;
+  onTurn = opts.onTurn;
   if (!isStatsModalOpen() && document.activeElement instanceof HTMLElement) returnFocus = document.activeElement;
 
   const dialog = el('div', 'bbs-dialog');
@@ -197,8 +204,8 @@ export function openStatsModal(opts: StatsModalOptions): void {
   void opts.won?.then((won) => { if (won) tiles.before(won); });
 
   if (stats.archivePlayed > 0) {
-    const plural = stats.archivePlayed === 1 ? 'day' : 'days';
-    dialog.appendChild(el('p', 'bbs-note', `+${stats.archivePlayed} archive ${plural} played (not counted in streaks)`));
+    const past = stats.archivePlayed === 1 ? '1 past day' : `${stats.archivePlayed} past days`;
+    dialog.appendChild(el('p', 'bbs-note', `Includes ${past}. Streaks only count dailies played on the day.`));
   }
 
   const footer = el('div', 'bbs-footer');

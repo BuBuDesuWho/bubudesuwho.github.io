@@ -109,7 +109,7 @@ export function finishedRounds(kind: GuessKind): DatedResult[] {
   return out;
 }
 
-/** Played, win %, streaks and the guess spread for one daily; archive days are left out of all but a count. */
+/** Played, win %, streaks and the guess spread for one daily; archive days count in all but the streaks. */
 export function dailyStats(kind: GuessKind, today: string, rounds: DatedResult[] = finishedRounds(kind)): DailyStats {
   return computeDailyStats(rounds, today);
 }

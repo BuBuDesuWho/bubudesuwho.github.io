@@ -100,7 +100,7 @@ describe('saved rounds and streak', () => {
     expect(dailyStats('place', '2026-12-20').played).toBe(0);
   });
 
-  it('reads only finished rounds of the one daily, and keeps archive days out of the numbers', () => {
+  it('reads only finished rounds of the one daily, and keeps archive days out of the streaks only', () => {
     saveRound('intro', '2026-12-19', { songId: 'x', guesses: ['a', 'b', 'x'], gaveUp: false });
     saveRound('intro', '2026-12-20', { songId: 'x', guesses: ['a'], gaveUp: false });
     saveRound('intro', '2026-12-10', { songId: 'x', guesses: ['a'], gaveUp: true, archive: true });
@@ -109,7 +109,7 @@ describe('saved rounds and streak', () => {
     localStorage.setItem('songguess-run', '{}');
     expect(finishedRounds('intro').map((r) => r.date).sort()).toEqual(['2026-12-10', '2026-12-19']);
     const stats = dailyStats('intro', '2026-12-20');
-    expect(stats).toMatchObject({ played: 1, wins: 1, winPct: 100, archivePlayed: 1 });
+    expect(stats).toMatchObject({ played: 2, wins: 1, losses: 1, winPct: 50, archivePlayed: 1, currentStreak: 1, maxStreak: 1 });
     expect(stats.distribution).toEqual([0, 0, 1, 0]);
   });
 });

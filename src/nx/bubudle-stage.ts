@@ -150,18 +150,25 @@ function sizeLyric(): void {
   size('bubudle-lyric-jp', 21, 34);
 }
 
-function drawFront(view: StageView, flip: boolean): void {
+/** The hint that names the song puts its cover behind the "?", dimmed. Only a
+ *  right answer flips it in; giving up or running out just brings the colour up. */
+function drawFront(view: StageView, move: boolean): void {
   const front = caseEl.querySelector<HTMLElement>('.front')!;
   const old = front.querySelector('img');
   const cover = view.song?.cover;
   if (!cover) { old?.remove(); return; }
-  if (old?.dataset.cover === cover) return;
-  const img = image([cover], (i) => i.remove());
-  img.dataset.cover = cover;
-  img.className = 'jk';
-  old?.remove();
-  front.append(img);
-  if (flip) img.classList.add('flip');
+  let img = old;
+  if (img?.dataset.cover !== cover) {
+    old?.remove();
+    img = image([cover], (i) => i.remove());
+    img.dataset.cover = cover;
+    img.className = 'jk';
+    if (move && view.answer?.outcome !== 'win') img.classList.add('in');
+    front.append(img);
+  }
+  const solving = img.classList.contains('clue') || img !== old;
+  img.classList.toggle('clue', !view.answer);
+  if (view.answer && solving && move) img.classList.add(view.answer.outcome === 'win' ? 'flip' : 'fade');
 }
 
 function drawTries(view: StageView): void {
@@ -249,10 +256,10 @@ export function drawStage(view: StageView | null, animate: boolean): void {
   songLink.hidden = !v.answer || !v.song;
   if (v.song) songLink.href = v.song.href;
 
-  // House lights: the room dims with each miss until the song itself lights it.
-  const misses = v.answer || v.song ? 0 : v.tries.length;
+  // House lights: the room dims with each miss until the answer lights it in the song's colours.
+  const misses = v.answer ? 0 : v.tries.length;
   document.documentElement.dataset.bbMiss = String(Math.min(misses, 2));
-  tintPage(v.song?.id ?? null);
+  tintPage(v.answer && v.song ? v.song.id : null);
 
   if (missed && move) {
     caseEl.animate([0, -7, 6, -4, 3, 0].map((x) => ({ transform: `translateX(${x}px) rotate(${x / 6}deg)` })),

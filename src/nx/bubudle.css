@@ -2,8 +2,8 @@
    elements classic uses, placed on one grid; the CD case, try slots and clip
    bars (bubudle-stage.ts) are extra and hidden in classic. */
 
-/* House lights. The room dims with each miss; the song's own colours bring it
-   back, so nothing here hints at which song it is. */
+/* House lights. The room dims with each miss; the answer brings it back in the
+   song's own colours, so nothing here hints at which song it is. */
 html.nx[data-bb-miss="1"] { --ground: color-mix(in oklab, color-mix(in oklab, color-mix(in oklab, var(--ti) 68%, #fff) 88%, var(--ac)) 90%, #24193f); }
 html.nx[data-bb-miss="2"] { --ground: color-mix(in oklab, color-mix(in oklab, color-mix(in oklab, var(--ti) 68%, #fff) 88%, var(--ac)) 80%, #24193f); --ink2: #3a3153; }
 html.nx.dark-mode[data-bb-miss="1"] { --ground: color-mix(in oklab, var(--ac) 22%, #100b1f); }
@@ -236,8 +236,13 @@ html.nx .bubudle-page .bubudle-singer-pick.active { background: var(--ink); colo
 #nx-mys .front { flex: 1; min-width: 0; position: relative; overflow: hidden; display: grid; place-items: center; border-radius: 0 20px 20px 0; background: color-mix(in oklab, var(--ac) 62%, var(--ti)); transition: background-color .45s; }
 #nx-mys .front::before { content: ""; position: absolute; inset: -40%; background: repeating-conic-gradient(#ffffff1c 0 12deg, #0000 0 24deg); }
 #nx-mys .qm { font-family: var(--disp); font-size: 170px; line-height: 1; color: #fff; position: relative; text-shadow: 0 8px 24px color-mix(in oklab, var(--ac) 60%, #0000); }
-#nx-mys .jk { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: var(--ti); }
-#nx-mys .jk.flip { animation: nx-flip .6s var(--ease); }
+#nx-mys .jk { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: var(--ti); transition: filter .5s; }
+/* Named but not solved: who sings it is still the question, so the "?" stays on top. */
+#nx-mys .jk.clue { filter: grayscale(.8) brightness(.55); }
+#nx-mys .front:has(.clue, .fade) .qm { z-index: 1; }
+#nx-mys .front:has(.fade) .qm { opacity: 0; transition: opacity .4s; }
+#nx-mys .jk.in { animation: nx-light .5s var(--ease); }
+#nx-mys .jk.flip { animation: nx-flip .6s var(--ease); transition: none; }
 @keyframes nx-flip { from { transform: perspective(900px) rotateY(88deg); } }
 
 /* The disc rests half an inch out of the case and slides out to play. */

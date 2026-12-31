@@ -13,7 +13,7 @@ export interface DailyResult {
   songId: string;
   range: [number, number];
   wrongCount: number;
-  /** Played from the archive after the day had passed; kept out of streaks and win %. */
+  /** Played from the archive after the day had passed; kept out of streaks. */
   archive?: boolean;
 }
 
@@ -193,7 +193,7 @@ export function loadDailyResult(scope: DailyScope, date: string): DailyResult | 
 /**
  * Whether a saved result is for the song on the board. One saved for another
  * song would show a puzzle the player never answered as solved. A past day that
- * counts toward stats is kept regardless, since replaying it would overwrite it
+ * counts toward streaks is kept regardless, since replaying it would overwrite it
  * with an archive play.
  */
 export function resultFitsLine(result: DailyResult, songId: string, archive: boolean): boolean {

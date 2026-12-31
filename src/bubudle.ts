@@ -637,8 +637,7 @@ export async function initBubudlePage(): Promise<void> {
     } else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.repeat && bubudleMode === 'daily') {
       // A slider in use moves by these keys itself.
       if ((e.target as Element | null)?.matches?.('input[type=range]') || document.querySelector(':popover-open')) return;
-      const btn = document.getElementById(e.key === 'ArrowLeft' ? 'bubudle-daily-prev' : 'bubudle-daily-next');
-      if (btn?.offsetParent) btn.click();
+      pressDayButton(e.key === 'ArrowLeft' ? -1 : 1);
     } else if (singerOfKey(e.key) !== null && !e.repeat && !checked && !document.querySelector(':popover-open')) {
       // The same keys as the play page. A singer a hint took out has no working button.
       const btn = document.querySelector<HTMLElement>(`#slots:not([inert]) .slot-body button[data-value="${singerOfKey(e.key)}"]:not(.disabled)`);
@@ -1391,6 +1390,14 @@ function updateDailyBanner(): void {
   if (back) back.style.display = past ? '' : 'none';
 }
 
+/** The arrow keys press the day buttons, so they stop where those do. */
+function pressDayButton(days: -1 | 1): boolean {
+  const btn = document.getElementById(days < 0 ? 'bubudle-daily-prev' : 'bubudle-daily-next') as HTMLButtonElement | null;
+  if (!btn?.offsetParent || btn.disabled) return false;
+  btn.click();
+  return true;
+}
+
 /** Step the archive by whole days, clamped to [ARCHIVE_START, today]. */
 function stepDailyDate(days: number): void {
   const today = currentDateEst();
@@ -1432,7 +1439,7 @@ function shareUrlFor(scope: DailyScope): string {
   return dailyShareUrl(location.origin, location.pathname, scope, isPastDaily() ? dailyDate : undefined);
 }
 
-// Archive plays are read-only for stats: the streak means "kept up with the
+// Archive plays leave the streak alone: it means "kept up with the
 // daily", which replaying an old one doesn't demonstrate.
 function recordStreak(next: number): void {
   if (isArchive()) return;
@@ -1568,6 +1575,7 @@ function showDailyStats(animate = false): void {
     // while the finished daily is the one on screen.
     onShare: stored && checked && dailyResultCorrect !== null ? (btn) => shareDailyResult(btn) : undefined,
     onPractice: () => switchMode('infinite'),
+    onTurn: pressDayButton,
     // Utadle is Love Live only for now.
     crossLink: import.meta.env.VITE_APP_MODE === 'kpop' ? undefined : { text: 'Name the song from a clip in Utadle', href: 'utadle.html' },
   });
@@ -1624,7 +1632,6 @@ function giveHint(fresh: boolean): string {
   // Hint 3: reveal song name, and the theme if there is one
   revealHint('bubudle-hint-song', 'Song', c.song.name, fresh);
   addSongCover(c.song, fresh);
-  switchTheme(c.song.id);
   if (c.song.theme) revealHint('bubudle-hint-theme', 'Theme', c.song.theme, fresh);
   return `the song is ${c.song.name}`;
 }
@@ -1701,6 +1708,7 @@ function checkAnswer(): void {
     toggleReveal(currentSlot, true);
 
     revealSongName(current.song);
+    switchTheme(current.song.id);
     showAnswerOnBoard('loss', guess, true);
     preloadArt(answerCards(current));
     announceAnswer('Wrong, and that was the last guess.');

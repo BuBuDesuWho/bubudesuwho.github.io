@@ -135,7 +135,7 @@ describe('resultFitsLine', () => {
     expect(resultFitsLine(result, 'kimikoko', false)).toBe(false);
   });
 
-  it('rejects a mismatched archive play, but keeps a past day that counts toward stats', () => {
+  it('rejects a mismatched archive play, but keeps a past day that counts toward streaks', () => {
     expect(resultFitsLine({ ...result, archive: true }, 'kimikoko', true)).toBe(false);
     expect(resultFitsLine(result, 'kimikoko', true)).toBe(true);
   });
