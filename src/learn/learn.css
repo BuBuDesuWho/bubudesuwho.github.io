@@ -250,12 +250,17 @@ button.lr-word:hover b { text-decoration: underline dotted 2px; text-underline-o
 .lr-dome .now { fill: none; stroke: var(--ink); stroke-width: 3; stroke-linejoin: round; pointer-events: none; }
 .lr-dome .wall { fill: color-mix(in oklab, var(--ink) 78%, var(--ac)); }
 html.dark-mode .lr-dome .wall { fill: var(--panel2); }
-.lr-today { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 24px; align-items: start; }
+.lr-today { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 24px; align-items: start; }
 #learn .lr-today h3 { margin: 24px 0 10px; }
 #learn .lr-did { min-width: 9.5em; }
 #learn :is(.lr-did, .lr-days button) { font-weight: 700; }
 #learn :is(.lr-did, .lr-days button)[aria-pressed="true"] { background: var(--ac); color: #fff; }
 .lr-lights { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px 16px; font-weight: 700; }
+.lr-lights small { display: block; color: var(--ink2); font-size: 14px; font-weight: 500; }
+.lr-lights b { display: block; line-height: 1.2; }
+.lr-calls { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px 16px; margin: 0 0 10px; line-height: 1.45; }
+.lr-calls dt { font-weight: 500; color: var(--ink2); }
+.lr-calls dd { margin: 0; font-weight: 700; }
 .lr-lights li { display: grid; grid-template-columns: 36px minmax(0, 1fr) 34px; gap: 8px; align-items: center; }
 .lr-lights .bf-face { width: 36px; height: 36px; }
 .lr-lights i { height: 14px; border-radius: 7px; box-shadow: inset 0 0 0 1px #0003; }
@@ -293,7 +298,7 @@ html.dark-mode .lr-dome .wall { fill: var(--panel2); }
   .lr-today { grid-template-columns: 96px minmax(0, 1fr); gap: 14px; }
   .lr-today > div { display: contents; }
   .lr-today h2 { align-self: center; }
-  .lr-today :is(.lr-kind, .lr-tools, h3, .lr-lights) { grid-column: 1 / -1; margin: 0; }
+  .lr-today :is(p, .lr-tools, h3, .lr-lights, .lr-calls) { grid-column: 1 / -1; margin: 0; }
   #learn .lr-today h3 { margin: 8px 0 0; }
   .lr-songs { grid-template-columns: 1fr 1fr; gap: 20px 14px; }
   .lr-list > .lr-songs:only-child:not(:has(:nth-child(7))) .lr-song:first-child { grid-column: 1 / -1; }

@@ -37,7 +37,7 @@ function drawBar(): void {
     h('a', { class: 'nx-pill', href: '#', 'aria-current': here.length < 2 || here.startsWith('#songs') ? 'page' : undefined }, 'Learn'),
     h('a', { class: 'nx-pill', href: '#cards', 'aria-current': here === '#cards' ? 'page' : undefined }, due ? `Cards (${due})` : 'Cards'),
     h('a', { class: 'nx-pill', href: 'album.html' }, 'Album'),
-    ...(domeOpened() ? [h('a', { class: 'nx-pill', href: '#dome', 'aria-current': here === '#dome' ? 'page' : undefined }, 'Dome')] : []),
+    ...(domeOpened() ? [h('a', { class: 'nx-pill', href: '#dome', 'aria-current': here.startsWith('#dome') ? 'page' : undefined }, 'Dome')] : []),
   );
 }
 
@@ -88,7 +88,7 @@ function show(): void {
   setPageGroup(null);
   const group = location.hash.split('/')[1] ?? '';
   if (id === 'cards') studyData().then(() => { if (location.hash === '#cards') keys = cardsPage(failed); }).catch(failed);
-  else if (id === 'dome') { domePage(main); drawBar(); }
+  else if (id === 'dome') { domePage(main, group); drawBar(); }
   else if (id === 'album') location.replace(`album.html#${location.hash.slice(7)}`);
   else if (store.list.some((s) => s.id === id)) songPage(id, tab, word).catch(failed);
   else home(main, id === 'songs' ? group : '');

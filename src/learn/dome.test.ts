@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { DAYS, daysUntil, roof, SHOW, songOn } from './dome-days';
+import { CALLS, LIGHT, LIGHT_NAMES } from './dome-calls';
+import { CAST, DAYS, daysUntil, roof, SHOW, songOn } from './dome-days';
 import { dayAfter } from './logic';
 
 const index = JSON.parse(readFileSync(new URL('../../songs/index.anime.json', import.meta.url), 'utf8')) as { id: string }[] | { songs: { id: string }[] };
@@ -27,6 +28,11 @@ describe('Road to Tokyo Dome', () => {
     expect(daysUntil('2027-01-01')).toBe(44);
     expect(daysUntil('2027-02-14')).toBe(0);
     expect(daysUntil('2027-02-15')).toBe(-1);
+  });
+  it('has calls and light changes only for songs on the road, and a penlight colour for everyone on stage', () => {
+    const road = new Set(DAYS.map((d) => d.id));
+    expect([...Object.keys(CALLS), ...Object.keys(LIGHT)].filter((id) => !road.has(id))).toEqual([]);
+    expect(Object.entries(CAST).flatMap(([g, all]) => all.filter((m) => !LIGHT_NAMES[g][m]))).toEqual([]);
   });
   it('has one roof panel per song', () => {
     expect(roof()).toHaveLength(DAYS.length);
