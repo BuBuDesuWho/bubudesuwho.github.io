@@ -2,6 +2,8 @@
    The line being sung is the page's obi: a band of paper across the lyrics,
    white in dark mode too, with its singers standing on it. */
 .learn #nx-bar .nx-to-classic { display: none; }
+/* Beside the side menu the bar is the accent itself, so the open page's tab can't be. */
+html.nx[data-menu=side]:not(.dark-mode) .learn #nx-bar .nx-mid [aria-current] { background: var(--ink); color: #fff; }
 #learn { max-width: 1500px; margin: 0 auto; padding: 12px 28px 40px; font-size: 16px; }
 #learn :is(h1, h2, h3), #learn-word h2 { font-family: var(--disp); font-weight: 400; line-height: 1.15; margin: 0; color: inherit; }
 #learn h1 { font-size: clamp(30px, 5vw, 64px); text-wrap: balance; }
@@ -238,6 +240,33 @@ button.lr-word:hover b { text-decoration: underline dotted 2px; text-underline-o
 .lr-acts { width: min(400px, 100%); display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; }
 #learn .lr-acts > * { height: 56px; border-radius: 28px; font-size: 18px !important; padding: 0 12px; }
 
+/* the road to Tokyo Dome: a roof of one panel per song, the day's song, every day */
+.lr-road { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px 56px; align-items: start; padding-bottom: 40px; }
+.lr-dome { margin-top: 22px; }
+.lr-dome svg { display: block; width: 100%; height: auto; overflow: visible; }
+.lr-dome polygon { fill: var(--panel); stroke: var(--ground); stroke-width: 1.6; transition: fill .4s var(--ease); }
+.lr-dome .lit polygon { fill: var(--c); }
+.lr-dome a:is(:hover, :focus-visible) polygon { fill: color-mix(in oklab, var(--c, var(--ac)) 70%, var(--ink)); }
+.lr-dome .now { fill: none; stroke: var(--ink); stroke-width: 3; stroke-linejoin: round; pointer-events: none; }
+.lr-dome .wall { fill: color-mix(in oklab, var(--ink) 78%, var(--ac)); }
+html.dark-mode .lr-dome .wall { fill: var(--panel2); }
+.lr-today { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 24px; align-items: start; }
+#learn .lr-today h3 { margin: 24px 0 10px; }
+#learn .lr-did { min-width: 9.5em; }
+#learn :is(.lr-did, .lr-days button) { font-weight: 700; }
+#learn :is(.lr-did, .lr-days button)[aria-pressed="true"] { background: var(--ac); color: #fff; }
+.lr-lights { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px 16px; font-weight: 700; }
+.lr-lights li { display: grid; grid-template-columns: 36px minmax(0, 1fr) 34px; gap: 8px; align-items: center; }
+.lr-lights .bf-face { width: 36px; height: 36px; }
+.lr-lights i { height: 14px; border-radius: 7px; box-shadow: inset 0 0 0 1px #0003; }
+.lr-days { list-style: none; margin: 0; padding: 0; columns: 4 260px; column-gap: 28px; }
+.lr-days li { display: flex; align-items: center; gap: 8px; break-inside: avoid; }
+#learn .lr-days a { flex: 1; min-width: 0; min-height: 44px; display: grid; grid-template-columns: 54px 14px minmax(0, 1fr); gap: 10px; align-items: center; padding: 6px 8px; border-radius: 10px; text-decoration: none; line-height: 1.3; }
+.lr-days a:hover, .lr-days [aria-current] a { background: var(--panel); }
+.lr-days time { color: var(--ink2); font-variant-numeric: tabular-nums; }
+.lr-days i { width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--ink2); }
+.lr-days .lit i { background: var(--c); box-shadow: none; }
+
 .lr-foot { max-width: 1500px; margin: 0 auto; padding: 0 28px 32px; color: var(--ink2); font-size: 14px; }
 
 @media (max-width: 1160px) {
@@ -251,6 +280,7 @@ button.lr-word:hover b { text-decoration: underline dotted 2px; text-underline-o
 @media (max-width: 960px) {
   .learn .nx-links { display: none; }
   .lr-songs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+  .lr-road { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 760px) {
   #learn { padding: 8px 14px 32px; }
@@ -260,6 +290,11 @@ button.lr-word:hover b { text-decoration: underline dotted 2px; text-underline-o
   .learn #nx-bar .nx-mid { gap: 6px; }
   .learn #nx-bar .nx-mid .nx-pill { padding-inline: 11px; font-size: 15px; white-space: nowrap; }
   .lr-hero { padding-bottom: 20px; }
+  .lr-today { grid-template-columns: 96px minmax(0, 1fr); gap: 14px; }
+  .lr-today > div { display: contents; }
+  .lr-today h2 { align-self: center; }
+  .lr-today :is(.lr-kind, .lr-tools, h3, .lr-lights) { grid-column: 1 / -1; margin: 0; }
+  #learn .lr-today h3 { margin: 8px 0 0; }
   .lr-songs { grid-template-columns: 1fr 1fr; gap: 20px 14px; }
   .lr-list > .lr-songs:only-child:not(:has(:nth-child(7))) .lr-song:first-child { grid-column: 1 / -1; }
   #learn .lr-search { width: 100%; }

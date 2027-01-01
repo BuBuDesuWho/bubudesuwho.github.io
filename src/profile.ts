@@ -25,7 +25,7 @@ const PROFILE_STATIC_KEYS = new Set<string>([
   // Menu state
   'group', 'sort', 'groupBy', 'groupBySubunit', 'menu-filter', 'fav-songs', 'select-layout', 'select-preview', 'nx-sizes',
   // Learn page
-  'learn-cards', 'learn-view', 'learn-known', 'learn-best',
+  'learn-cards', 'learn-view', 'learn-known', 'learn-best', 'learn-dome', 'learn-dome-sung',
   // Bubudle settings
   'bubudle-mode', 'bubudle-diff', 'bubudle-sdiff', 'bubudle-daily-scope', 'bubudle-infinite-all',
   'bubudle-count-progress',

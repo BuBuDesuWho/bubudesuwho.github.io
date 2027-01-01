@@ -150,7 +150,7 @@ const RULES: [key: RegExp, merge: Merge][] = [
   [/^(extra:)?hist$/, mergeHist],
   [/^first-tries$/, (a, b) => text(mergeRecords(parseTryTuples(a), parseTryTuples(b)))],
   [/^learn-album$/, (a, b) => text(mergeAlbums(parseAlbum(a), parseAlbum(b)))],
-  [/^(learn-known|play-cleared|feat-marks|(extra:)?fav-songs)$/, mergeSet],
+  [/^(learn-known|learn-dome|learn-dome-sung|play-cleared|feat-marks|(extra:)?fav-songs)$/, mergeSet],
   [/^learn-view$/, mergeView],
   [/^favorite-member$/, mergeFavorites],
   [/^learn-best$/, (a, b) => mergeTables(numbers(a), numbers(b), Math.max)],

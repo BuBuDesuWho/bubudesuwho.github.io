@@ -21,6 +21,7 @@ const phone: Save = {
   [ALBUM_KEY]: album({ won: ['p1', 'p2', 'p3'], fresh: ['p3'], wear: { girls: { 'muse/1': 'p1' } } }),
   'learn-known': text(['夢', '空']),
   'learn-best': text({ a: 9, b: 4 }),
+  'learn-dome': text(['a']), 'learn-dome-sung': text(['a']),
   'learn-cards': text({ 夢: { box: 4, due: '2027-01-20', song: 'a', line: 1 }, 空: { box: 0, due: '2026-12-31', song: 'a', line: 2 } }),
   'learn-view': text({ romaji: false, song: 'a', recent: ['a', 'b'] }),
   'whosings-results': text({ a: { last: RUN('2026-12-02T10:00:00Z', 3), best: RUN('2026-12-01T10:00:00Z', 9) }, b: { last: RUN('2026-12-02T10:00:00Z', 1) } }),
@@ -45,6 +46,7 @@ const laptop: Save = {
   [ALBUM_KEY]: album({ won: ['p4', 'p3'], fresh: ['p4'], wear: { girls: { 'muse/1': 'p4' }, outfits: { muse: 'snow' } } }),
   'learn-known': text(['海', '夢']),
   'learn-best': text({ a: 7, c: 10 }),
+  'learn-dome': text(['b']), 'learn-dome-sung': text(['a', 'c']),
   // Seen on 25 January, later than the phone's 6 January, though known less well.
   'learn-cards': text({ 夢: { box: 1, due: '2027-01-26', song: 'b', line: 1 }, 海: { box: 2, due: '2027-01-02', song: 'c', line: 0 } }),
   'learn-view': text({ romaji: true, song: 'c', recent: ['c', 'a'] }),
@@ -104,6 +106,8 @@ describe('two saves together', () => {
     expect(parseAlbum(both[ALBUM_KEY]).fresh).toEqual(['p4']);
     expect(new Set(get<string[]>(both, 'learn-known'))).toEqual(new Set(['夢', '空', '海']));
     expect(get(both, 'play-cleared')).toEqual(['a', 'b', 'c']);
+    expect(get(both, 'learn-dome')).toEqual(['a', 'b']);
+    expect(get(both, 'learn-dome-sung')).toEqual(['a', 'c']);
     expect(get(both, 'fav-songs')).toEqual(['a', 'b', 'c']);
     expect(get(both, 'extra:fav-songs')).toEqual(['x', 'y']);
   });
