@@ -286,7 +286,6 @@ export const KNOWN_VIOLATIONS: Record<string, number> = {
   'aqours/my-list-to-you-v2.json:overlapping-lines': 1,
   'aqours/not-alone-not-hitori.json:overlapping-lines': 1,
   'aqours/phantom-rocket-adventure.json:overlapping-lines': 1,
-  'aqours/silent-pain.json:overlapping-lines': 1,
   'aqours/tokimeki-bunruigaku-v2.json:overlapping-lines': 1,
   'aqours/wonderful-stories-v2.json:overlapping-lines': 1,
   'bts/am-i-wrong.json:overlapping-lines': 1,
