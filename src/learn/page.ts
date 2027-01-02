@@ -59,7 +59,8 @@ async function songPage(id: string, tab: Tab, wanted?: string): Promise<void> {
       h('nav', { class: 'lr-seg', 'aria-label': 'Ways to study' }, ...TABS.map(([t, label]) =>
         h('a', { href: t === 'lines' ? `#${id}` : `#${id}/${t}`, 'aria-current': t === tab ? 'page' : undefined }, label))),
       h('ul', { class: 'lr-crew' }, ...crew),
-      h('a', { class: 'lr-link', href: `play.html#${id}` }, 'Play the singer quiz')),
+      // A solo has no singers to guess, so the quiz doesn't have it.
+      !store.index.get(id)?.hidden && h('a', { class: 'lr-link', href: `play.html#${id}` }, 'Play the singer quiz')),
     stage, tab !== 'gap' && column, tab === 'lines' && dock));
   if (tab === 'words') wordsTab(stage, column, song, wanted);
   else if (tab === 'gap') keys = gapTab(stage, song);
